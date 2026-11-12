@@ -262,9 +262,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EV=EVpre.*shiftdim(pi_bothz',-1); % [N_a,N_bothzprime,N_bothz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_bothz) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over bothzprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]); % contract over bothzprime (semiz transition depends on d3)
             EV_2D=reshape(EV,[N_a,N_bothz]); % columns are current-period bothz
             EV1=EV_2D(aprimeIndex_full+bothz_offset); % [N_d2*N_a1*N_a2,N_a3,N_bothz], the lower grid point
             EV2=EV_2D(aprimeplus1Index_full+bothz_offset); % the upper grid point
@@ -377,9 +380,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EV=EVpre.*shiftdim(pi_bothz',-1); % [N_a,N_bothzprime,N_bothz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_bothz) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over bothzprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]); % contract over bothzprime (semiz transition depends on d3)
             EV_2D=reshape(EV,[N_a,N_bothz]); % columns are current-period bothz
             EV1=EV_2D(aprimeIndex_full+bothz_offset); % [N_d2*N_a1*N_a2,N_a3,N_bothz], the lower grid point
             EV2=EV_2D(aprimeplus1Index_full+bothz_offset); % the upper grid point
@@ -497,9 +503,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EV=EVpre.*shiftdim(pi_bothz',-1); % [N_a,N_bothzprime,N_bothz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_bothz) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over bothzprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]); % contract over bothzprime (semiz transition depends on d3)
             EV_2D=reshape(EV,[N_a,N_bothz]); % columns are current-period bothz
             EV1=EV_2D(aprimeIndex_full+bothz_offset); % [N_d2*N_a1*N_a2,N_a3,N_bothz], the lower grid point
             EV2=EV_2D(aprimeplus1Index_full+bothz_offset); % the upper grid point
@@ -670,9 +679,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EV=EVpre.*shiftdim(pi_bothz',-1); % [N_a,N_bothzprime,N_bothz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_bothz) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over bothzprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]); % contract over bothzprime (semiz transition depends on d3)
             EV_2D=reshape(EV,[N_a,N_bothz]); % columns are current-period bothz
             EV1=EV_2D(aprimeIndex_full+bothz_offset); % [N_d2*N_a1*N_a2,N_a3,N_bothz], the lower grid point
             EV2=EV_2D(aprimeplus1Index_full+bothz_offset); % the upper grid point
@@ -785,9 +797,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EV=EVpre.*shiftdim(pi_bothz',-1); % [N_a,N_bothzprime,N_bothz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_bothz) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over bothzprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]); % contract over bothzprime (semiz transition depends on d3)
             EV_2D=reshape(EV,[N_a,N_bothz]); % columns are current-period bothz
             EV1=EV_2D(aprimeIndex_full+bothz_offset); % [N_d2*N_a1*N_a2,N_a3,N_bothz], the lower grid point
             EV2=EV_2D(aprimeplus1Index_full+bothz_offset); % the upper grid point
@@ -905,9 +920,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EV=EVpre.*shiftdim(pi_bothz',-1); % [N_a,N_bothzprime,N_bothz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_bothz) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over bothzprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]); % contract over bothzprime (semiz transition depends on d3)
             EV_2D=reshape(EV,[N_a,N_bothz]); % columns are current-period bothz
             EV1=EV_2D(aprimeIndex_full+bothz_offset); % [N_d2*N_a1*N_a2,N_a3,N_bothz], the lower grid point
             EV2=EV_2D(aprimeplus1Index_full+bothz_offset); % the upper grid point
