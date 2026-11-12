@@ -331,9 +331,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EV=EV_aprime.*shiftdim(pi_bothz',-2);
-            EV(isnan(EV))=0;
-            EV=squeeze(sum(EV,3)); % [N_d2*N_a1*N_a2,N_a3,N_bothz]
+            EVinf=(EV_aprime==-Inf);
+            EV=EV_aprime;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
+            EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz])); % [N_d2*N_a1*N_a2,N_a3,N_bothz]
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
 
             ReturnMatrix_ii_d3=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, n_d1, [n_d2,1], n_a2, n_a3, n_bothz, n_e, d123_gridvals, a1_grid, a2_gridvals, a1_grid(level1ii), a2_gridvals, a3_grid, bothz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsVec, 1);
@@ -386,9 +389,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EV=EV_aprime.*shiftdim(pi_bothz',-2);
-            EV(isnan(EV))=0;
-            EV=squeeze(sum(EV,3));
+            EVinf=(EV_aprime==-Inf);
+            EV=EV_aprime;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
+            EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
 
             for e_c=1:N_e
@@ -444,9 +450,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EV=EV_aprime.*shiftdim(pi_bothz',-2);
-            EV(isnan(EV))=0;
-            EV=squeeze(sum(EV,3));
+            EVinf=(EV_aprime==-Inf);
+            EV=EV_aprime;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
+            EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
 
             for z_c=1:N_z
@@ -507,9 +516,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EV=EV_aprime.*shiftdim(pi_bothz',-2);
-            EV(isnan(EV))=0;
-            EV=squeeze(sum(EV,3));
+            EVinf=(EV_aprime==-Inf);
+            EV=EV_aprime;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
+            EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
 
             for z_c=1:N_bothz
@@ -617,9 +629,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EV=EV_aprime.*shiftdim(pi_bothz',-2);
-            EV(isnan(EV))=0;
-            EV=squeeze(sum(EV,3));
+            EVinf=(EV_aprime==-Inf);
+            EV=EV_aprime;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
+            EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
 
             ReturnMatrix_ii_d3=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, n_d1, [n_d2,1], n_a2, n_a3, n_bothz, n_e, d123_gridvals, a1_grid, a2_gridvals, a1_grid(level1ii), a2_gridvals, a3_grid, bothz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec, 1);
@@ -672,9 +687,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EV=EV_aprime.*shiftdim(pi_bothz',-2);
-            EV(isnan(EV))=0;
-            EV=squeeze(sum(EV,3));
+            EVinf=(EV_aprime==-Inf);
+            EV=EV_aprime;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
+            EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
 
             for e_c=1:N_e
@@ -730,9 +748,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EV=EV_aprime.*shiftdim(pi_bothz',-2);
-            EV(isnan(EV))=0;
-            EV=squeeze(sum(EV,3));
+            EVinf=(EV_aprime==-Inf);
+            EV=EV_aprime;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
+            EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
 
             for z_c=1:N_z
@@ -793,9 +814,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,d3_grid(d3_c).*ones(N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EV=EV_aprime.*shiftdim(pi_bothz',-2);
-            EV(isnan(EV))=0;
-            EV=squeeze(sum(EV,3));
+            EVinf=(EV_aprime==-Inf);
+            EV=EV_aprime;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
+            EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
 
             for z_c=1:N_bothz
