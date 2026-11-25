@@ -18,8 +18,14 @@ function AgentDistPathTree=AgentDistOnUncertainTransPath_FHorz(AgentDist_initial
 % AgentDistOnTransPath_Case1_FHorz (the parent's node then the child's). The tree is then done one segment (a chain of
 % single-child nodes) at a time with AgentDistOnTransPath_Case1_FHorz.
 %
+% SEMI-EXOGENOUS STATES (simoptions.n_semiz, semiz_grid, SemiExoStateFn and d_grid), as in
+% AgentDistOnTransPath_Case1_FHorz: the distributions are then [n_a,n_semiz,n_z,N_j], and the semi-exogenous transition
+% from a node to its children is the node's (its policy, and its parameters of SemiExoStateFn). jequaloneDist must then
+% be a single [n_a,n_semiz,n_z], the same at every node (the semi-exogenous agent dist of a path takes one).
+%
 % AgentDistPathTree is the same shape as the output of AgentDistOnTransPath_Case1_FHorz, with the last dimension being
-% the nodes of the tree instead of the periods: [n_a,n_z,N_j,nNodes].
+% the nodes of the tree instead of the periods: [n_a,n_z,N_j,nNodes] ([n_a,n_semiz,n_z,N_j,nNodes] with a
+% semi-exogenous state).
 
 if ~exist('transpathoptions','var')
     transpathoptions=struct();
@@ -27,8 +33,15 @@ end
 if ~exist('simoptions','var')
     simoptions=struct();
 end
-if isfield(simoptions,'n_semiz') && prod(simoptions.n_semiz)>0
-    error('AgentDistOnUncertainTransPath_FHorz: semi-exogenous states (simoptions.n_semiz) are not yet implemented for uncertain transition paths')
+% A semi-exogenous state is fine (simoptions.n_semiz, semiz_grid, SemiExoStateFn and d_grid, as for
+% AgentDistOnTransPath_Case1_FHorz), but the semi-exogenous agent dist of a path takes a single jequaloneDist, so the
+% newborns must be the same at every node
+if ~isfield(simoptions,'n_semiz')
+    simoptions.n_semiz=0;
+end
+N_semiz=prod(simoptions.n_semiz);
+if N_semiz>0 && (isstruct(jequaloneDist) || numel(jequaloneDist)~=numel(AgentDist_initial)/N_j)
+    error('AgentDistOnUncertainTransPath_FHorz: with a semi-exogenous state jequaloneDist must be [n_a,n_semiz,n_z] (the same in every period and every S); newborns that change over the path are not implemented with a semi-exogenous state')
 end
 if (isfield(simoptions,'experienceasset') && simoptions.experienceasset>=1) || (isfield(simoptions,'experienceassetz') && simoptions.experienceassetz>=1)
     error('AgentDistOnUncertainTransPath_FHorz: experience assets are not yet implemented for uncertain transition paths')
@@ -53,11 +66,13 @@ NDist=numel(AgentDist_initial);
 %% The newborns on the tree, jeqNodes [NJ1,nNodes], always handed on as an explicit path
 % AgentDistOnTransPath_Case1_FHorz reads a jequaloneDist whose last dimension equals T as a path, so a plain [n_a,n_z]
 % would be misread whenever a segment happens to be n_z periods long; an explicit [NJ1,Tseg] path never is.
+% With a semi-exogenous state the newborns are the same at every node (checked above), and the semi-exogenous agent
+% dist of a path takes a single jequaloneDist (it reads no path), so the one column, [NJ1,1], is handed on instead.
 N_e=0;
 if isfield(simoptions,'n_e')
     N_e=prod(simoptions.n_e);
 end
-NJ1=prod(n_a)*max(prod(n_z),1)*max(N_e,1);
+NJ1=prod(n_a)*max(N_semiz,1)*max(prod(n_z),1)*max(N_e,1);
 jeqNodes=zeros(NJ1,nNodes);
 if isstruct(jequaloneDist)
     for SS=unique(Tree.nodeS)'
@@ -116,7 +131,12 @@ for ss=1:Tree.nSeg
             ParamPath_2.(ParamPathNames{pp})=ParamPathNodes.(ParamPathNames{pp})(:,twonodes);
         end
         PolicyPath_2=gpuArray(reshape(PolicyPathTree(:,[parentnode,parentnode]),[Policyshape(1:end-1),2]));
-        AgentDistPath_2=AgentDistOnTransPath_Case1_FHorz(reshape(AgentDistPathTree(:,parentnode),Distshape), reshape(jeqNodes(:,twonodes),[NJ1,2]), PricePath_2, ParamPath_2, PolicyPath_2, AgeWeightsParamNames,n_d,n_a,n_z,N_j,pi_z, 2,Parameters, transpathoptions, simoptions);
+        if N_semiz>0
+            jeq_2=jeqNodes(:,segnodes(1)); % the same at every node
+        else
+            jeq_2=reshape(jeqNodes(:,twonodes),[NJ1,2]);
+        end
+        AgentDistPath_2=AgentDistOnTransPath_Case1_FHorz(reshape(AgentDistPathTree(:,parentnode),Distshape), jeq_2, PricePath_2, ParamPath_2, PolicyPath_2, AgeWeightsParamNames,n_d,n_a,n_z,N_j,pi_z, 2,Parameters, transpathoptions, simoptions);
         AgentDistPath_2=gather(reshape(AgentDistPath_2,[NDist,2]));
         AgentDist_seg=AgentDistPath_2(:,2);
     end
@@ -133,7 +153,12 @@ for ss=1:Tree.nSeg
             ParamPath_seg.(ParamPathNames{pp})=ParamPathNodes.(ParamPathNames{pp})(:,segnodes); % k-by-L, k=1 or N_j
         end
         PolicyPath_seg=gpuArray(reshape(PolicyPathTree(:,segnodes),[Policyshape(1:end-1),L]));
-        AgentDistPath_seg=AgentDistOnTransPath_Case1_FHorz(reshape(AgentDist_seg,Distshape), reshape(jeqNodes(:,segnodes),[NJ1,L]), PricePath_seg, ParamPath_seg, PolicyPath_seg, AgeWeightsParamNames,n_d,n_a,n_z,N_j,pi_z, L,Parameters, transpathoptions, simoptions);
+        if N_semiz>0
+            jeq_seg=jeqNodes(:,segnodes(1)); % the same at every node
+        else
+            jeq_seg=reshape(jeqNodes(:,segnodes),[NJ1,L]);
+        end
+        AgentDistPath_seg=AgentDistOnTransPath_Case1_FHorz(reshape(AgentDist_seg,Distshape), jeq_seg, PricePath_seg, ParamPath_seg, PolicyPath_seg, AgeWeightsParamNames,n_d,n_a,n_z,N_j,pi_z, L,Parameters, transpathoptions, simoptions);
         AgentDistPathTree(:,segnodes)=gather(reshape(AgentDistPath_seg,[NDist,L]));
     end
 end

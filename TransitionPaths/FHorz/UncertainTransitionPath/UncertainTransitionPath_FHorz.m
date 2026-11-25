@@ -80,7 +80,13 @@ function [PricePathTree, UncertainTPathSummary]=UncertainTransitionPath_FHorz(Pr
 %   reports the counts. transpathoptions.fastOLG=2 (which requires local search) is fastOLG for the restricted sweeps
 %   and slowOLG for the standard ones, as in TransitionPath_Case1_FHorz.
 %
-% Not yet: stockvars, semi-exogenous states, experience assets, exoticpreferences, permanent types.
+% SEMI-EXOGENOUS STATES (vfoptions.n_semiz, semiz_grid, SemiExoStateFn, and the same in simoptions), as in
+%   TransitionPath_Case1_FHorz: the distributions and value fns are then [n_a,n_semiz,n_z,N_j]. The parameters of
+%   SemiExoStateFn can be on the ParamPath, so the semi-exogenous transitions can depend on S. Not implemented with a
+%   semi-exogenous state on the tree: local search, and newborns that change over the path or with S (the
+%   deterministic semi-exogenous agent dist takes one jequaloneDist), so jequaloneDist must be a single [n_a,n_semiz,n_z].
+%
+% Not yet: stockvars, experience assets, exoticpreferences, permanent types.
 
 %% Options
 if ~exist('transpathoptions','var') || isempty(transpathoptions)
@@ -200,8 +206,28 @@ end
 if isfield(transpathoptions,'stockvars') && ~isempty(transpathoptions.stockvars)
     error('UncertainTransitionPath_FHorz: transpathoptions.stockvars is not yet implemented for uncertain transition paths')
 end
-if isfield(vfoptions,'n_semiz') && prod(vfoptions.n_semiz)>0
-    error('UncertainTransitionPath_FHorz: semi-exogenous states (vfoptions.n_semiz) are not yet implemented for uncertain transition paths')
+% SEMI-EXOGENOUS STATES, as in TransitionPath_Case1_FHorz (vfoptions and simoptions both need n_semiz, semiz_grid and
+% SemiExoStateFn; the parameters of SemiExoStateFn can be on the ParamPath, and so can depend on S). Refused with it:
+% local search (the internal per-period reference of ValueFnOnTransPath_Case1_FHorz, which local search on the tree
+% uses, does not cover it), and newborns that change over the path (the semi-exogenous agent dist takes a single
+% jequaloneDist)
+if ~isfield(vfoptions,'n_semiz')
+    vfoptions.n_semiz=0;
+end
+if ~isfield(simoptions,'n_semiz')
+    simoptions.n_semiz=0;
+end
+if prod(vfoptions.n_semiz)>0
+    if prod(simoptions.n_semiz)==0
+        error('UncertainTransitionPath_FHorz: vfoptions.n_semiz is set, so simoptions needs the semi-exogenous state too (simoptions.n_semiz, semiz_grid and SemiExoStateFn)')
+    end
+    if vfoptions.localsearch==1
+        error('UncertainTransitionPath_FHorz: vfoptions.localsearch=1 is not implemented with a semi-exogenous state for uncertain transition paths')
+    end
+    if isstruct(jequaloneDist) || numel(jequaloneDist)~=numel(AgentDist_initial)/N_j
+        error('UncertainTransitionPath_FHorz: with a semi-exogenous state jequaloneDist must be [n_a,n_semiz,n_z] (the same in every period and every S); newborns that change over the path are not implemented with a semi-exogenous state')
+    end
+    simoptions.d_grid=d_grid; % the semi-exogenous agent dist and AggVars read d_grid from simoptions (as the deterministic path sets it)
 end
 if (isfield(vfoptions,'experienceasset') && vfoptions.experienceasset>=1) || (isfield(vfoptions,'experienceassetz') && vfoptions.experienceassetz>=1)
     error('UncertainTransitionPath_FHorz: experience assets are not yet implemented for uncertain transition paths')

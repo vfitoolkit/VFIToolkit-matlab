@@ -28,11 +28,16 @@ function [VPathTree,PolicyPathTree,aprimeReferenceTree,lsdiag]=ValueFnOnUncertai
 % third and fourth outputs are then the reference this pass leaves behind, and lsdiag (the edge counts over every
 % segment, which the ratchet on nlocalsearch reads).
 %
-% Not implemented (refused): semi-exogenous states, experience assets, vfoptions.exoticpreferences, and z or e grids
-% that vary over the path (age-dependent ones are fine).
+% SEMI-EXOGENOUS STATES (vfoptions.n_semiz, semiz_grid, SemiExoStateFn), as in ValueFnOnTransPath_Case1_FHorz: V_final
+% and Policy_final are then [n_a,n_semiz,n_z,N_j], and the parameters of SemiExoStateFn can be on the ParamPath (so
+% can depend on S). Not with local search.
+%
+% Not implemented (refused): experience assets, vfoptions.exoticpreferences, and z or e grids that vary over the path
+% (age-dependent ones are fine).
 %
 % Outputs are the same shape as those of ValueFnOnTransPath_Case1_FHorz, with the last dimension being the nodes of the
-% tree instead of the periods: e.g. VPathTree is [n_a,n_z,N_j,nNodes]. The value fn of history h in period t is
+% tree instead of the periods: e.g. VPathTree is [n_a,n_z,N_j,nNodes] ([n_a,n_semiz,n_z,N_j,nNodes] with a
+% semi-exogenous state). The value fn of history h in period t is
 % VPathTree(:,:,:,Tree.histories(h,t)), where Tree=UncertainTransPathTree(T,T1,T2,pi_S,S_initial).
 
 if ~exist('transpathoptions','var')
@@ -60,8 +65,11 @@ if vfoptions.localsearch==2 && isfield(vfoptions,'aprimeReferenceTree') && ~isem
     userefTree=1;
 end
 % Not implemented on the tree, refused by name rather than ignored
-if isfield(vfoptions,'n_semiz') && prod(vfoptions.n_semiz)>0
-    error('ValueFnOnUncertainTransPath_FHorz: semi-exogenous states (vfoptions.n_semiz) are not yet implemented for uncertain transition paths')
+% A semi-exogenous state is fine (the segments are deterministic paths, and at a branching node the expectation over
+% the children is of V, which is linear), except with local search, which the internal per-period reference of
+% ValueFnOnTransPath_Case1_FHorz does not cover
+if isfield(vfoptions,'n_semiz') && prod(vfoptions.n_semiz)>0 && vfoptions.localsearch==2
+    error('ValueFnOnUncertainTransPath_FHorz: vfoptions.localsearch is not implemented with a semi-exogenous state for uncertain transition paths')
 end
 if (isfield(vfoptions,'experienceasset') && vfoptions.experienceasset>=1) || (isfield(vfoptions,'experienceassetz') && vfoptions.experienceassetz>=1)
     error('ValueFnOnUncertainTransPath_FHorz: experience assets are not yet implemented for uncertain transition paths')
@@ -218,7 +226,15 @@ for ss=Tree.nSeg:-1:1
         vfoptions_seg.aprimeReferencePath=vfoptions.aprimeReferenceTree(:,:,refnodes);
     end
 
-    [VPath_seg,PolicyPath_seg,aprimeReferencePath_seg,lsdiag_seg]=ValueFnOnTransPath_Case1_FHorz(PricePath_seg, ParamPath_seg, Tseg, gpuArray(V_final_seg), Policy_final_seg, Parameters, n_d, n_a, n_z, N_j, d_grid, a_grid, z_grid, pi_z, DiscountFactorParamNames, ReturnFn, transpathoptions, vfoptions_seg);
+    if isfield(vfoptions,'n_semiz') && prod(vfoptions.n_semiz)>0
+        % The semi-exogenous branch of ValueFnOnTransPath_Case1_FHorz returns only V and Policy (there is no local
+        % search with a semi-exogenous state on the tree, so no reference)
+        [VPath_seg,PolicyPath_seg]=ValueFnOnTransPath_Case1_FHorz(PricePath_seg, ParamPath_seg, Tseg, gpuArray(V_final_seg), Policy_final_seg, Parameters, n_d, n_a, n_z, N_j, d_grid, a_grid, z_grid, pi_z, DiscountFactorParamNames, ReturnFn, transpathoptions, vfoptions_seg);
+        aprimeReferencePath_seg=[];
+        lsdiag_seg=[];
+    else
+        [VPath_seg,PolicyPath_seg,aprimeReferencePath_seg,lsdiag_seg]=ValueFnOnTransPath_Case1_FHorz(PricePath_seg, ParamPath_seg, Tseg, gpuArray(V_final_seg), Policy_final_seg, Parameters, n_d, n_a, n_z, N_j, d_grid, a_grid, z_grid, pi_z, DiscountFactorParamNames, ReturnFn, transpathoptions, vfoptions_seg);
+    end
 
     if ~isempty(aprimeReferencePath_seg)
         if isempty(aprimeReferenceTree)

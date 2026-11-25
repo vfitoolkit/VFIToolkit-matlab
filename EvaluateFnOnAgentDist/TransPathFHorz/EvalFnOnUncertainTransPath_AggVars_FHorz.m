@@ -21,6 +21,9 @@ function [AggVarsTree,AggVarsGivenChildTree]=EvalFnOnUncertainTransPath_AggVars_
 %   which has no parent); below a node with one child it is that node's Mean. It is struct() if none uses _tplus1.
 %   Not implemented: _tminus1 of an aggregate whose FnsToEvaluate uses _tplus1 (at a branching node its value depends
 %   on the child).
+%
+% A semi-exogenous state (simoptions.n_semiz, semiz_grid, SemiExoStateFn and d_grid) is as for
+% EvalFnOnTransPath_AggVars_Case1_FHorz: semiz is an argument of the FnsToEvaluate, after a and before z.
 
 if ~exist('transpathoptions','var')
     transpathoptions=struct();
