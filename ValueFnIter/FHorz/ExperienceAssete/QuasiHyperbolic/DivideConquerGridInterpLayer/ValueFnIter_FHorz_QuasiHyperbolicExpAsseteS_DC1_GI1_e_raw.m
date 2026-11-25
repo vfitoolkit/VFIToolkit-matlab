@@ -258,9 +258,11 @@ else
     EV(aprimeProbs==1)=Vlower(aprimeProbs==1);
     % Already applied the probabilities from interpolating onto grid
 
-    EV=EV.*shiftdim(pi_z_J(:,:,N_j)',-3); % pi'(zprime,zcur) shaped [1,1,1,zprime,zcur]
-    EV(isnan(EV))=0; % remove nan created where value fn is -Inf but probability is zero
-    EV=reshape(sum(EV,4),[N_d2*N_a1,N_a2,N_e,N_z]); % sum zprime -> (d2*a1prime,a2,e_cur,zcur)
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=reshape(EV,[N_d2*N_a1*N_a2*N_e,N_z])*pi_z_J(:,:,N_j)';
+    EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_e,N_z])*(pi_z_J(:,:,N_j)'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_d2*N_a1,N_a2,N_e,N_z]); % contract zprime -> (d2*a1prime,a2,e_cur,zcur)
     EV=permute(EV,[1,2,4,3]); % (d2*a1prime,a2,zcur,e_cur)  -- match (z,e) dim order
 
     entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_z,N_e]); % (d2,a1prime,1,a2,z,e); undiscounted, beta0beta applied at use sites
@@ -514,9 +516,11 @@ for reverse_j=1:N_j-1
     EV(aprimeProbs==1)=Vlower(aprimeProbs==1);
     % Already applied the probabilities from interpolating onto grid
 
-    EV=EV.*shiftdim(pi_z_J(:,:,jj)',-3); % pi'(zprime,zcur) shaped [1,1,1,zprime,zcur]
-    EV(isnan(EV))=0; % remove nan created where value fn is -Inf but probability is zero
-    EV=reshape(sum(EV,4),[N_d2*N_a1,N_a2,N_e,N_z]); % sum zprime -> (d2*a1prime,a2,e_cur,zcur)
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=reshape(EV,[N_d2*N_a1*N_a2*N_e,N_z])*pi_z_J(:,:,jj)';
+    EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_e,N_z])*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_d2*N_a1,N_a2,N_e,N_z]); % contract zprime -> (d2*a1prime,a2,e_cur,zcur)
     EV=permute(EV,[1,2,4,3]); % (d2*a1prime,a2,zcur,e_cur)  -- match (z,e) dim order
 
     entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_z,N_e]); % (d2,a1prime,1,a2,z,e); undiscounted, beta0beta applied at use sites

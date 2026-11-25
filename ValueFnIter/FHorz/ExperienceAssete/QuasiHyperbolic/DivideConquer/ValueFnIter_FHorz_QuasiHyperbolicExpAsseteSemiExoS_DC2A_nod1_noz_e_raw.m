@@ -259,9 +259,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d2_gridvals,d3_grid(d3_c).*ones(N_d2,1)];
             pi_semiz_d3=pi_semiz_J(:,:,d3_c,N_j);
-            EV=EVpre.*shiftdim(pi_semiz_d3',-1); % [N_a,N_semizprime,N_semiz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_semiz_d3) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over semizprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semiz_d3';
+            EV(EVinf*(pi_semiz_d3'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]); % sum over semizprime (semiz transition depends on d3)
             EV_byzcur=reshape(EV,[N_a,N_semiz]); % columns are current-period semiz
             Vlower=reshape(EV_byzcur(aprimeIndex(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the lower grid point
             Vupper=reshape(EV_byzcur(aprimeplus1Index(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the upper grid point
@@ -346,9 +349,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d2_gridvals,d3_grid(d3_c).*ones(N_d2,1)];
             pi_semiz_d3=pi_semiz_J(:,:,d3_c,N_j);
-            EV=EVpre.*shiftdim(pi_semiz_d3',-1); % [N_a,N_semizprime,N_semiz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_semiz_d3) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over semizprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semiz_d3';
+            EV(EVinf*(pi_semiz_d3'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]); % sum over semizprime (semiz transition depends on d3)
             EV_byzcur=reshape(EV,[N_a,N_semiz]); % columns are current-period semiz
             Vlower=reshape(EV_byzcur(aprimeIndex(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the lower grid point
             Vupper=reshape(EV_byzcur(aprimeplus1Index(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the upper grid point
@@ -438,9 +444,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d2_gridvals,d3_grid(d3_c).*ones(N_d2,1)];
             pi_semiz_d3=pi_semiz_J(:,:,d3_c,N_j);
-            EV=EVpre.*shiftdim(pi_semiz_d3',-1); % [N_a,N_semizprime,N_semiz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_semiz_d3) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over semizprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semiz_d3';
+            EV(EVinf*(pi_semiz_d3'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]); % sum over semizprime (semiz transition depends on d3)
             EV_byzcur=reshape(EV,[N_a,N_semiz]); % columns are current-period semiz
             Vlower=reshape(EV_byzcur(aprimeIndex(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the lower grid point
             Vupper=reshape(EV_byzcur(aprimeplus1Index(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the upper grid point
@@ -576,9 +585,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d2_gridvals,d3_grid(d3_c).*ones(N_d2,1)];
             pi_semiz_d3=pi_semiz_J(:,:,d3_c,jj);
-            EV=EVpre.*shiftdim(pi_semiz_d3',-1); % [N_a,N_semizprime,N_semiz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_semiz_d3) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over semizprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semiz_d3';
+            EV(EVinf*(pi_semiz_d3'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]); % sum over semizprime (semiz transition depends on d3)
             EV_byzcur=reshape(EV,[N_a,N_semiz]); % columns are current-period semiz
             Vlower=reshape(EV_byzcur(aprimeIndex(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the lower grid point
             Vupper=reshape(EV_byzcur(aprimeplus1Index(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the upper grid point
@@ -663,9 +675,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d2_gridvals,d3_grid(d3_c).*ones(N_d2,1)];
             pi_semiz_d3=pi_semiz_J(:,:,d3_c,jj);
-            EV=EVpre.*shiftdim(pi_semiz_d3',-1); % [N_a,N_semizprime,N_semiz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_semiz_d3) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over semizprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semiz_d3';
+            EV(EVinf*(pi_semiz_d3'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]); % sum over semizprime (semiz transition depends on d3)
             EV_byzcur=reshape(EV,[N_a,N_semiz]); % columns are current-period semiz
             Vlower=reshape(EV_byzcur(aprimeIndex(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the lower grid point
             Vupper=reshape(EV_byzcur(aprimeplus1Index(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the upper grid point
@@ -755,9 +770,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d2_gridvals,d3_grid(d3_c).*ones(N_d2,1)];
             pi_semiz_d3=pi_semiz_J(:,:,d3_c,jj);
-            EV=EVpre.*shiftdim(pi_semiz_d3',-1); % [N_a,N_semizprime,N_semiz]
-            EV(isnan(EV))=0; % multilication of -Inf (in V) and zero (in pi_semiz_d3) gives NaN, we want zeros
-            EV=sum(EV,2); % sum over semizprime (semiz transition depends on d3)
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semiz_d3';
+            EV(EVinf*(pi_semiz_d3'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]); % sum over semizprime (semiz transition depends on d3)
             EV_byzcur=reshape(EV,[N_a,N_semiz]); % columns are current-period semiz
             Vlower=reshape(EV_byzcur(aprimeIndex(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the lower grid point
             Vupper=reshape(EV_byzcur(aprimeplus1Index(:),:),[N_d2*N_a1*N_a2,N_a3,N_e,N_semiz]); % the upper grid point
