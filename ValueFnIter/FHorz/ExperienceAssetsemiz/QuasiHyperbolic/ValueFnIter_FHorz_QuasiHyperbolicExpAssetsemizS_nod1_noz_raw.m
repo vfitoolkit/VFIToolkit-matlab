@@ -94,9 +94,12 @@ else
 
             ReturnMatrix_d3=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,[n_d2,1],n_a1,n_a1,n_a2,n_semiz, d23_gridvals_val, a1_gridvals, a1_gridvals, a2_gridvals, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec,0,0);
 
-            EV=V_Jplus1.*shiftdim(pi_bothz',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(V_Jplus1==-Inf);
+            EV=V_Jplus1;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]);
             EV_2D=reshape(EV,[N_a,N_bothz]);
 
             lin_lower=aprimeIndex_full+bothz_offset;
@@ -205,9 +208,12 @@ for reverse_j=1:N_j-1
 
             ReturnMatrix_d3=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,[n_d2,1],n_a1,n_a1,n_a2,n_semiz, d23_gridvals_val, a1_gridvals, a1_gridvals, a2_gridvals, bothz_gridvals_J(:,:,jj), ReturnFnParamsVec,0,0);
 
-            EV=EVpre.*shiftdim(pi_bothz',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]);
             EV_2D=reshape(EV,[N_a,N_bothz]);
 
             lin_lower=aprimeIndex_full+bothz_offset;

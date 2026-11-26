@@ -221,9 +221,12 @@ else
             d23_gridvals_val=[d2_gridvals,repelem(d3_grid(d3_c),N_d2,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
 
-            EV=EVpre.*shiftdim(pi_bothz',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]);
             EV=reshape(EV,[N_a,N_bothz]);
 
             EV1=EV(aprimeIndex_full+bothz_offset);
@@ -276,9 +279,12 @@ else
             d23_gridvals_val=[d2_gridvals,repelem(d3_grid(d3_c),N_d2,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
 
-            EV=EVpre.*shiftdim(pi_bothz',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]);
             EV=reshape(EV,[N_a,N_bothz]);
 
             EV1=EV(aprimeIndex_full+bothz_offset);
@@ -338,9 +344,12 @@ else
                 semizblock=(z_c-1)*N_semiz+(1:1:N_semiz);
                 z_valblock=bothz_gridvals_J(semizblock,:,N_j);
 
-                EV=EVpre.*shiftdim(pi_bothz(semizblock,:)',-1); % [N_a, N_bothz_next, N_semiz]
-                EV(isnan(EV))=0;
-                EV=sum(EV,2); % [N_a,1,N_semiz]
+                EVinf=(EVpre==-Inf);
+                EV=EVpre;
+                EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+                EV=EV*pi_bothz(semizblock,:)';
+                EV(EVinf*(pi_bothz(semizblock,:)'>0)>0)=-Inf; % exact -Inf restoration
+                EV=reshape(EV,[N_a,1,N_semiz]); % [N_a,1,N_semiz]
                 EV_2D=reshape(EV,[N_a,N_semiz]);
 
                 semizblock_offset=N_a*reshape(0:N_semiz-1,[1,1,N_semiz]);
@@ -398,9 +407,12 @@ else
             d23_gridvals_val=[d2_gridvals,repelem(d3_grid(d3_c),N_d2,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
 
-            EV=EVpre.*shiftdim(pi_bothz',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]);
             EV=reshape(EV,[N_a,N_bothz]);
 
             EV1=EV(aprimeIndex_full+bothz_offset);
@@ -504,9 +516,12 @@ for reverse_j=1:N_j-1
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
 
             % Create Expectations
-            EV=EVpre.*shiftdim(pi_bothz',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]);
             EV=reshape(EV,[N_a,N_bothz]);
 
             EV1=EV(aprimeIndex_full+bothz_offset);
@@ -563,9 +578,12 @@ for reverse_j=1:N_j-1
             d23_gridvals_val=[d2_gridvals,repelem(d3_grid(d3_c),N_d2,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
 
-            EV=EVpre.*shiftdim(pi_bothz',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]);
             EV=reshape(EV,[N_a,N_bothz]);
 
             EV1=EV(aprimeIndex_full+bothz_offset);
@@ -625,9 +643,12 @@ for reverse_j=1:N_j-1
                 semizblock=(z_c-1)*N_semiz+(1:1:N_semiz);
                 z_valblock=bothz_gridvals_J(semizblock,:,jj);
 
-                EV=EVpre.*shiftdim(pi_bothz(semizblock,:)',-1); % [N_a, N_bothz_next, N_semiz]
-                EV(isnan(EV))=0;
-                EV=sum(EV,2); % [N_a,1,N_semiz]
+                EVinf=(EVpre==-Inf);
+                EV=EVpre;
+                EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+                EV=EV*pi_bothz(semizblock,:)';
+                EV(EVinf*(pi_bothz(semizblock,:)'>0)>0)=-Inf; % exact -Inf restoration
+                EV=reshape(EV,[N_a,1,N_semiz]); % [N_a,1,N_semiz]
                 EV_2D=reshape(EV,[N_a,N_semiz]);
 
                 semizblock_offset=N_a*reshape(0:N_semiz-1,[1,1,N_semiz]);
@@ -685,9 +706,12 @@ for reverse_j=1:N_j-1
             d23_gridvals_val=[d2_gridvals,repelem(d3_grid(d3_c),N_d2,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
 
-            EV=EVpre.*shiftdim(pi_bothz',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVpre==-Inf);
+            EV=EVpre;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_bothz';
+            EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_bothz]);
             EV=reshape(EV,[N_a,N_bothz]);
 
             EV1=EV(aprimeIndex_full+bothz_offset);

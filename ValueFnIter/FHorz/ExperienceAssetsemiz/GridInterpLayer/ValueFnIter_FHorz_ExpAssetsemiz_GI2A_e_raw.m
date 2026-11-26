@@ -249,9 +249,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,repelem(d3_grid(d3_c),N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EVc=EVpre.*shiftdim(pi_bothz',-1); % [N_a,shockprime,shock]
-            EVc(isnan(EVc))=0;
-            EV_2D=reshape(sum(EVc,2),[N_a,N_bothz]); % [aprime, CURRENT shock]
+            EVinf=(EVpre==-Inf);
+            EVc=EVpre;
+            EVc(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVc=EVc*pi_bothz';
+            EVc(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_2D=reshape(EVc,[N_a,N_bothz]); % [aprime, CURRENT shock]
             Vlower=EV_2D(aprimeIndex+shock_offset);
             Vupper=EV_2D(aprimeplus1Index+shock_offset);
             aprimeProbs=aprimeProbs_full;
@@ -295,9 +298,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,repelem(d3_grid(d3_c),N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EVc=EVpre.*shiftdim(pi_bothz',-1); % [N_a,shockprime,shock]
-            EVc(isnan(EVc))=0;
-            EV_2D=reshape(sum(EVc,2),[N_a,N_bothz]); % [aprime, CURRENT shock]
+            EVinf=(EVpre==-Inf);
+            EVc=EVpre;
+            EVc(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVc=EVc*pi_bothz';
+            EVc(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_2D=reshape(EVc,[N_a,N_bothz]); % [aprime, CURRENT shock]
             Vlower=EV_2D(aprimeIndex+shock_offset);
             Vupper=EV_2D(aprimeplus1Index+shock_offset);
             aprimeProbs=aprimeProbs_full;
@@ -344,9 +350,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,repelem(d3_grid(d3_c),N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EVc=EVpre.*shiftdim(pi_bothz',-1); % [N_a,shockprime,shock]
-            EVc(isnan(EVc))=0;
-            EV_2D=reshape(sum(EVc,2),[N_a,N_bothz]); % [aprime, CURRENT shock]
+            EVinf=(EVpre==-Inf);
+            EVc=EVpre;
+            EVc(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVc=EVc*pi_bothz';
+            EVc(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_2D=reshape(EVc,[N_a,N_bothz]); % [aprime, CURRENT shock]
             Vlower=EV_2D(aprimeIndex+shock_offset);
             Vupper=EV_2D(aprimeplus1Index+shock_offset);
             aprimeProbs=aprimeProbs_full;
@@ -399,9 +408,12 @@ else
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,repelem(d3_grid(d3_c),N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
-            EVc=EVpre.*shiftdim(pi_bothz',-1); % [N_a,shockprime,shock]
-            EVc(isnan(EVc))=0;
-            EV_2D=reshape(sum(EVc,2),[N_a,N_bothz]); % [aprime, CURRENT shock]
+            EVinf=(EVpre==-Inf);
+            EVc=EVpre;
+            EVc(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVc=EVc*pi_bothz';
+            EVc(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_2D=reshape(EVc,[N_a,N_bothz]); % [aprime, CURRENT shock]
             Vlower=EV_2D(aprimeIndex+shock_offset);
             Vupper=EV_2D(aprimeplus1Index+shock_offset);
             aprimeProbs=aprimeProbs_full;
@@ -499,9 +511,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,repelem(d3_grid(d3_c),N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EVc=EVpre.*shiftdim(pi_bothz',-1); % [N_a,shockprime,shock]
-            EVc(isnan(EVc))=0;
-            EV_2D=reshape(sum(EVc,2),[N_a,N_bothz]); % [aprime, CURRENT shock]
+            EVinf=(EVpre==-Inf);
+            EVc=EVpre;
+            EVc(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVc=EVc*pi_bothz';
+            EVc(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_2D=reshape(EVc,[N_a,N_bothz]); % [aprime, CURRENT shock]
             Vlower=EV_2D(aprimeIndex+shock_offset);
             Vupper=EV_2D(aprimeplus1Index+shock_offset);
             aprimeProbs=aprimeProbs_full;
@@ -545,9 +560,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,repelem(d3_grid(d3_c),N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EVc=EVpre.*shiftdim(pi_bothz',-1); % [N_a,shockprime,shock]
-            EVc(isnan(EVc))=0;
-            EV_2D=reshape(sum(EVc,2),[N_a,N_bothz]); % [aprime, CURRENT shock]
+            EVinf=(EVpre==-Inf);
+            EVc=EVpre;
+            EVc(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVc=EVc*pi_bothz';
+            EVc(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_2D=reshape(EVc,[N_a,N_bothz]); % [aprime, CURRENT shock]
             Vlower=EV_2D(aprimeIndex+shock_offset);
             Vupper=EV_2D(aprimeplus1Index+shock_offset);
             aprimeProbs=aprimeProbs_full;
@@ -594,9 +612,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,repelem(d3_grid(d3_c),N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EVc=EVpre.*shiftdim(pi_bothz',-1); % [N_a,shockprime,shock]
-            EVc(isnan(EVc))=0;
-            EV_2D=reshape(sum(EVc,2),[N_a,N_bothz]); % [aprime, CURRENT shock]
+            EVinf=(EVpre==-Inf);
+            EVc=EVpre;
+            EVc(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVc=EVc*pi_bothz';
+            EVc(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_2D=reshape(EVc,[N_a,N_bothz]); % [aprime, CURRENT shock]
             Vlower=EV_2D(aprimeIndex+shock_offset);
             Vupper=EV_2D(aprimeplus1Index+shock_offset);
             aprimeProbs=aprimeProbs_full;
@@ -649,9 +670,12 @@ for reverse_j=1:N_j-1
         for d3_c=1:N_d3
             d123_gridvals=[d12_gridvals,repelem(d3_grid(d3_c),N_d12,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
-            EVc=EVpre.*shiftdim(pi_bothz',-1); % [N_a,shockprime,shock]
-            EVc(isnan(EVc))=0;
-            EV_2D=reshape(sum(EVc,2),[N_a,N_bothz]); % [aprime, CURRENT shock]
+            EVinf=(EVpre==-Inf);
+            EVc=EVpre;
+            EVc(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVc=EVc*pi_bothz';
+            EVc(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_2D=reshape(EVc,[N_a,N_bothz]); % [aprime, CURRENT shock]
             Vlower=EV_2D(aprimeIndex+shock_offset);
             Vupper=EV_2D(aprimeplus1Index+shock_offset);
             aprimeProbs=aprimeProbs_full;
