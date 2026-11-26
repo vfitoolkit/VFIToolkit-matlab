@@ -233,9 +233,12 @@ else
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,N_j);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
-    EV=V_Jplus1.*shiftdim(pi_z_J(:,:,N_j)',-2);
-    EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,3); % sum over z', leaving a singular second dimension
+    EVinf=(V_Jplus1==-Inf);
+    EV=V_Jplus1;
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=reshape(EV,[N_a1*N_a2,N_z])*pi_z_J(:,:,N_j)';
+    EV(reshape(EVinf,[N_a1*N_a2,N_z])*(pi_z_J(:,:,N_j)'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_a1,N_a2,1,N_z]); % sum over z', leaving a singular second dimension
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[1,N_a1*N_a2,1,1,N_z]); % [1,aprime,1,1,z]; d-dim is singleton, broadcasts at use sites
 
     if vfoptions.lowmemory==0
@@ -467,9 +470,12 @@ for reverse_j=1:N_j-1
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
-    EV=V(:,:,:,jj+1).*shiftdim(pi_z_J(:,:,jj)',-2);
-    EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,3); % sum over z', leaving a singular second dimension
+    EVinf=(V(:,:,:,jj+1)==-Inf);
+    EV=V(:,:,:,jj+1);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=reshape(EV,[N_a1*N_a2,N_z])*pi_z_J(:,:,jj)';
+    EV(reshape(EVinf,[N_a1*N_a2,N_z])*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_a1,N_a2,1,N_z]); % sum over z', leaving a singular second dimension
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[1,N_a1*N_a2,1,1,N_z]); % [1,aprime,1,1,z]; d-dim is singleton, broadcasts at use sites
 
     if vfoptions.lowmemory==0

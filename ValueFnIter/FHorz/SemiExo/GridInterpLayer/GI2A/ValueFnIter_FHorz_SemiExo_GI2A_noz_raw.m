@@ -154,9 +154,12 @@ else
         d12c_gridvals=d12_gridvals(:,:,d2_c);
         pi_semiz=pi_semiz_J(:,:,d2_c,N_j);
 
-        EV=V_next.*shiftdim(pi_semiz',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(V_next==-Inf);
+        EV=V_next;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_semiz';
+        EV(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_semiz]);
         EV=reshape(EV,[N_a1,N_a2,1,1,N_semiz]);
         EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
@@ -278,9 +281,12 @@ for reverse_j=1:N_j-1
         d12c_gridvals=d12_gridvals(:,:,d2_c);
         pi_semiz=pi_semiz_J(:,:,d2_c,jj);
 
-        EV=V_next.*shiftdim(pi_semiz',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(V_next==-Inf);
+        EV=V_next;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_semiz';
+        EV(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_semiz]);
         EV=reshape(EV,[N_a1,N_a2,1,1,N_semiz]);
         EVinterp=interp1(a1_grid,EV,a1prime_grid);
 

@@ -237,9 +237,12 @@ else
       if vfoptions.lowmemory==0
         midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_bothz,'gpuArray');
 
-        EV=V_next.*shiftdim(pi_bothz',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(V_next==-Inf);
+        EV=V_next;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_bothz';
+        EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_bothz]);
         DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_a1,N_a2,1,1,N_bothz]);
         DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
 
@@ -294,9 +297,12 @@ else
         for z_c=1:N_z
             semizblock=(z_c-1)*N_semiz+(1:1:N_semiz);
             z_valblock=bothz_gridvals_J(semizblock,:,N_j);
-            EV_d2z=V_next.*shiftdim(pi_bothz(semizblock,:)',-1);
-            EV_d2z(isnan(EV_d2z))=0;
-            EV_d2z=sum(EV_d2z,2);
+            EVinf=(V_next==-Inf);
+            EV_d2z=V_next;
+            EV_d2z(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2z=EV_d2z*pi_bothz(semizblock,:)';
+            EV_d2z(EVinf*(pi_bothz(semizblock,:)'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2z=reshape(EV_d2z,[N_a,1,N_semiz]);
             DiscountedEV_d2z=DiscountFactorParamsVec*reshape(EV_d2z,[N_a1,N_a2,1,1,N_semiz]);
             DiscountedEV_d2zinterp=interp1(a1_grid,DiscountedEV_d2z,a1prime_grid);
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray');
@@ -441,9 +447,12 @@ for reverse_j=1:N_j-1
       if vfoptions.lowmemory==0
         midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_bothz,'gpuArray');
 
-        EV=V_next.*shiftdim(pi_bothz',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(V_next==-Inf);
+        EV=V_next;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_bothz';
+        EV(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_bothz]);
         DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_a1,N_a2,1,1,N_bothz]);
         DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
 
@@ -497,9 +506,12 @@ for reverse_j=1:N_j-1
         for z_c=1:N_z
             semizblock=(z_c-1)*N_semiz+(1:1:N_semiz);
             z_valblock=bothz_gridvals_J(semizblock,:,jj);
-            EV_d2z=V_next.*shiftdim(pi_bothz(semizblock,:)',-1);
-            EV_d2z(isnan(EV_d2z))=0;
-            EV_d2z=sum(EV_d2z,2);
+            EVinf=(V_next==-Inf);
+            EV_d2z=V_next;
+            EV_d2z(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2z=EV_d2z*pi_bothz(semizblock,:)';
+            EV_d2z(EVinf*(pi_bothz(semizblock,:)'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2z=reshape(EV_d2z,[N_a,1,N_semiz]);
             DiscountedEV_d2z=DiscountFactorParamsVec*reshape(EV_d2z,[N_a1,N_a2,1,1,N_semiz]);
             DiscountedEV_d2zinterp=interp1(a1_grid,DiscountedEV_d2z,a1prime_grid);
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray');
