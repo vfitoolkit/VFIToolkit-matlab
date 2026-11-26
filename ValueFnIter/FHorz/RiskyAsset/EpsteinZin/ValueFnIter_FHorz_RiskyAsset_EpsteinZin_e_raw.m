@@ -292,9 +292,13 @@ else
         temp2(becareful)=ReturnMatrix(becareful).^ezc2(N_j);
         % ReturnMatrix is over (d,a,z,e)
 
-        EV=temp.*shiftdim(pi_z_J(:,:,N_j)',-1);
-        EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV=sum(EV,2); % sum over z', leaving a singular second dimension
+        EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+        EV=temp;
+        EV(EVinf)=-1e250; EV(EVpinf)=1e250; EV(isnan(EV))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+        EV=EV*pi_z_J(:,:,N_j)';
+        EVinf=(EVinf*(pi_z_J(:,:,N_j)'>0)>0); EVpinf=(EVpinf*(pi_z_J(:,:,N_j)'>0)>0);
+        EV(EVinf)=-Inf; EV(EVpinf)=Inf; EV(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+        EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
         % Seems like interpolation has trouble due to numerical precision rounding errors when the two points being interpolated are equal
         % So I will add a check for when this happens, and then overwrite those (by setting aprimeProbs to zero)
@@ -351,9 +355,13 @@ else
         Policy(2,:,:,:,N_j)=shiftdim(d2index(maxindex+N_d3*N_a1*zind),1); % note: no a in temp4
 
     elseif vfoptions.lowmemory==1
-        EV=temp.*shiftdim(pi_z_J(:,:,N_j)',-1);
-        EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV=sum(EV,2); % sum over z', leaving a singular second dimension
+        EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+        EV=temp;
+        EV(EVinf)=-1e250; EV(EVpinf)=1e250; EV(isnan(EV))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+        EV=EV*pi_z_J(:,:,N_j)';
+        EVinf=(EVinf*(pi_z_J(:,:,N_j)'>0)>0); EVpinf=(EVpinf*(pi_z_J(:,:,N_j)'>0)>0);
+        EV(EVinf)=-Inf; EV(EVpinf)=Inf; EV(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+        EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
         % Seems like interpolation has trouble due to numerical precision rounding errors when the two points being interpolated are equal
         % So I will add a check for when this happens, and then overwrite those (by setting aprimeProbs to zero)
@@ -577,9 +585,13 @@ for reverse_j=1:N_j-1
         temp2(becareful)=ReturnMatrix(becareful).^ezc2(jj);
         % ReturnMatrix is over (d,a,z,e)
 
-        EV=temp.*shiftdim(pi_z_J(:,:,jj)',-1);
-        EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV=sum(EV,2); % sum over z', leaving a singular second dimension
+        EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+        EV=temp;
+        EV(EVinf)=-1e250; EV(EVpinf)=1e250; EV(isnan(EV))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+        EV=EV*pi_z_J(:,:,jj)';
+        EVinf=(EVinf*(pi_z_J(:,:,jj)'>0)>0); EVpinf=(EVpinf*(pi_z_J(:,:,jj)'>0)>0);
+        EV(EVinf)=-Inf; EV(EVpinf)=Inf; EV(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+        EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
         % Seems like interpolation has trouble due to numerical precision rounding errors when the two points being interpolated are equal
         % So I will add a check for when this happens, and then overwrite those (by setting aprimeProbs to zero)
@@ -636,9 +648,13 @@ for reverse_j=1:N_j-1
 
     elseif vfoptions.lowmemory==1
 
-        EV=temp.*shiftdim(pi_z_J(:,:,jj)',-1);
-        EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV=sum(EV,2); % sum over z', leaving a singular second dimension
+        EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+        EV=temp;
+        EV(EVinf)=-1e250; EV(EVpinf)=1e250; EV(isnan(EV))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+        EV=EV*pi_z_J(:,:,jj)';
+        EVinf=(EVinf*(pi_z_J(:,:,jj)'>0)>0); EVpinf=(EVpinf*(pi_z_J(:,:,jj)'>0)>0);
+        EV(EVinf)=-Inf; EV(EVpinf)=Inf; EV(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+        EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
 
         % Seems like interpolation has trouble due to numerical precision rounding errors when the two points being interpolated are equal

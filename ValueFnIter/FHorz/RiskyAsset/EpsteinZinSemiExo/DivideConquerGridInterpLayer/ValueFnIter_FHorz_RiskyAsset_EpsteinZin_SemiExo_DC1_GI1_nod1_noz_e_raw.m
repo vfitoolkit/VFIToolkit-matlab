@@ -210,9 +210,13 @@ else
 
         % EV / d2index / DiscountedEV are independent of e — compute once per d4
         % Expectation over semiz' (on the transformed object)
-        EV=temp.*shiftdim(pi_semizd4',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+        EV=temp;
+        EV(EVinf)=-1e250; EV(EVpinf)=1e250; EV(isnan(EV))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+        EV=EV*pi_semizd4';
+        EVinf=(EVinf*(pi_semizd4'>0)>0); EVpinf=(EVpinf*(pi_semizd4'>0)>0);
+        EV(EVinf)=-Inf; EV(EVpinf)=Inf; EV(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+        EV=reshape(EV,[N_a,1,N_semiz]);
         EV=reshape(EV,[N_a,N_semiz]);
 
         % u-lottery on the transformed object
@@ -607,9 +611,13 @@ for reverse_j=1:N_j-1
 
         % EV / d2index / DiscountedEV are independent of e — compute once per d4
         % Expectation over semiz' (on the transformed object)
-        EV=temp.*shiftdim(pi_semizd4',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+        EV=temp;
+        EV(EVinf)=-1e250; EV(EVpinf)=1e250; EV(isnan(EV))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+        EV=EV*pi_semizd4';
+        EVinf=(EVinf*(pi_semizd4'>0)>0); EVpinf=(EVpinf*(pi_semizd4'>0)>0);
+        EV(EVinf)=-Inf; EV(EVpinf)=Inf; EV(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+        EV=reshape(EV,[N_a,1,N_semiz]);
         EV=reshape(EV,[N_a,N_semiz]);
 
         % u-lottery on the transformed object

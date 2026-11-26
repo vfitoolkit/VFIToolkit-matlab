@@ -375,9 +375,13 @@ else
             d12c_gridvals=d12_gridvals(:,:,d2_c);
             pi_bothz=kron(pi_z_J(:,:,N_j), pi_semiz_J(:,:,d2_c,N_j)); % reverse order
 
-            EV_d2=temp.*shiftdim(pi_bothz',-1);
-            EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+            EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+            EV_d2=temp;
+            EV_d2(EVinf)=-1e250; EV_d2(EVpinf)=1e250; EV_d2(isnan(EV_d2))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+            EV_d2=EV_d2*pi_bothz';
+            EVinf=(EVinf*(pi_bothz'>0)>0); EVpinf=(EVpinf*(pi_bothz'>0)>0);
+            EV_d2(EVinf)=-Inf; EV_d2(EVpinf)=Inf; EV_d2(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+            EV_d2=reshape(EV_d2,[N_a,1,N_bothz]); % sum over z', leaving a singular second dimension
 
             % Interpolate EV over aprime_grid (BEFORE the certainty-equivalent power ^ezc6)
             EVinterp_d2=interp1(a_grid,EV_d2,aprime_grid);
@@ -489,9 +493,13 @@ else
                 z_valblock=bothz_gridvals_J(semizblock,:,N_j);
 
                 % Calc the condl expectation term (except beta): loop z, vectorize over semiz
-                EV_d2z=temp.*shiftdim(pi_bothz(semizblock,:)',-1); % [N_a, N_bothz, N_semiz]
-                EV_d2z(isnan(EV_d2z))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-                EV_d2z=sum(EV_d2z,2); % [N_a, 1, N_semiz]
+                EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+                EV_d2z=temp;
+                EV_d2z(EVinf)=-1e250; EV_d2z(EVpinf)=1e250; EV_d2z(isnan(EV_d2z))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+                EV_d2z=EV_d2z*pi_bothz(semizblock,:)';
+                EVinf=(EVinf*(pi_bothz(semizblock,:)'>0)>0); EVpinf=(EVpinf*(pi_bothz(semizblock,:)'>0)>0);
+                EV_d2z(EVinf)=-Inf; EV_d2z(EVpinf)=Inf; EV_d2z(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+                EV_d2z=reshape(EV_d2z,[N_a,1,N_semiz]); % [N_a, 1, N_semiz]
 
                 % Interpolate EV over aprime_grid (BEFORE the certainty-equivalent power ^ezc6)
                 EVinterp_d2z=interp1(a_grid,EV_d2z,aprime_grid);
@@ -758,9 +766,13 @@ for reverse_j=1:N_j-1
             d12c_gridvals=d12_gridvals(:,:,d2_c);
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d2_c,jj)); % reverse order
 
-            EV_d2=temp.*shiftdim(pi_bothz',-1);
-            EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+            EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+            EV_d2=temp;
+            EV_d2(EVinf)=-1e250; EV_d2(EVpinf)=1e250; EV_d2(isnan(EV_d2))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+            EV_d2=EV_d2*pi_bothz';
+            EVinf=(EVinf*(pi_bothz'>0)>0); EVpinf=(EVpinf*(pi_bothz'>0)>0);
+            EV_d2(EVinf)=-Inf; EV_d2(EVpinf)=Inf; EV_d2(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+            EV_d2=reshape(EV_d2,[N_a,1,N_bothz]); % sum over z', leaving a singular second dimension
 
             % Interpolate EV over aprime_grid (BEFORE the certainty-equivalent power ^ezc6)
             EVinterp_d2=interp1(a_grid,EV_d2,aprime_grid);
@@ -872,9 +884,13 @@ for reverse_j=1:N_j-1
                 z_valblock=bothz_gridvals_J(semizblock,:,jj);
 
                 % Calc the condl expectation term (except beta): loop z, vectorize over semiz
-                EV_d2z=temp.*shiftdim(pi_bothz(semizblock,:)',-1); % [N_a, N_bothz, N_semiz]
-                EV_d2z(isnan(EV_d2z))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-                EV_d2z=sum(EV_d2z,2); % [N_a, 1, N_semiz]
+                EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+                EV_d2z=temp;
+                EV_d2z(EVinf)=-1e250; EV_d2z(EVpinf)=1e250; EV_d2z(isnan(EV_d2z))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+                EV_d2z=EV_d2z*pi_bothz(semizblock,:)';
+                EVinf=(EVinf*(pi_bothz(semizblock,:)'>0)>0); EVpinf=(EVpinf*(pi_bothz(semizblock,:)'>0)>0);
+                EV_d2z(EVinf)=-Inf; EV_d2z(EVpinf)=Inf; EV_d2z(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+                EV_d2z=reshape(EV_d2z,[N_a,1,N_semiz]); % [N_a, 1, N_semiz]
 
                 % Interpolate EV over aprime_grid (BEFORE the certainty-equivalent power ^ezc6)
                 EVinterp_d2z=interp1(a_grid,EV_d2z,aprime_grid);

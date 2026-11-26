@@ -205,9 +205,13 @@ else
             pi_semiz=pi_semiz_J(:,:,d2_c,N_j);
             d2_val=d2_gridvals(d2_c,:);
 
-            EV_d2=temp.*shiftdim(pi_semiz',-1);
-            EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+            EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+            EV_d2=temp;
+            EV_d2(EVinf)=-1e250; EV_d2(EVpinf)=1e250; EV_d2(isnan(EV_d2))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+            EV_d2=EV_d2*pi_semiz';
+            EVinf=(EVinf*(pi_semiz'>0)>0); EVpinf=(EVpinf*(pi_semiz'>0)>0);
+            EV_d2(EVinf)=-Inf; EV_d2(EVpinf)=Inf; EV_d2(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+            EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
 
             % Interpolate EV over aprime_grid (BEFORE the certainty-equivalent power ^ezc6)
             EVinterp=interp1(a_grid,EV_d2,aprime_grid);
@@ -413,9 +417,13 @@ for reverse_j=1:N_j-1
             pi_semiz=pi_semiz_J(:,:,d2_c,jj);
             d2_val=d2_gridvals(d2_c,:);
 
-            EV_d2=temp.*shiftdim(pi_semiz',-1);
-            EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+            EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+            EV_d2=temp;
+            EV_d2(EVinf)=-1e250; EV_d2(EVpinf)=1e250; EV_d2(isnan(EV_d2))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+            EV_d2=EV_d2*pi_semiz';
+            EVinf=(EVinf*(pi_semiz'>0)>0); EVpinf=(EVpinf*(pi_semiz'>0)>0);
+            EV_d2(EVinf)=-Inf; EV_d2(EVpinf)=Inf; EV_d2(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+            EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
 
             % Interpolate EV over aprime_grid (BEFORE the certainty-equivalent power ^ezc6)
             EVinterp=interp1(a_grid,EV_d2,aprime_grid);

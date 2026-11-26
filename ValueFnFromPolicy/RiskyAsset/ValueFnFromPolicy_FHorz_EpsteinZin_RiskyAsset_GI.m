@@ -298,9 +298,13 @@ for reverse_j=0:N_j-1
             temp(isfinite(V_nextpre))=(ezc4*V_nextpre(isfinite(V_nextpre))).^ezc5(jj);
             temp(V_nextpre==-Inf)=-Inf*ezc4; % a -Inf (dead) continuation must stay infinitely bad: with ezc4=-1 the untouched -Inf would come out of ezc3*beta*(.) as +Inf
             % Collapse z': EVnext(aprime, z_from) = sum_{z_to} pi(z_from, z_to) * temp(aprime, z_to)
-            EVnext=temp.*shiftdim(pi_z_J(:,:,jj)',-1); % [N_a, N_z_to, N_z_from]
-            EVnext(isnan(EVnext))=0; % -Inf times zero transition probability
-            EVnext=reshape(sum(EVnext,2),[N_a,N_z]); % [N_a, N_z_from]
+            EVinf=(temp==-Inf); EVpinf=(temp==Inf);
+            EVnext=temp;
+            EVnext(EVinf)=-1e250; EVnext(EVpinf)=1e250; EVnext(isnan(EVnext))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+            EVnext=EVnext*pi_z_J(:,:,jj)';
+            EVinf=(EVinf*(pi_z_J(:,:,jj)'>0)>0); EVpinf=(EVpinf*(pi_z_J(:,:,jj)'>0)>0);
+            EVnext(EVinf)=-Inf; EVnext(EVpinf)=Inf; EVnext(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+            % EVnext is already [N_a,N_z]: [N_a, N_z_from]
             % a1l/u, wa1l/u: [N_a, N_z]; a2primeIndex/Probs: [N_a, N_z, N_u]
             a1l=a1_lower(:,:,jj); a1u=a1_upper(:,:,jj);
             wa1l=w_a1_lower(:,:,jj); wa1u=w_a1_upper(:,:,jj);
@@ -323,9 +327,12 @@ for reverse_j=0:N_j-1
             temp(V_nextpre==-Inf)=-Inf*ezc4; % a -Inf (dead) continuation must stay infinitely bad: with ezc4=-1 the untouched -Inf would come out of ezc3*beta*(.) as +Inf
             % Integrate over the iid e' first, then collapse z' (mirrors the EZ riskyasset VFI raws)
             EVnext=sum(temp .* shiftdim(vfoptions.pi_e_J(:,jj+1), -2), 3); % [N_a, N_z_to]
-            EVnext=EVnext.*shiftdim(pi_z_J(:,:,jj)',-1); % [N_a, N_z_to, N_z_from]
-            EVnext(isnan(EVnext))=0; % -Inf times zero transition probability
-            EVnext=reshape(sum(EVnext,2),[N_a,N_z]); % [N_a, N_z_from]
+            EVinf=(EVnext==-Inf); EVpinf=(EVnext==Inf);
+            EVnext(EVinf)=-1e250; EVnext(EVpinf)=1e250; EVnext(isnan(EVnext))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+            EVnext=EVnext*pi_z_J(:,:,jj)';
+            EVinf=(EVinf*(pi_z_J(:,:,jj)'>0)>0); EVpinf=(EVpinf*(pi_z_J(:,:,jj)'>0)>0);
+            EVnext(EVinf)=-Inf; EVnext(EVpinf)=Inf; EVnext(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+            % EVnext is already [N_a,N_z]: [N_a, N_z_from]
             % a1l/u, wa1l/u: [N_a, N_z*N_e] flat -> [N_a, N_z, N_e]
             % a2primeIndex/Probs: [N_a, N_z*N_e, N_u] -> [N_a, N_z, N_e, N_u]
             a1l=reshape(a1_lower(:,:,jj),[N_a,N_z,N_e]);  a1u=reshape(a1_upper(:,:,jj),[N_a,N_z,N_e]);
