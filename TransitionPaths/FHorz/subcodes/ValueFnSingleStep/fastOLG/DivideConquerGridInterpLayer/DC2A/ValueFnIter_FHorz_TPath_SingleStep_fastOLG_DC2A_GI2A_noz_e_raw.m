@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_DC2A_GI2A_noz_e_raw(V,n_d,n_a,n_e,N_j, d_gridvals, a_grid, e_gridvals_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames,vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_DC2A_GI2A_noz_e_raw(V,n_d,n_a,n_e,N_j, d_gridvals, a_grid, e_gridvals_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames,vfoptions)
 % fastOLG just means parallelize over "age" (j)
 % DC2A_GI2A (no z, has e): divide-and-conquer in a1 (iterate a2), grid interpolation on a1.
 % fastOLG layout (noz_e): V is (a*j)-by-e, Policy is (channels, a, j, e)
@@ -26,6 +26,14 @@ N_a1=n_a1;
 N_a2=n_a2;
 a1_grid=a_grid(1:N_a1);
 a2_grid=a_grid(N_a1+1:end);
+
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the COARSE a1prime argmax per ((d,a2prime),a,j,e), [N_d*N_a2,N_a,N_j,N_e] with d fastest,
+% which is this raw's own clamped midpoints_jj, the same thing the GI2A raw's seed reference is (see
+% fastOLG GI2A_noz_e_raw). Only built when asked for, as it is N_d*N_a2 times Policy.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d*N_a2,N_a,N_j,N_e,'gpuArray');
+end
 
 % n-Monotonicity (DC on a1 only)
 level1ii=round(linspace(1,n_a(1),vfoptions.level1n));
@@ -114,6 +122,9 @@ if vfoptions.lowmemory==0
     end
 
     midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
+    if nargout>2
+        aprimeReferencePolicyNew=reshape(midpoints_jj,[N_d*N_a2,N_a,N_j,N_e]); % seed reference, see top
+    end
     % midpoint is n_d-by-1-by-n_a2-by-n_a1-by-n_a2-by-N_j-by-n_e
     a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
     % aprime possibilities are n_d-by-n2long-by-n_a2-by-n_a1-by-n_a2-by-N_j-by-n_e
@@ -175,6 +186,9 @@ elseif vfoptions.lowmemory==1
         end
 
         midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,e_c)=reshape(midpoints_jj,[N_d*N_a2,N_a,N_j]); % seed reference, see top
+        end
         a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
         ReturnMatrix_ii_e=CreateReturnFnMatrix_fastOLG_Disc_DC2A(ReturnFn,n_d,special_n_e,N_j,d_gridvals,a1prime_grid(a1primeindexes),a2_grid,a1_grid,a2_grid, e_vals, ReturnFnParamsAgeMatrix,2);
         aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*jind;

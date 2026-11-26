@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_DC2A_nod_noz_e_raw(V,n_a, n_e, N_j, a_grid, e_gridvals_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_DC2A_nod_noz_e_raw(V,n_a, n_e, N_j, a_grid, e_gridvals_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 % The V input is next period value fn (across all ages), the V output is this period.
 % divide-and-conquer in the first endo state
 % lowmemory: =0 vectorize over e, =1 loop over e
@@ -7,6 +7,15 @@ N_a=prod(n_a);
 N_e=prod(n_e);
 
 Policy=zeros(N_a,N_e,N_j,'gpuArray'); % joint (a1prime,a2prime) index at each (a,e,j) cell
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the a1prime argmax FOR EACH a2prime, [N_a2,N_a,N_e,N_j], as LocalSearch/..._LSseed2A_nod_noz_e_raw
+% returns it. At the level-1 a1 points that is maxindex1. Between them it is an EXTRA per-a2prime max over
+% the level-2 RHS (fold is (a1prime,a2prime), so reshape to [maxgap+1,N_a2,...]); when maxgap==0 it is
+% loweredge. As in ../ValueFnIter_FHorz_TPath_SingleStep_DC1_raw, the max that sets V/Policy is NOT changed.
+% Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(n_a(2),N_a,N_e,N_j,'gpuArray');
+end
 
 Vnext=sum(V.*shiftdim(pi_e_J,-1),2); % Take expectations over e: Vnext(...,jj+1) is read for current age jj, so weight V at age jj+1 by pi_e_J(:,jj+1), the distribution of the e realized in period jj+1; first column is never read; V is N_a-by-N_e-by-N_j
 
@@ -50,6 +59,9 @@ if vfoptions.lowmemory==0
     curraindex=repmat(level1ii',N_a2,1)+N_a1*repelem(a2ind',vfoptions.level1n,1);
     V(curraindex,:,N_j)=shiftdim(Vtempii,1);
     Policy(curraindex,:,N_j)=shiftdim(maxindex2,1);
+    if nargout>2
+        aprimeReferencePolicyNew(:,curraindex,:,N_j)=reshape(maxindex1,[N_a2,vfoptions.level1n*N_a2,N_e]); % seed reference, see top
+    end
 
     % Attempt for improved version
     maxgap=squeeze(max(max(max(maxindex1(1,:,2:end,:,:)-maxindex1(1,:,1:end-1,:,:),[],5),[],4),[],2));
@@ -71,6 +83,10 @@ if vfoptions.lowmemory==0
             %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
             allind=a2primeind+N_a2*repelem(a2ind,1,level1iidiff(ii))+N_a2*N_a2*eind; % loweredge is 1-by-n_a2-by-1-by-n_a2-by-n_e
             Policy(curraindex,:,N_j)=shiftdim(maxindexfix+loweredge(allind)-1,1);
+            if nargout>2
+                [~,aprimeoffset]=max(reshape(ReturnMatrix_ii,[maxgap(ii)+1,N_a2,level1iidiff(ii),N_a2,N_e]),[],1); % per-a2prime max, see top
+                aprimeReferencePolicyNew(:,curraindex,:,N_j)=reshape(loweredge+aprimeoffset-1,[N_a2,level1iidiff(ii)*N_a2,N_e]);
+            end
         else
             loweredge=maxindex1(1,:,ii,:,:);
             % Just use aprime(ii) for everything
@@ -85,6 +101,9 @@ if vfoptions.lowmemory==0
             %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
             allind=a2primeind+N_a2*repelem(a2ind,1,level1iidiff(ii))+N_a2*N_a2*eind; % loweredge is 1-by-n_a2-by-1-by-n_a2-by-n_e
             Policy(curraindex,:,N_j)=shiftdim(maxindexfix+loweredge(allind)-1,1);
+            if nargout>2
+                aprimeReferencePolicyNew(:,curraindex,:,N_j)=reshape(repmat(loweredge,1,1,level1iidiff(ii),1,1),[N_a2,level1iidiff(ii)*N_a2,N_e]); % one a1prime per a2prime, see top
+            end
         end
     end
 
@@ -103,6 +122,9 @@ elseif vfoptions.lowmemory==1
         curraindex=repmat(level1ii',N_a2,1)+N_a1*repelem(a2ind',vfoptions.level1n,1);
         V(curraindex,e_c,N_j)=shiftdim(Vtempii,1);
         Policy(curraindex,e_c,N_j)=shiftdim(maxindex2,1);
+        if nargout>2
+            aprimeReferencePolicyNew(:,curraindex,e_c,N_j)=reshape(maxindex1,[N_a2,vfoptions.level1n*N_a2]); % seed reference, see top
+        end
 
         % Attempt for improved version
         maxgap=squeeze(max(max(maxindex1(1,:,2:end,:)-maxindex1(1,:,1:end-1,:),[],4),[],2));
@@ -124,6 +146,10 @@ elseif vfoptions.lowmemory==1
                 %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
                 allind=a2primeind+N_a2*repelem(a2ind,1,level1iidiff(ii)); % loweredge is 1-by-n_a2-by-1-by-n_a2-by-n_e
                 Policy(curraindex,e_c,N_j)=shiftdim(maxindexfix+loweredge(allind)-1,1);
+                if nargout>2
+                    [~,aprimeoffset]=max(reshape(ReturnMatrix_ii_e,[maxgap(ii)+1,N_a2,level1iidiff(ii),N_a2]),[],1); % per-a2prime max, see top
+                    aprimeReferencePolicyNew(:,curraindex,e_c,N_j)=reshape(loweredge+aprimeoffset-1,[N_a2,level1iidiff(ii)*N_a2]);
+                end
             else
                 loweredge=maxindex1(1,:,ii,:);
                 % Just use aprime(ii) for everything
@@ -138,6 +164,9 @@ elseif vfoptions.lowmemory==1
                 %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
                 allind=a2primeind+N_a2*repelem(a2ind,1,level1iidiff(ii)); % loweredge is 1-by-n_a2-by-1-by-n_a2-by-n_e
                 Policy(curraindex,e_c,N_j)=shiftdim(maxindexfix+loweredge(allind)-1,1);
+                if nargout>2
+                    aprimeReferencePolicyNew(:,curraindex,e_c,N_j)=reshape(repmat(loweredge,1,1,level1iidiff(ii),1),[N_a2,level1iidiff(ii)*N_a2]); % one a1prime per a2prime, see top
+                end
             end
         end
     end
@@ -171,6 +200,9 @@ for reverse_j=1:N_j-1
         curraindex=repmat(level1ii',N_a2,1)+N_a1*repelem(a2ind',vfoptions.level1n,1);
         V(curraindex,:,jj)=shiftdim(Vtempii,1);
         Policy(curraindex,:,jj)=shiftdim(maxindex2,1);
+        if nargout>2
+            aprimeReferencePolicyNew(:,curraindex,:,jj)=reshape(maxindex1,[N_a2,vfoptions.level1n*N_a2,N_e]); % seed reference, see top
+        end
 
         % Attempt for improved version
         maxgap=squeeze(max(max(max(maxindex1(1,:,2:end,:,:)-maxindex1(1,:,1:end-1,:,:),[],5),[],4),[],2));
@@ -194,6 +226,10 @@ for reverse_j=1:N_j-1
                 %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
                 allind=a2primeind+N_a2*repelem(a2ind,1,level1iidiff(ii))+N_a2*N_a2*eind; % loweredge is 1-by-n_a2-by-1-by-n_a2-by-n_e
                 Policy(curraindex,:,jj)=shiftdim(maxindexfix+loweredge(allind)-1,1);
+                if nargout>2
+                    [~,aprimeoffset]=max(reshape(entireRHS_ii,[maxgap(ii)+1,N_a2,level1iidiff(ii),N_a2,N_e]),[],1); % per-a2prime max, see top
+                    aprimeReferencePolicyNew(:,curraindex,:,jj)=reshape(loweredge+aprimeoffset-1,[N_a2,level1iidiff(ii)*N_a2,N_e]);
+                end
             else
                 loweredge=maxindex1(1,:,ii,:,:);
                 % Just use aprime(ii) for everything
@@ -210,6 +246,9 @@ for reverse_j=1:N_j-1
                 %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
                 allind=a2primeind+N_a2*repelem(a2ind,1,level1iidiff(ii))+N_a2*N_a2*eind; % loweredge is 1-by-n_a2-by-1-by-n_a2-by-n_e
                 Policy(curraindex,:,jj)=shiftdim(maxindexfix+loweredge(allind)-1,1);
+                if nargout>2
+                    aprimeReferencePolicyNew(:,curraindex,:,jj)=reshape(repmat(loweredge,1,1,level1iidiff(ii),1,1),[N_a2,level1iidiff(ii)*N_a2,N_e]); % one a1prime per a2prime, see top
+                end
             end
         end
 
@@ -230,6 +269,9 @@ for reverse_j=1:N_j-1
             curraindex=repmat(level1ii',N_a2,1)+N_a1*repelem(a2ind',vfoptions.level1n,1);
             V(curraindex,e_c,jj)=shiftdim(Vtempii,1);
             Policy(curraindex,e_c,jj)=shiftdim(maxindex2,1);
+            if nargout>2
+                aprimeReferencePolicyNew(:,curraindex,e_c,jj)=reshape(maxindex1,[N_a2,vfoptions.level1n*N_a2]); % seed reference, see top
+            end
 
             % Attempt for improved version
             maxgap=squeeze(max(max(maxindex1(1,:,2:end,:)-maxindex1(1,:,1:end-1,:),[],4),[],2));
@@ -253,6 +295,10 @@ for reverse_j=1:N_j-1
                     %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
                     allind=a2primeind+N_a2*repelem(a2ind,1,level1iidiff(ii)); % loweredge is 1-by-n_a2-by-1-by-n_a2-by-n_e
                     Policy(curraindex,e_c,jj)=shiftdim(maxindexfix+loweredge(allind)-1,1);
+                    if nargout>2
+                        [~,aprimeoffset]=max(reshape(entireRHS_ii,[maxgap(ii)+1,N_a2,level1iidiff(ii),N_a2]),[],1); % per-a2prime max, see top
+                        aprimeReferencePolicyNew(:,curraindex,e_c,jj)=reshape(loweredge+aprimeoffset-1,[N_a2,level1iidiff(ii)*N_a2]);
+                    end
                 else
                     loweredge=maxindex1(1,:,ii,:);
                     % Just use aprime(ii) for everything
@@ -269,6 +315,9 @@ for reverse_j=1:N_j-1
                     %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
                     allind=a2primeind+N_a2*repelem(a2ind,1,level1iidiff(ii)); % loweredge is 1-by-n_a2-by-1-by-n_a2-by-n_e
                     Policy(curraindex,e_c,jj)=shiftdim(maxindexfix+loweredge(allind)-1,1);
+                    if nargout>2
+                        aprimeReferencePolicyNew(:,curraindex,e_c,jj)=reshape(repmat(loweredge,1,1,level1iidiff(ii),1),[N_a2,level1iidiff(ii)*N_a2]); % one a1prime per a2prime, see top
+                    end
                 end
             end
         end

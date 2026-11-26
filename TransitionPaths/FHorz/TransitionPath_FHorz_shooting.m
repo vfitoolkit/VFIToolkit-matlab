@@ -64,7 +64,7 @@ lsmovemax=0; lsnedge=0; lsntotal=0; lsnedgedstar=0; lsntotaldstar=0;
 % measured need.
 if uselocalsearch==1
     nlocalsearchstart=vfoptions.nlocalsearch;
-    nlocalsearchcap=floor((N_a-1)/2); % at the cap the window is the whole grid
+    nlocalsearchcap=floor((n_a(1)-1)/2); % at the cap the window is the whole grid (of the first endogenous state, the one local search restricts)
     lsnmin=Inf; lsnmax=0; lsnup=0; lsndown=0; lsnpinned=0;
 end
 converged=0;

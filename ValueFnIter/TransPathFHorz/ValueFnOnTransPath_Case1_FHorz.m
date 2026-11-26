@@ -127,16 +127,18 @@ if isfield(vfoptions,'localsearch')
         if n_a(1)<2*vfoptions.nlocalsearch+1
             error('vfoptions.nlocalsearch is too large for the grid: need n_a>=2*nlocalsearch+1')
         end
-        % The experience asset, semi-exogenous and quasi-hyperbolic branches below call their own single
-        % steps, bypassing the dispatchers, so without these the option would be silently ignored
+        % The experience asset and quasi-hyperbolic branches below call their own single steps, bypassing
+        % the dispatchers, so without these the option would be silently ignored. The semi-exogenous branch
+        % calls the semi-exogenous dispatchers, which do the local search (per (d1,d2)).
         if vfoptions.experienceasset>=1 || vfoptions.experienceassetz>=1
             error('vfoptions.localsearch is not implemented with an experience asset')
         end
-        if prod(vfoptions.n_semiz)>0
-            error('vfoptions.localsearch is not implemented with a semi-exogenous state')
-        end
         if ~strcmp(vfoptions.exoticpreferences,'None') && ~strcmp(vfoptions.exoticpreferences,'EpsteinZin')
             error('vfoptions.localsearch is not implemented with exoticpreferences other than EpsteinZin')
+        end
+        % Two endogenous states: the window is over the first, conditional on (a2prime,a2)
+        if length(n_a)>2
+            error('vfoptions.localsearch is only implemented for one or two endogenous states')
         end
     elseif vfoptions.localsearch~=0
         error('vfoptions.localsearch must be 0, 1 (ignored here, with a warning) or 2 (forced)')

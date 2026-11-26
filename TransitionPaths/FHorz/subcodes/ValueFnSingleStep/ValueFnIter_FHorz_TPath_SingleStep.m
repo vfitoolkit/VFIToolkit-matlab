@@ -88,8 +88,49 @@ elseif vfoptions.localsearchseed==1 && vfoptions.localsearch==0
                 end
             end
         end
+    elseif length(n_a)==2
+        % Two endogenous states: the coarse a1prime argmax per (d,a2prime), as GI2A's first layer conditions on
+        % (a2prime,a2). Without GI or DC the LSseed2A raw unfolds it (needed with no d too: a reference
+        % conditional on a2prime cannot be read off Policy, which holds only the chosen a2prime); the GI2A/DC2A
+        % raws return it.
+        if vfoptions.divideandconquer==1 && length(vfoptions.level1n)>1
+            if vfoptions.level1n(2)>=n_a(2)
+                vfoptions.level1n=vfoptions.level1n(1); % DC2A: only first endo dim is divide-and-conquered
+            else
+                error('With two endogenous states, can only do divide-and-conquer in the first endogenous state (not in both)')
+            end
+        end
+        if vfoptions.divideandconquer==0
+            if vfoptions.gridinterplayer==0
+                if N_d==0
+                    [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_LSseed2A_nod_raw(VKron,n_a, n_z, N_j, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+                else
+                    [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_LSseed2A_raw(VKron,n_d,n_a,n_z, N_j, d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+                end
+            else
+                if N_d==0
+                    [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_GI2A_nod_raw(VKron,n_a, n_z, N_j, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+                else
+                    [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_GI2A_raw(VKron,n_d,n_a,n_z, N_j, d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+                end
+            end
+        else
+            if vfoptions.gridinterplayer==0
+                if N_d==0
+                    [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_DC2A_nod_raw(VKron,n_a, n_z, N_j, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+                else
+                    [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_DC2A_raw(VKron,n_d,n_a,n_z, N_j, d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+                end
+            else
+                if N_d==0
+                    [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_DC2A_GI2A_nod_raw(VKron,n_a, n_z, N_j, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+                else
+                    [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_DC2A_GI2A_raw(VKron,n_d,n_a,n_z, N_j, d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+                end
+            end
+        end
     else
-        error('vfoptions.localsearch=1 is currently only implemented for one endogenous state')
+        error('vfoptions.localsearch=1 is only implemented for one or two endogenous states')
     end
 elseif vfoptions.localsearch==1
     %% Local search: aprime restricted to a window around aprimeReferencePolicy
@@ -122,8 +163,32 @@ elseif vfoptions.localsearch==1
                 [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_LS1_GI1_raw(VKron,n_d,n_a,n_z, N_j, d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeReferencePolicy, vfoptions);
             end
         end
+    elseif length(n_a)==2
+        % Two endogenous states: the window is over a1prime, CONDITIONAL ON (a2prime,a2), as GI2A conditions its
+        % first layer; a2prime is searched in full. The reference is per (d,a2prime): [N_dref,N_a,N_z,N_j] with
+        % N_dref=max(N_d,1)*N_a2 (a2prime slower than d) and N_a=N_a1*N_a2 the states.
+        N_dref=max(N_d,1)*n_a(2);
+        if isempty(aprimeReferencePolicy)
+            % Default reference: stay put in a1. Only ValueFnOnTransPath_Case1_FHorz at localsearch=2 gets here.
+            aprimeReferencePolicy=repmat(repmat((1:1:n_a(1)),1,n_a(2)),[N_dref,1,N_z,N_j]);
+        elseif ~(size(aprimeReferencePolicy,1)==N_dref && numel(aprimeReferencePolicy)==N_dref*N_a*N_z*N_j)
+            error('aprimeReferencePolicy must hold one a1prime index per state the search conditions on: N_dref-by-(N_a*N_z*N_j) in any trailing shape, N_dref=max(N_d,1)*N_a2')
+        end
+        if N_d==0
+            if vfoptions.gridinterplayer==0
+                [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_LS2A_nod_raw(VKron,n_a, n_z, N_j, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeReferencePolicy, vfoptions);
+            else
+                [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_LS2A_GI2A_nod_raw(VKron,n_a, n_z, N_j, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeReferencePolicy, vfoptions);
+            end
+        else
+            if vfoptions.gridinterplayer==0
+                [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_LS2A_raw(VKron,n_d,n_a,n_z, N_j, d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeReferencePolicy, vfoptions);
+            else
+                [VKron,PolicyKron,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_LS2A_GI2A_raw(VKron,n_d,n_a,n_z, N_j, d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeReferencePolicy, vfoptions);
+            end
+        end
     else
-        error('vfoptions.localsearch=1 is currently only implemented for one endogenous state, with z (no e, no semiz)')
+        error('vfoptions.localsearch=1 is only implemented for one or two endogenous states')
     end
     % Both kinds of sweep return Policy in the same Kron form as the unrestricted raws, so the UnKron
     % below applies unchanged.

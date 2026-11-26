@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_GI2A_noz_e_raw(V,n_d,n_a,n_e,N_j, d_gridvals, a_grid, e_gridvals_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_GI2A_noz_e_raw(V,n_d,n_a,n_e,N_j, d_gridvals, a_grid, e_gridvals_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 % fastOLG GI2A (no z, has e): parallelize over "age" (j), grid-interpolation
 % layer on the first endogenous state a1, iterate (via broadcasting) over a2.
 % fastOLG layout (noz_e): V is (a*j)-by-e, Policy is (channels, a, j, e)
@@ -26,6 +26,16 @@ N_a1=n_a1;
 N_a2=n_a2;
 a1_grid=a_grid(1:N_a1);
 a2_grid=a_grid(N_a1+1:end);
+
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the COARSE a1prime argmax per ((d,a2prime),a,j,e), [N_d*N_a2,N_a,N_j,N_e] with d fastest,
+% which is this raw's own midpoint. It is the unrestricted version of exactly what the restricted
+% LS2A_GI2A raw's first layer produces, so the reference means one thing whichever sweep built it.
+% midpoint is clamped to [2,N_a1-1], which is harmless for a window centre: loweredge slides. Only
+% built when asked for, as it is N_d*N_a2 times Policy.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d*N_a2,N_a,N_j,N_e,'gpuArray');
+end
 
 %% Grid interpolation
 % vfoptions.ngridinterp=9;
@@ -87,6 +97,9 @@ if vfoptions.lowmemory==0
     % Turn this into the 'midpoint'
     midpoint=max(min(maxindex,n_a1-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
     % midpoint is (n_d, 1, n_a2, n_a1, n_a2, N_j, n_e)
+    if nargout>2
+        aprimeReferencePolicyNew=reshape(midpoint,[N_d*N_a2,N_a,N_j,N_e]); % seed reference, see top
+    end
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % a1prime points either side of midpoint
     % a1primeindexes shape: (n_d, n2long, n_a2, n_a1, n_a2, N_j, n_e)
 
@@ -141,6 +154,9 @@ elseif vfoptions.lowmemory==1
         [~,maxindex]=max(entireRHS_e,[],2);
         midpoint=max(min(maxindex,n_a1-1),2);
         % midpoint is (n_d, 1, n_a2, n_a1, n_a2, N_j)
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,e_c)=reshape(midpoint,[N_d*N_a2,N_a,N_j]); % seed reference, see top
+        end
         a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short);
         % a1primeindexes shape: (n_d, n2long, n_a2, n_a1, n_a2, N_j)
 

@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_SemiExo_DC1_GI1_nod1_noz_raw(V,n_d2,n_a,n_semiz,N_j, d2_gridvals, a_grid, semiz_gridvals_J, pi_semiz_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_SemiExo_DC1_GI1_nod1_noz_raw(V,n_d2,n_a,n_semiz,N_j, d2_gridvals, a_grid, semiz_gridvals_J, pi_semiz_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 
 N_d2=prod(n_d2);
 N_a=prod(n_a);
@@ -7,6 +7,13 @@ N_semiz=prod(n_semiz);
 PolicyL2flag=2*ones(1,N_a,N_semiz,N_j,'gpuArray'); % L2 flag: 1=all to lower, 2=usual, 3=all to upper
 % For semiz it turns out to be easier to go straight to constructing policy that stores d,d2,aprime seperately
 Policy=zeros(3,N_a,N_semiz,N_j,'gpuArray'); % first dim indexes the optimal choice for d2,aprime and aprime2 (in GI layer)
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the COARSE aprime per (d2,a,semiz,j) that this raw builds its GI layer around, i.e. the
+% clamped DC midpoint (midpoints_Nj, midpoints_jj per d2), in [N_d2,N_a,N_semiz,N_j]. Only built when
+% asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d2,N_a,N_semiz,N_j,'gpuArray');
+end
 
 %%
 special_n_d2=ones(1,length(n_d2));
@@ -84,6 +91,9 @@ end
 
 % Turn this into the 'midpoint'
 midpoints_Nj=max(min(midpoints_Nj,n_a-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
+if nargout>2
+    aprimeReferencePolicyNew(:,:,:,N_j)=reshape(midpoints_Nj,[N_d2,N_a,N_semiz]); % seed reference, see top
+end
 % midpoint is n_d-by-1-by-n_a-by-n_semiz
 aprimeindexes=(midpoints_Nj+(midpoints_Nj-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
 % aprime possibilities are n_d-by-n2long-by-n_a-by-n_semiz
@@ -126,9 +136,12 @@ for reverse_j=1:N_j-1
         % Note: By definition V_Jplus1 does not depend on d2 (only aprime)
         pi_bothz=pi_semiz_J(:,:,d2_c,jj); % reverse order
 
-        EV_d2=EV.*shiftdim(pi_bothz',-1);
-        EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_bothz';
+        EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
 
         EVinterp_d2=interp1(a_grid,EV_d2,aprime_grid);
 
@@ -164,6 +177,9 @@ for reverse_j=1:N_j-1
 
         % Turn maxindex into the 'midpoint'
         midpoints_jj=max(min(midpoints_jj,n_a-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
+        if nargout>2
+            aprimeReferencePolicyNew(d2_c,:,:,jj)=reshape(midpoints_jj,[1,N_a,N_semiz]); % seed reference, see top
+        end
         % midpoint is 1-by-n_a-by-n_semiz
         aprimeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
         % aprime possibilities are n2long-by-n_a-by-n_semiz

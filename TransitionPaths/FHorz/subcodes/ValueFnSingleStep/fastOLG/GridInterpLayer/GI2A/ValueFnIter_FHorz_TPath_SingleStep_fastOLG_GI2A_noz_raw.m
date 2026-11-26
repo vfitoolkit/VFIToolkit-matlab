@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_GI2A_noz_raw(V,n_d,n_a,N_j, d_gridvals, a_grid, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_GI2A_noz_raw(V,n_d,n_a,N_j, d_gridvals, a_grid, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 % fastOLG GI2A (no z): parallelize over "age" (j), grid-interpolation layer
 % on the first endogenous state a1, iterate (via broadcasting) over a2.
 % fastOLG layout (no z): V is (a,j), Policy is (channels,a,j)
@@ -64,6 +64,15 @@ entireRHS=ReturnMatrix+shiftdim(DiscountedEV,-1); % shiftdim(-1) puts a leading 
 % Turn this into the 'midpoint'
 midpoint=max(min(maxindex,n_a1-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
 % midpoint is (n_d, 1, n_a2, n_a1, n_a2, N_j)
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the COARSE a1prime argmax per ((d,a2prime),a,j), [N_d*N_a2,N_a,N_j] with d fastest, which
+% is this raw's own midpoint. It is the unrestricted version of exactly what the restricted
+% LS2A_GI2A raw's first layer produces, so the reference means one thing whichever sweep built it.
+% midpoint is clamped to [2,N_a1-1], which is harmless for a window centre: loweredge slides. Only
+% built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=reshape(midpoint,[N_d*N_a2,N_a,N_j]);
+end
 a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % a1prime points either side of midpoint
 % a1primeindexes shape: (n_d, n2long, n_a2, n_a1, n_a2, N_j)
 

@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_SemiExo_GI1_nod1_noz_raw(V,n_d2,n_a,n_semiz,N_j, d2_gridvals, a_grid, semiz_gridvals_J, pi_semiz_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_SemiExo_GI1_nod1_noz_raw(V,n_d2,n_a,n_semiz,N_j, d2_gridvals, a_grid, semiz_gridvals_J, pi_semiz_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 % fastOLG just means parallelize over "age" (j)
 % fastOLG is done as (a,j,z), rather than standard (a,z,j)
 % V is (a,j)-by-z
@@ -16,6 +16,14 @@ N_bothz=N_semiz;
 
 % V=zeros(N_a*N_j,N_bothz,'gpuArray');
 Policy=zeros(4,N_a,N_j,N_bothz,'gpuArray'); %first dim indexes the optimal choice for d and aprime rest of dimensions a,z (channels: d, midpoint, aprimeL2ind, L2flag)
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the COARSE aprime argmax per (d2,a,j,bothz), [N_d2,N_a,N_j,N_bothz] (no d1, so N_d=N_d2),
+% which is this raw's own midpoint (the max is over all d2 jointly, so it is already per d2, and covers
+% j=N_j too). midpoint is clamped to [2,N_a-1], which is harmless for a window centre: loweredge
+% slides. Only built when asked for, as it is N_d times Policy.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d,N_a,N_j,N_bothz,'gpuArray');
+end
 
 d_gridvals=d2_gridvals;
 bothz_gridvals_J=shiftdim(semiz_gridvals_J,-3); % [1,1,1,N_j,N_semiz,l_semiz]
@@ -56,9 +64,12 @@ end
 EV=zeros(N_a,1,N_j,N_bothz,N_d2,'gpuArray');
 for d2_c=1:N_d2
     pi_bothz=pi_semiz_J(:,:,:,d2_c); % (j,semiz',semiz)
-    EV_d2=EVpre.*shiftdim(pi_bothz,-2);
-    EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV(:,1,:,:,d2_c)=reshape(sum(EV_d2,4),[N_a,1,N_j,N_bothz]); % (aprime,1,j,bothz)
+    EVinf=(EVpre==-Inf);
+    EV_d2=EVpre;
+    EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV_d2=pagemtimes(permute(reshape(EV_d2,[N_a,N_j,N_bothz]),[1,3,2]),permute(pi_bothz,[2,3,1])); % one matmul per age: (rows,z,j)
+    EV_d2(pagemtimes(permute(reshape(cast(EVinf,'like',EV_d2),[N_a,N_j,N_bothz]),[1,3,2]),cast(permute(pi_bothz,[2,3,1])>0,'like',EV_d2))>0)=-Inf; % exact -Inf restoration
+    EV(:,1,:,:,d2_c)=reshape(permute(EV_d2,[1,3,2]),[N_a,1,N_j,N_bothz]); % (aprime,1,j,bothz)
 end
 
 % Interpolate EV over aprime_grid (interp1 operates along the first dimension)
@@ -82,6 +93,9 @@ if vfoptions.lowmemory==0
 
     % Turn this into the 'midpoint'
     midpoint=max(min(maxindex1,n_a-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
+    if nargout>2
+        aprimeReferencePolicyNew=reshape(midpoint,[N_d,N_a,N_j,N_bothz]); % seed reference, see top
+    end
     % midpoint is n_d-by-1-by-n_a-by-N_j-by-n_bothz
     aprimeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
     % aprime possibilities are n_d-by-n2long-by-n_a-by-N_j-by-n_bothz
@@ -125,6 +139,9 @@ elseif vfoptions.lowmemory==1
 
         % Turn this into the 'midpoint'
         midpoint=max(min(maxindex1,n_a-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,z_c)=reshape(midpoint,[N_d,N_a,N_j]); % seed reference, see top
+        end
         % midpoint is n_d-by-1-by-n_a-by-N_j
         aprimeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
         % aprime possibilities are n_d-by-n2long-by-n_a-by-N_j

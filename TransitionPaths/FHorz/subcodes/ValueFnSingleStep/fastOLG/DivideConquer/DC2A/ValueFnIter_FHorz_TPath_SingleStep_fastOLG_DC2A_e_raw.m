@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_DC2A_e_raw(V,n_d,n_a,n_z,n_e,N_j, d_gridvals, a_grid, z_gridvals_J, e_gridvals_J, pi_z_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_DC2A_e_raw(V,n_d,n_a,n_z,n_e,N_j, d_gridvals, a_grid, z_gridvals_J, e_gridvals_J, pi_z_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 % fastOLG just means parallelize over "age" (j)
 % DC2A (has d, has z+e): divide-and-conquer in the first endogenous state (a1),
 %       iterate (vectorize) over the second endogenous state (a2).
@@ -23,6 +23,17 @@ N_a1=n_a1;
 N_a2=prod(n_a2);
 a1_grid=a_grid(1:N_a1);
 a2_grid=a_grid(N_a1+1:end);
+
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the a1prime argmax FOR EACH (d,a2prime), [N_d*N_a2,N_a,N_j,N_z,N_e] with d fastest, as
+% fastOLG/LocalSearch/..._fastOLG_LSseed2A_e_raw returns it. At the level-1 a1 points that is
+% maxindex1. Between them it is an EXTRA per-(d,a2prime) max over the level-2 RHS (fold is
+% (d,a1prime,a2prime), so reshape to [N_d,maxgap+1,...]); when maxgap==0 it is loweredge. Under DC's
+% own monotonicity this is the unrestricted per-(d,a2prime) argmax, as the interval is built over all
+% (d,a2prime). The max that sets V/Policy is NOT changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d*N_a2,N_a,N_j,N_z,N_e,'gpuArray');
+end
 
 % n-Monotonicity (DC on a1 only)
 level1ii=round(linspace(1,N_a1,vfoptions.level1n));
@@ -54,9 +65,12 @@ if vfoptions.EVpre==0
     pi_z_J=cat(1,pi_z_J,zeros(1,N_z,N_z,'gpuArray')); % append a j=N_j slot of zeros: there is no continuation value in the final period (input pi_z_J has N_j-1 slices, the transitions from periods 1..N_j-1)
     EVpre=[sum(V(N_a+1:end,:,:).*pi_e_J(N_a+1:end,:,:),3); zeros(N_a,N_z,'gpuArray')]; % (N_a*N_j, N_z); zeros at j=N_j (terminal)
     EVpre=reshape(EVpre,[N_a1,N_a2,1,1,N_j,N_z]);
-    EV=EVpre.*shiftdim(pi_z_J,-4); % [1,1,1,1,N_j,N_z',N_z]
-    EV(isnan(EV))=0; % -Inf*0 = NaN, replace with 0 (the 0 comes from transition prob)
-    EV=reshape(sum(EV,6),[N_a1,N_a2,1,1,N_j,N_z]);
+    EVinf=(EVpre==-Inf);
+    EV=EVpre;
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=pagemtimes(permute(reshape(EV,[N_a1*N_a2,N_j,N_z]),[1,3,2]),permute(pi_z_J,[2,3,1])); % one matmul per age: (rows,z,j)
+    EV(pagemtimes(permute(reshape(cast(EVinf,'like',EV),[N_a1*N_a2,N_j,N_z]),[1,3,2]),cast(permute(pi_z_J,[2,3,1])>0,'like',EV))>0)=-Inf; % exact -Inf restoration
+    EV=reshape(permute(EV,[1,3,2]),[N_a1,N_a2,1,1,N_j,N_z]);
 elseif vfoptions.EVpre==1
     % EVpre==1 is the Matched Expectations Path: the age axis is time along the path and the caller supplies the pi arrays with all N_j slices genuine (the final slice is the transition into the continuing future), so nothing is appended to them
     EV=reshape(V,[N_a1,N_a2,1,1,N_j,N_z]).*shiftdim(pi_z_J,-4);
@@ -88,6 +102,9 @@ for e_c=1:N_e
     curraindex=repmat(level1ii',N_a2,1)+N_a1*repelem(a2ind',vfoptions.level1n,1);
     V(curraindex,:,:,e_c)=shiftdim(Vtempii,1);
     Policy(curraindex,:,:,e_c)=shiftdim(maxindex2,1);
+    if nargout>2
+        aprimeReferencePolicyNew(:,curraindex,:,:,e_c)=reshape(maxindex1,[N_d*N_a2,vfoptions.level1n*N_a2,N_j,N_z]); % seed reference, see top
+    end
 
     % Improved version
     maxgap=squeeze(max(max(max(max(max(maxindex1(:,1,:,2:end,:,:,:)-maxindex1(:,1,:,1:end-1,:,:,:),[],7),[],6),[],5),[],3),[],1));
@@ -109,6 +126,10 @@ for e_c=1:N_e
             maxindexfix=dind+N_d*a1primeind+N_d*N_a1*a2primeind;
             allind=dind+N_d*a2primeind+N_d*N_a2*repelem(a2ind,1,level1iidiff(ii))+N_d*N_a2*N_a2*jind+N_d*N_a2*N_a2*N_j*zind;
             Policy(curraindex,:,:,e_c)=shiftdim(maxindexfix+N_d*(loweredge(allind)-1),1);
+            if nargout>2
+                [~,aprimeoffset]=max(reshape(entireRHS_ii,[N_d,maxgap(ii)+1,N_a2,level1iidiff(ii),N_a2,N_j,N_z]),[],2); % per-(d,a2prime) max, see top
+                aprimeReferencePolicyNew(:,curraindex,:,:,e_c)=reshape(loweredge+aprimeoffset-1,[N_d*N_a2,level1iidiff(ii)*N_a2,N_j,N_z]);
+            end
         else
             loweredge=maxindex1(:,1,:,ii,:,:,:);
             ReturnMatrix_ii=CreateReturnFnMatrix_fastOLG_Disc_DC2A_e(ReturnFn, n_d, n_z, special_n_e, N_j, d_gridvals, a1_grid(loweredge), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_gridvals_J, e_vals, ReturnFnParamsAgeMatrix,2);
@@ -122,6 +143,9 @@ for e_c=1:N_e
             maxindexfix=dind+N_d*a1primeind+N_d*N_a1*a2primeind;
             allind=dind+N_d*a2primeind+N_d*N_a2*repelem(a2ind,1,level1iidiff(ii))+N_d*N_a2*N_a2*jind+N_d*N_a2*N_a2*N_j*zind;
             Policy(curraindex,:,:,e_c)=shiftdim(maxindexfix+N_d*(loweredge(allind)-1),1);
+            if nargout>2
+                aprimeReferencePolicyNew(:,curraindex,:,:,e_c)=reshape(repelem(loweredge,1,1,1,level1iidiff(ii),1,1,1),[N_d*N_a2,level1iidiff(ii)*N_a2,N_j,N_z]); % one a1prime per (d,a2prime), see top
+            end
         end
     end
 end

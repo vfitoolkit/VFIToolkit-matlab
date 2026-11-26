@@ -1,4 +1,4 @@
-function [V,Policy3]=ValueFnIter_FHorz_TPath_SingleStep_SemiExo_DC1_nod1_noz_e_raw(V,n_d2,n_a,n_semiz,n_e, N_j, d2_gridvals, a_grid, semiz_gridvals_J, e_gridvals_J, pi_semiz_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy3,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_SemiExo_DC1_nod1_noz_e_raw(V,n_d2,n_a,n_semiz,n_e, N_j, d2_gridvals, a_grid, semiz_gridvals_J, e_gridvals_J, pi_semiz_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 
 N_d2=prod(n_d2);
 N_a=prod(n_a);
@@ -7,6 +7,14 @@ N_e=prod(n_e);
 
 % For semiz it turns out to be easier to go straight to constructing policy that stores d,d2,aprime seperately
 Policy3=zeros(2,N_a,N_semiz,N_e,N_j,'gpuArray'); % d,aprime
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the aprime argmax FOR EACH d2, [N_d2,N_a,N_semiz,N_e,N_j], as LocalSearch/..._LSseed_raw
+% returns it. With no d1 that is exactly Policy_ford2_jj for that d2_c (and e_c) once its sweep is done
+% (maxindex1 at the level-1 points, maxindex+loweredge-1 between them, loweredge when maxgap==0). The
+% max that sets V/Policy3 is NOT changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d2,N_a,N_semiz,N_e,N_j,'gpuArray');
+end
 
 %%
 special_n_d2=ones(1,length(n_d2));
@@ -76,6 +84,9 @@ if vfoptions.lowmemory==0
                 Policy_ford2_jj(curraindex,:,:,d2_c)=repelem(shiftdim(loweredge,1),level1iidiff(ii),1,1);
             end
         end
+        if nargout>2
+            aprimeReferencePolicyNew(d2_c,:,:,:,N_j)=reshape(Policy_ford2_jj(:,:,:,d2_c),[1,N_a,N_semiz,N_e]); % seed reference, see top
+        end
     end
     % Now we just max over d2, and keep the policy that corresponded to that (including modify the policy to include the d2 decision)
     [V_jj,maxindex]=max(V_ford2_jj,[],4); % max over d2
@@ -124,6 +135,9 @@ elseif vfoptions.lowmemory==1
                     Policy_ford2_jj(curraindex,:,e_c,d2_c)=repelem(shiftdim(loweredge,1),level1iidiff(ii),1);
                 end
             end
+            if nargout>2
+                aprimeReferencePolicyNew(d2_c,:,:,e_c,N_j)=reshape(Policy_ford2_jj(:,:,e_c,d2_c),[1,N_a,N_semiz]); % seed reference, see top
+            end
         end
     end
     % Now we just max over d2, and keep the policy that corresponded to that (including modify the policy to include the d2 decision)
@@ -151,9 +165,12 @@ for reverse_j=1:N_j-1
             d2_val=d2_gridvals(d2_c,:);
             pi_semiz=pi_semiz_J(:,:,d2_c,jj); % reverse order
 
-            EV_d2=EV.*shiftdim(pi_semiz',-1);
-            EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+            EVinf=(EV==-Inf);
+            EV_d2=EV;
+            EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2=EV_d2*pi_semiz';
+            EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
 
             % n-Monotonicity
             ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz,n_e, d2_val, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec,4);
@@ -192,6 +209,9 @@ for reverse_j=1:N_j-1
                     Policy_ford2_jj(curraindex,:,:,d2_c)=repelem(shiftdim(loweredge,1),level1iidiff(ii),1,1);
                 end
             end
+            if nargout>2
+                aprimeReferencePolicyNew(d2_c,:,:,:,jj)=reshape(Policy_ford2_jj(:,:,:,d2_c),[1,N_a,N_semiz,N_e]); % seed reference, see top
+            end
         end
         % Now we just max over d2, and keep the policy that corresponded to that (including modify the policy to include the d2 decision)
         [V_jj,maxindex]=max(V_ford2_jj,[],4); % max over d2
@@ -206,9 +226,12 @@ for reverse_j=1:N_j-1
             d2_val=d2_gridvals(d2_c,:);
             pi_semiz=pi_semiz_J(:,:,d2_c,jj); % reverse order
 
-            EV_d2=EV.*shiftdim(pi_semiz',-1);
-            EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+            EVinf=(EV==-Inf);
+            EV_d2=EV;
+            EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2=EV_d2*pi_semiz';
+            EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);
@@ -249,6 +272,9 @@ for reverse_j=1:N_j-1
                         V_ford2_jj(curraindex,:,e_c,d2_c)=shiftdim(entireRHS_ii,1);
                         Policy_ford2_jj(curraindex,:,e_c,d2_c)=repelem(shiftdim(loweredge,1),level1iidiff(ii),1);
                     end
+                end
+                if nargout>2
+                    aprimeReferencePolicyNew(d2_c,:,:,e_c,jj)=reshape(Policy_ford2_jj(:,:,e_c,d2_c),[1,N_a,N_semiz]); % seed reference, see top
                 end
             end
         end

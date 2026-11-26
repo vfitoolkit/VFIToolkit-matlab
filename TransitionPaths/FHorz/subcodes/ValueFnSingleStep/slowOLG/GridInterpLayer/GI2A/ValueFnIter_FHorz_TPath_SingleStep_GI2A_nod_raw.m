@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_GI2A_nod_raw(V,n_a, n_z, N_j, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_GI2A_nod_raw(V,n_a, n_z, N_j, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 % The V input is next period value fn (across all ages), the V output is this period.
 
 N_a=prod(n_a);
@@ -7,6 +7,14 @@ N_z=prod(n_z);
 Policy=zeros(3,N_a,N_z,N_j,'gpuArray'); % first dim is (a1prime midpoint,a2prime,a1prime L2)
 PolicyL2flag=2*ones(1,N_a,N_z,N_j,'gpuArray'); % 1=all weight to lower coarse a1, 2=usual linear weights, 3=all weight to upper coarse a1
 % When ReturnFn is -Inf on one of the course grid points, we will allow fine index between that and the neighbouring course grid point, but we use L2flag to record this and so later avoid that -Inf point when simulating/iteration
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the COARSE a1prime argmax per (a2prime,a,z,j), which is this raw's own midpoint. It is the
+% unrestricted version of exactly what the restricted LS2A_GI2A raw's first layer produces, so the reference
+% means one thing whichever sweep built it. midpoint is clamped to [2,N_a1-1], which is harmless for a
+% window centre: loweredge slides. Leading dim is a2prime (no d). Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(n_a(2),N_a,N_z,N_j,'gpuArray');
+end
 
 %%
 if vfoptions.lowmemory==1
@@ -54,6 +62,9 @@ if vfoptions.lowmemory==0
 
     % Turn this into the 'midpoint'
     midpoint=max(min(maxindex,n_a1-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
+    if nargout>2
+        aprimeReferencePolicyNew(:,:,:,N_j)=reshape(midpoint,[N_a2,N_a,N_z]); % seed reference, see top
+    end
     % midpoint is 1-by-n_a2-by-n_a1-by-n_a2-by-n_z
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
     % aprime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2-by-n_z
@@ -83,6 +94,9 @@ elseif vfoptions.lowmemory==1
         [~,maxindex]=max(ReturnMatrix_z,[],1);
 
         midpoint=max(min(maxindex,n_a1-1),2);
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,z_c,N_j)=reshape(midpoint,[N_a2,N_a]); % seed reference, see top
+        end
         % midpoint is 1-by-n_a2-by-n_a1-by-n_a2
         a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)';
         % aprime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2
@@ -124,9 +138,11 @@ for reverse_j=1:N_j-1
     EV=Vtemp_j; % Has been presaved before it was replaced
     Vtemp_j=V(:,:,jj); % Grab this before it is replaced/updated
 
-    EV=EV.*shiftdim(pi_z_J(:,:,jj)',-1);
-    EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % sum over z', leaving a singular second dimension
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z_J(:,:,jj)';
+    EV(EVinf*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
     EV=reshape(EV,[N_a1,N_a2,1,1,N_z]);
     % Interpolate EV over aprime_grid
@@ -141,6 +157,9 @@ for reverse_j=1:N_j-1
 
         % Turn this into the 'midpoint'
         midpoint=max(min(maxindex,n_a1-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,jj)=reshape(midpoint,[N_a2,N_a,N_z]); % seed reference, see top
+        end
         % midpoint is 1-by-n_a2-by-n_a1-by-n_a2-by-n_z
         a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
         % aprime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2-by-n_z
@@ -176,6 +195,9 @@ for reverse_j=1:N_j-1
             [~,maxindex]=max(entireRHS_z,[],1);
 
             midpoint=max(min(maxindex,n_a1-1),2);
+            if nargout>2
+                aprimeReferencePolicyNew(:,:,z_c,jj)=reshape(midpoint,[N_a2,N_a]); % seed reference, see top
+            end
             % midpoint is 1-by-n_a2-by-n_a1-by-n_a2
             a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)';
             % aprime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2

@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_DC2A_GI2A_nod_e_raw(V,n_a,n_z,n_e,N_j, a_grid, z_gridvals_J, e_gridvals_J, pi_z_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_DC2A_GI2A_nod_e_raw(V,n_a,n_z,n_e,N_j, a_grid, z_gridvals_J, e_gridvals_J, pi_z_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 % fastOLG just means parallelize over "age" (j)
 % DC2A_GI2A (no d, has z+e): divide-and-conquer in a1 (iterate a2), grid interpolation on a1.
 % fastOLG layout: V is (a*j)-by-z-by-e, Policy is (channels, a, j, z, e)
@@ -31,6 +31,14 @@ N_a1=n_a1;
 N_a2=n_a2;
 a1_grid=a_grid(1:N_a1);
 a2_grid=a_grid(N_a1+1:end);
+
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the COARSE a1prime argmax per (a2prime,a,j,z,e), [N_a2,N_a,N_j,N_z,N_e] (no d), which is
+% this raw's own clamped midpoints_jj, the same thing the GI2A raw's seed reference is (see fastOLG
+% GI2A_nod_e_raw). Only built when asked for, as it is N_a2 times Policy.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_a2,N_a,N_j,N_z,N_e,'gpuArray');
+end
 
 % n-Monotonicity (DC on a1 only)
 level1ii=round(linspace(1,n_a(1),vfoptions.level1n));
@@ -75,9 +83,12 @@ if vfoptions.EVpre==0
     pi_z_J=cat(1,pi_z_J,zeros(1,N_z,N_z,'gpuArray')); % append a j=N_j slot of zeros: there is no continuation value in the final period (input pi_z_J has N_j-1 slices, the transitions from periods 1..N_j-1)
     EVpre=[sum(V(N_a+1:end,:,:).*pi_e_J(N_a+1:end,:,:),3); zeros(N_a,N_z,'gpuArray')]; % zeros at j=N_j (terminal age has no continuation in TPath)
     EVpre=reshape(EVpre,[N_a,1,N_j,N_z]);
-    EV=EVpre.*shiftdim(pi_z_J,-2);
-    EV(isnan(EV))=0; % -Inf*0 = NaN, replace with 0 (the 0 comes from transition prob)
-    EV=reshape(sum(EV,4),[N_a,1,N_j,N_z]);
+    EVinf=(EVpre==-Inf);
+    EV=EVpre;
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=pagemtimes(permute(reshape(EV,[N_a,N_j,N_z]),[1,3,2]),permute(pi_z_J,[2,3,1])); % one matmul per age: (rows,z,j)
+    EV(pagemtimes(permute(reshape(cast(EVinf,'like',EV),[N_a,N_j,N_z]),[1,3,2]),cast(permute(pi_z_J,[2,3,1])>0,'like',EV))>0)=-Inf; % exact -Inf restoration
+    EV=reshape(permute(EV,[1,3,2]),[N_a,1,N_j,N_z]);
 elseif vfoptions.EVpre==1
     % 'Matched Expectations Path': input V is already E[V'|.] across z' and e'
     % EVpre==1 is the Matched Expectations Path: the age axis is time along the path and the caller supplies the pi arrays with all N_j slices genuine (the final slice is the transition into the continuing future), so nothing is appended to them
@@ -130,6 +141,9 @@ if vfoptions.lowmemory==0
     end
 
     midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
+    if nargout>2
+        aprimeReferencePolicyNew=reshape(midpoints_jj,[N_a2,N_a,N_j,N_z,N_e]); % seed reference, see top
+    end
     % midpoint is 1-by-n_a2-by-n_a1-by-n_a2-by-N_j-by-n_z-by-n_e
     a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short)';
     % aprime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2-by-N_j-by-n_z-by-n_e
@@ -188,6 +202,9 @@ elseif vfoptions.lowmemory==1
         end
 
         midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,:,e_c)=reshape(midpoints_jj,[N_a2,N_a,N_j,N_z]); % seed reference, see top
+        end
         a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short)';
         ReturnMatrix_ii_e=CreateReturnFnMatrix_fastOLG_Disc_DC2A_nod_e(ReturnFn,n_z,special_n_e,N_j,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid, z_gridvals_J, e_vals, ReturnFnParamsAgeMatrix,2);
         aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*jind+N_a1fine*N_a2*N_j*zind_a;
@@ -244,6 +261,9 @@ elseif vfoptions.lowmemory==2
             end
 
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
+            if nargout>2
+                aprimeReferencePolicyNew(:,:,:,z_c,e_c)=reshape(midpoints_jj,[N_a2,N_a,N_j]); % seed reference, see top
+            end
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short)';
             ReturnMatrix_ii_ze=CreateReturnFnMatrix_fastOLG_Disc_DC2A_nod_e(ReturnFn,special_n_z,special_n_e,N_j,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid, z_vals, e_vals, ReturnFnParamsAgeMatrix,2);
             aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*jind;

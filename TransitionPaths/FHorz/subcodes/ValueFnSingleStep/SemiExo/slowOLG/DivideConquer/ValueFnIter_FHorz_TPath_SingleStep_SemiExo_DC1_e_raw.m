@@ -1,4 +1,4 @@
-function [V,Policy3]=ValueFnIter_FHorz_TPath_SingleStep_SemiExo_DC1_e_raw(V,n_d1,n_d2,n_a,n_z,n_semiz, n_e,N_j, d1_gridvals, d2_gridvals, a_grid, z_gridvals_J, semiz_gridvals_J, e_gridvals_J,pi_z_J, pi_semiz_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
+function [V,Policy3,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_SemiExo_DC1_e_raw(V,n_d1,n_d2,n_a,n_z,n_semiz, n_e,N_j, d1_gridvals, d2_gridvals, a_grid, z_gridvals_J, semiz_gridvals_J, e_gridvals_J,pi_z_J, pi_semiz_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions)
 
 n_d=[n_d1,n_d2];
 n_bothz=[n_semiz,n_z]; % These are the return function arguments
@@ -14,6 +14,15 @@ N_e=prod(n_e);
 
 % For semiz it turns out to be easier to go straight to constructing policy that stores d,d2,aprime seperately
 Policy3=zeros(3,N_a,N_semiz*N_z,N_e,N_j,'gpuArray');
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by
+% Step1): the aprime argmax FOR EACH (d1,d2), [N_d,N_a,N_bothz,N_e,N_j] with d1 fastest then d2 (the
+% order of d_gridvals), as LocalSearch/..._LSseed_raw returns it. At the level-1 points that is
+% maxindex1. Between them it is an EXTRA per-d1 max over the level-2 RHS (fold is d1 fastest, so
+% reshape to [N_d1,maxgap+1,...]); when maxgap==0 it is loweredge. The max that sets V/Policy3 is NOT
+% changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d,N_a,N_semiz*N_z,N_e,N_j,'gpuArray');
+end
 
 %%
 special_n_d=[n_d1,ones(1,length(n_d2))];
@@ -36,8 +45,8 @@ if vfoptions.lowmemory==0
     V_ford2_jj=zeros(N_a,N_semiz*N_z,N_e,N_d2,'gpuArray');
     Policy_ford2_jj=zeros(N_a,N_semiz*N_z,N_e,N_d2,'gpuArray');
 elseif vfoptions.lowmemory==1 % loops over e
-    V_ford2_jj=zeros(N_a,N_semiz*N_z,N_d2,'gpuArray');
-    Policy_ford2_jj=zeros(N_a,N_semiz*N_z,N_d2,'gpuArray');
+    V_ford2_jj=zeros(N_a,N_semiz*N_z,N_e,N_d2,'gpuArray');
+    Policy_ford2_jj=zeros(N_a,N_semiz*N_z,N_e,N_d2,'gpuArray');
 elseif vfoptions.lowmemory==2
     error('vfoptions.lowmemory=2 not available with semi-exogenous states')
 end
@@ -73,6 +82,9 @@ if vfoptions.lowmemory==0
         % Store
         V_ford2_jj(level1ii,:,:,d2_c)=shiftdim(Vtempii,1);
         Policy_ford2_jj(level1ii,:,:,d2_c)=shiftdim(maxindex2,1); % d,aprime
+        if nargout>2
+            aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),level1ii,:,:,N_j)=reshape(maxindex1,[N_d1,vfoptions.level1n,N_bothz,N_e]); % seed reference, see top
+        end
 
         % Second level based on monotonicity
         maxgap=squeeze(max(max(max(maxindex1(:,1,2:end,:,:)-maxindex1(:,1,1:end-1,:,:),[],5),[],4),[],1));
@@ -89,6 +101,10 @@ if vfoptions.lowmemory==0
                 dind=(rem(maxindex-1,N_d1)+1);
                 allind=dind+N_d1*bothzind+N_d1*N_bothz*eind; % loweredge is n_d1-by-1-by-1-by-n_bothz-by-n_e
                 Policy_ford2_jj(curraindex,:,:,d2_c)=shiftdim(maxindex+N_d1*(reshape(loweredge(allind),size(maxindex))-1)); % loweredge(given the d and z)
+                if nargout>2
+                    [~,aprimeoffset]=max(reshape(ReturnMatrix_ii,[N_d1,maxgap(ii)+1,numel(curraindex),N_bothz,N_e]),[],2); % per-d1 max, see top
+                    aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),curraindex,:,:,N_j)=reshape(loweredge+aprimeoffset-1,[N_d1,numel(curraindex),N_bothz,N_e]);
+                end
             else
                 loweredge=maxindex1(:,1,ii,:,:);
                 % Just use aprime(ii) for everything
@@ -98,6 +114,9 @@ if vfoptions.lowmemory==0
                 dind=(rem(maxindex-1,N_d1)+1);
                 allind=dind+N_d1*bothzind+N_d1*N_bothz*eind; % loweredge is n_d1-by-1-by-1-by-n_bothz-by-n_e
                 Policy_ford2_jj(curraindex,:,:,d2_c)=shiftdim(maxindex+N_d1*(reshape(loweredge(allind),size(maxindex))-1)); % loweredge(given the d and z)
+                if nargout>2
+                    aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),curraindex,:,:,N_j)=repmat(reshape(loweredge,[N_d1,1,N_bothz,N_e]),1,numel(curraindex)); % one aprime per d, see top
+                end
             end
         end
     end
@@ -129,6 +148,9 @@ elseif vfoptions.lowmemory==1
             % Store
             V_ford2_jj(level1ii,:,e_c,d2_c)=shiftdim(Vtempii,1);
             Policy_ford2_jj(level1ii,:,e_c,d2_c)=shiftdim(maxindex2,1); % d,aprime
+            if nargout>2
+                aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),level1ii,:,e_c,N_j)=reshape(maxindex1,[N_d1,vfoptions.level1n,N_bothz]); % seed reference, see top
+            end
 
             % Second level based on monotonicity
             maxgap=squeeze(max(max(maxindex1(:,1,2:end,:)-maxindex1(:,1,1:end-1,:),[],4),[],1));
@@ -145,6 +167,10 @@ elseif vfoptions.lowmemory==1
                     dind=(rem(maxindex-1,N_d1)+1);
                     allind=dind+N_d1*bothzind; % loweredge is n_d1-by-1-by-1-by-n_bothz
                     Policy_ford2_jj(curraindex,:,e_c,d2_c)=shiftdim(maxindex+N_d1*(reshape(loweredge(allind),size(maxindex))-1)); % loweredge(given the d and z)
+                    if nargout>2
+                        [~,aprimeoffset]=max(reshape(ReturnMatrix_iie,[N_d1,maxgap(ii)+1,numel(curraindex),N_bothz]),[],2); % per-d1 max, see top
+                        aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),curraindex,:,e_c,N_j)=reshape(loweredge+aprimeoffset-1,[N_d1,numel(curraindex),N_bothz]);
+                    end
                 else
                     loweredge=maxindex1(:,1,ii,:);
                     % Just use aprime(ii) for everything
@@ -154,6 +180,9 @@ elseif vfoptions.lowmemory==1
                     dind=(rem(maxindex-1,N_d1)+1);
                     allind=dind+N_d1*bothzind; % loweredge is n_d1-by-1-by-1-by-n_bothz
                     Policy_ford2_jj(curraindex,:,e_c,d2_c)=shiftdim(maxindex+N_d1*(reshape(loweredge(allind),size(maxindex))-1)); % loweredge(given the d and z)
+                    if nargout>2
+                        aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),curraindex,:,e_c,N_j)=repmat(reshape(loweredge,[N_d1,1,N_bothz]),1,numel(curraindex)); % one aprime per d, see top
+                    end
                 end
             end
         end
@@ -186,9 +215,12 @@ for reverse_j=1:N_j-1
             % Note: By definition V_Jplus1 does not depend on d (only aprime)
             pi_bothz=kron(pi_z_J(:,:,jj), pi_semiz_J(:,:,d2_c,jj)); % reverse order
 
-            EV_d2=EV.*shiftdim(pi_bothz',-1);
-            EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+            EVinf=(EV==-Inf);
+            EV_d2=EV;
+            EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2=EV_d2*pi_bothz';
+            EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2=reshape(EV_d2,[N_a,1,N_bothz]); % sum over z', leaving a singular second dimension
 
             % n-Monotonicity
             ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d, n_bothz,n_e, d12c_gridvals, a_grid, a_grid(level1ii), bothz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec,1);
@@ -204,6 +236,9 @@ for reverse_j=1:N_j-1
             % Store
             V_ford2_jj(level1ii,:,:,d2_c)=shiftdim(Vtempii,1);
             Policy_ford2_jj(level1ii,:,:,d2_c)=shiftdim(maxindex2,1); % d,aprime
+            if nargout>2
+                aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),level1ii,:,:,jj)=reshape(maxindex1,[N_d1,vfoptions.level1n,N_bothz,N_e]); % seed reference, see top
+            end
 
             % Second level based on monotonicity
             maxgap=squeeze(max(max(max(maxindex1(:,1,2:end,:,:)-maxindex1(:,1,1:end-1,:,:),[],5),[],4),[],1));
@@ -222,6 +257,10 @@ for reverse_j=1:N_j-1
                     dind=(rem(maxindex-1,N_d1)+1);
                     allind=dind+N_d1*bothzind+N_d1*N_bothz*eind; % loweredge is n_d1-by-1-by-1-by-n_bothz-by-n_e
                     Policy_ford2_jj(curraindex,:,:,d2_c)=shiftdim(maxindex+N_d1*(reshape(loweredge(allind),size(maxindex))-1)); % loweredge(given the d and z)
+                    if nargout>2
+                        [~,aprimeoffset]=max(reshape(entireRHS_ii,[N_d1,maxgap(ii)+1,numel(curraindex),N_bothz,N_e]),[],2); % per-d1 max, see top
+                        aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),curraindex,:,:,jj)=reshape(loweredge+aprimeoffset-1,[N_d1,numel(curraindex),N_bothz,N_e]);
+                    end
                 else
                     loweredge=maxindex1(:,1,ii,:,:);
                     % Just use aprime(ii) for everything
@@ -233,6 +272,9 @@ for reverse_j=1:N_j-1
                     dind=(rem(maxindex-1,N_d1)+1);
                     allind=dind+N_d1*bothzind+N_d1*N_bothz*eind; % loweredge is n_d1-by-1-by-1-by-n_bothz-by-n_e
                     Policy_ford2_jj(curraindex,:,:,d2_c)=shiftdim(maxindex+N_d1*(reshape(loweredge(allind),size(maxindex))-1)); % loweredge(given the d and z)
+                    if nargout>2
+                        aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),curraindex,:,:,jj)=repmat(reshape(loweredge,[N_d1,1,N_bothz,N_e]),1,numel(curraindex)); % one aprime per d, see top
+                    end
                 end
             end
         end
@@ -251,9 +293,12 @@ for reverse_j=1:N_j-1
             % Note: By definition V_Jplus1 does not depend on d (only aprime)
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d2_c,jj));
 
-            EV_d2=EV.*shiftdim(pi_bothz',-1);
-            EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+            EVinf=(EV==-Inf);
+            EV_d2=EV;
+            EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2=EV_d2*pi_bothz';
+            EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2=reshape(EV_d2,[N_a,1,N_bothz]); % sum over z', leaving a singular second dimension
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);
@@ -272,6 +317,9 @@ for reverse_j=1:N_j-1
                 % Store
                 V_ford2_jj(level1ii,:,e_c,d2_c)=shiftdim(Vtempii,1);
                 Policy_ford2_jj(level1ii,:,e_c,d2_c)=shiftdim(maxindex2,1); % d,aprime
+                if nargout>2
+                    aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),level1ii,:,e_c,jj)=reshape(maxindex1,[N_d1,vfoptions.level1n,N_bothz]); % seed reference, see top
+                end
 
                 % Second level based on monotonicity
                 maxgap=squeeze(max(max(maxindex1(:,1,2:end,:)-maxindex1(:,1,1:end-1,:),[],4),[],1));
@@ -290,6 +338,10 @@ for reverse_j=1:N_j-1
                         dind=(rem(maxindex-1,N_d1)+1);
                         allind=dind+N_d1*bothzind; % loweredge is n_d1-by-1-by-1-by-n_bothz
                         Policy_ford2_jj(curraindex,:,e_c,d2_c)=shiftdim(maxindex+N_d1*(reshape(loweredge(allind),size(maxindex))-1)); % loweredge(given the d and z)
+                        if nargout>2
+                            [~,aprimeoffset]=max(reshape(entireRHS_ii,[N_d1,maxgap(ii)+1,numel(curraindex),N_bothz]),[],2); % per-d1 max, see top
+                            aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),curraindex,:,e_c,jj)=reshape(loweredge+aprimeoffset-1,[N_d1,numel(curraindex),N_bothz]);
+                        end
                     else
                         loweredge=maxindex1(:,1,ii,:);
                         % Just use aprime(ii) for everything
@@ -301,6 +353,9 @@ for reverse_j=1:N_j-1
                         dind=(rem(maxindex-1,N_d1)+1);
                         allind=dind+N_d1*bothzind; % loweredge is n_d1-by-1-by-1-by-n_bothz
                         Policy_ford2_jj(curraindex,:,e_c,d2_c)=shiftdim(maxindex+N_d1*(reshape(loweredge(allind),size(maxindex))-1)); % loweredge(given the d and z)
+                        if nargout>2
+                            aprimeReferencePolicyNew(N_d1*(d2_c-1)+(1:1:N_d1),curraindex,:,e_c,jj)=repmat(reshape(loweredge,[N_d1,1,N_bothz]),1,numel(curraindex)); % one aprime per d, see top
+                        end
                     end
                 end
             end

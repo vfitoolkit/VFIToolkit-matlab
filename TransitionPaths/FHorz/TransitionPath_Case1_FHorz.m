@@ -469,10 +469,8 @@ elseif vfoptions.localsearch==1
     if transpathoptions.GEnewprice~=3 && transpathoptions.GEnewprice~=2
         error('vfoptions.localsearch=1 currently requires transpathoptions.GEnewprice=3 (shooting) or 2 (Anderson)')
     end
-    % prod(...)>0 as well, because the fields exist on every model (defaulted to 0 above)
-    if prod(vfoptions.n_semiz)>0
-        error('vfoptions.localsearch=1 is not implemented with a semi-exogenous state')
-    end
+    % Semi-exogenous states: Step1_ValueFnIter_SemiExo and the semi-exogenous dispatchers do the local search,
+    % with the reference conditional on (d1,d2)
     % The experience asset and quasi-hyperbolic branches of Step1 call their own single steps directly,
     % bypassing the dispatcher, so without these the option would be silently ignored
     if vfoptions.experienceasset>=1 || vfoptions.experienceassetz>=1
@@ -481,8 +479,21 @@ elseif vfoptions.localsearch==1
     if ~strcmp(vfoptions.exoticpreferences,'None') && ~strcmp(vfoptions.exoticpreferences,'EpsteinZin')
         error('vfoptions.localsearch=1 is not implemented with exoticpreferences other than EpsteinZin')
     end
-    if ~isscalar(n_a)
-        error('vfoptions.localsearch=1 is currently only implemented for one endogenous state')
+    % Two endogenous states: the window is over the first one, CONDITIONAL ON (a2prime,a2), as GI2A conditions
+    % its first layer (see TransitionPath_FHorz_substeps_Step1_ValueFnIter)
+    if length(n_a)>2
+        error('vfoptions.localsearch=1 is only implemented for one or two endogenous states')
+    end
+    if ~isscalar(n_a) && prod(vfoptions.n_semiz)>0
+        error('vfoptions.localsearch=1 with two endogenous states and a semi-exogenous state is not implemented (transition paths with semi-exogenous states only allow one endogenous state)')
+    end
+    % The seed sweeps of two endogenous states have no lowmemory branch (in either layout), nor do the slowOLG ones
+    % with a semi-exogenous state, which transpathoptions.fastOLG=2 uses for its full sweeps
+    if vfoptions.lowmemory>0 && ~isscalar(n_a)
+        error('vfoptions.localsearch=1 with two endogenous states does not support vfoptions.lowmemory>0')
+    end
+    if vfoptions.lowmemory>0 && prod(vfoptions.n_semiz)>0 && transpathoptions.fullsweepslowOLG==1
+        error('vfoptions.localsearch=1 with a semi-exogenous state and transpathoptions.fastOLG=2 does not support vfoptions.lowmemory>0 (use transpathoptions.fastOLG=1)')
     end
     % The window slides at the grid ends to stay 2*nlocalsearch+1 points wide
     if n_a(1)<2*vfoptions.nlocalsearch+1
@@ -725,10 +736,27 @@ end
 % composite exogenous state bothz=(semiz,z) [semiz indexes fastest, e kept separate] in the value function, and
 % bothze=(semiz,z,e) in the agent distribution. Setup is stashed in vfoptions/simoptions; the Step1/Step2/Step3tt/Step4tt
 % substeps dispatch to their SemiExo variants when prod(simoptions.n_semiz)>0.
+vfoptionspresemiz=vfoptions; % for the fastOLG=2 slowOLG copy below, which must see the options as this call does
 [semiz_gridvals_J, pi_semiz_J, pi_semiz_J_sim, transpathoptions, vfoptions, simoptions]=SemiExogShockSetup_FHorz_TPath(n_d,N_j,d_grid,Parameters,PricePathNames,ParamPath,ParamPathNames,ParamPathSizeVec,T,transpathoptions,vfoptions,simoptions,4);
 % semiz_gridvals_J and pi_semiz_J are value-fn-oriented: for transpathoptions.fastOLG=1, pi_semiz_J is
 % (j,semiz',semiz,d2) with an appended j=N_j zero row (and transpathoptions.pi_semiz_J_T likewise when
 % semizpathtrivial=0). pi_semiz_J_sim is the standard form for the agent distribution. All [] if no semiz.
+if transpathoptions.fullsweepslowOLG==1 && prod(vfoptions.n_semiz)>0
+    % transpathoptions.fastOLG=2: the full sweeps are solved age by age by the slowOLG semi-exogenous dispatchers
+    % (see Step1_ValueFnIter_SemiExo), so they need semiz in the slowOLG layout too, as z and e above. Set up on
+    % copies, so nothing of the fastOLG setup is overwritten.
+    transpathoptionsslowOLG=transpathoptions;
+    transpathoptionsslowOLG.fastOLG=0;
+    simoptionsslowOLG=simoptions;
+    simoptionsslowOLG.fastOLG=0;
+    [transpathoptions.fullsweep.semiz_gridvals_J, transpathoptions.fullsweep.pi_semiz_J, ~, transpathoptionsslowOLG]=SemiExogShockSetup_FHorz_TPath(n_d,N_j,d_grid,Parameters,PricePathNames,ParamPath,ParamPathNames,ParamPathSizeVec,T,transpathoptionsslowOLG,vfoptionspresemiz,simoptionsslowOLG,3);
+    if transpathoptions.semizpathtrivial==0
+        transpathoptions.fullsweep.semiz_gridvals_J_T=transpathoptionsslowOLG.semiz_gridvals_J_T;
+        transpathoptions.fullsweep.pi_semiz_J_T=transpathoptionsslowOLG.pi_semiz_J_T;
+    end
+    clear transpathoptionsslowOLG simoptionsslowOLG
+end
+clear vfoptionspresemiz
 N_semiz=prod(vfoptions.n_semiz);
 if N_semiz>0
     % Composite sizes used by the semiz reshape branches below
