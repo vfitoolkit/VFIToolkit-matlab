@@ -77,9 +77,12 @@ else
 
             ReturnMatrix_d2=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, n_bothz, d2_val, a_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec,0);
 
-            EV_d2=EV.*shiftdim(pi_bothz',-1);
-            EV_d2(isnan(EV_d2))=0;
-            EV_d2=sum(EV_d2,2);
+            EVinf=(EV==-Inf);
+            EV_d2=EV;
+            EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2=EV_d2*pi_bothz';
+            EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2=reshape(EV_d2,[N_a,1,N_bothz]);
 
             entireRHS=ReturnMatrix_d2+beta0beta*EV_d2;
             [Vtemp,maxindex]=max(entireRHS,[],1);
@@ -108,9 +111,12 @@ else
                 z_valblock=bothz_gridvals_J(semizblock,:,N_j);
                 ReturnMatrix_d2z=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, [n_semiz,special_n_z], d2_val, a_grid, z_valblock, ReturnFnParamsVec,0);
 
-                EV_d2z=EV.*shiftdim(pi_bothz(semizblock,:)',-1); % [N_a,N_bothz,N_semiz]
-                EV_d2z(isnan(EV_d2z))=0;
-                EV_d2z=sum(EV_d2z,2); % [N_a,1,N_semiz]
+                EVinf=(EV==-Inf);
+                EV_d2z=EV;
+                EV_d2z(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+                EV_d2z=EV_d2z*pi_bothz(semizblock,:)';
+                EV_d2z(EVinf*(pi_bothz(semizblock,:)'>0)>0)=-Inf; % exact -Inf restoration
+                EV_d2z=reshape(EV_d2z,[N_a,1,N_semiz]); % [N_a,1,N_semiz]
 
                 entireRHS_z=ReturnMatrix_d2z+beta0beta*EV_d2z;
                 [Vtemp,maxindex]=max(entireRHS_z,[],1);
@@ -183,9 +189,12 @@ for reverse_j=1:N_j-1
 
             ReturnMatrix_d2=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, n_bothz, d2_val, a_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsVec,0);
 
-            EV_d2=EV.*shiftdim(pi_bothz',-1);
-            EV_d2(isnan(EV_d2))=0;
-            EV_d2=sum(EV_d2,2);
+            EVinf=(EV==-Inf);
+            EV_d2=EV;
+            EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2=EV_d2*pi_bothz';
+            EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2=reshape(EV_d2,[N_a,1,N_bothz]);
 
             entireRHS=ReturnMatrix_d2+beta0beta*EV_d2;
             [Vtemp,maxindex]=max(entireRHS,[],1);
@@ -213,9 +222,12 @@ for reverse_j=1:N_j-1
                 z_valblock=bothz_gridvals_J(semizblock,:,jj);
                 ReturnMatrix_d2z=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, [n_semiz,special_n_z], d2_val, a_grid, z_valblock, ReturnFnParamsVec,0);
 
-                EV_d2z=EV.*shiftdim(pi_bothz(semizblock,:)',-1); % [N_a,N_bothz,N_semiz]
-                EV_d2z(isnan(EV_d2z))=0;
-                EV_d2z=sum(EV_d2z,2); % [N_a,1,N_semiz]
+                EVinf=(EV==-Inf);
+                EV_d2z=EV;
+                EV_d2z(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+                EV_d2z=EV_d2z*pi_bothz(semizblock,:)';
+                EV_d2z(EVinf*(pi_bothz(semizblock,:)'>0)>0)=-Inf; % exact -Inf restoration
+                EV_d2z=reshape(EV_d2z,[N_a,1,N_semiz]); % [N_a,1,N_semiz]
 
                 entireRHS_z=ReturnMatrix_d2z+beta0beta*EV_d2z;
                 [Vtemp,maxindex]=max(entireRHS_z,[],1);

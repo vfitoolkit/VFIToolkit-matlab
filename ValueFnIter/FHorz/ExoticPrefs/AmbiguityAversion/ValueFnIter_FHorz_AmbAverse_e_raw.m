@@ -76,9 +76,12 @@ else
 
     ambEV=zeros(N_a,1,N_z,n_ambiguity(N_j),'gpuArray'); % (aprime,1,z,prior)
     for amb_c=1:n_ambiguity(N_j) % evaluate the expectation under each of the multiple priors
-        EV=EVpre.*shiftdim(ambiguity_pi_z_J(:,:,N_j,amb_c)',-1);
-        EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV=sum(EV,2); % sum over z', leaving a singular second dimension
+        EVinf=(EVpre==-Inf);
+        EV=EVpre;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*ambiguity_pi_z_J(:,:,N_j,amb_c)';
+        EV(EVinf*(ambiguity_pi_z_J(:,:,N_j,amb_c)'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
         ambEV(:,:,:,amb_c)=EV;
     end
     EV=min(ambEV,[],4); % take the worst-case over the priors
@@ -162,9 +165,12 @@ for reverse_j=1:N_j-1
 
     ambEV=zeros(N_a,1,N_z,n_ambiguity(jj),'gpuArray'); % (aprime,1,z,prior)
     for amb_c=1:n_ambiguity(jj) % evaluate the expectation under each of the multiple priors
-        EV=EVpre.*shiftdim(ambiguity_pi_z_J(:,:,jj,amb_c)',-1);
-        EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV=sum(EV,2); % sum over z', leaving a singular second dimension
+        EVinf=(EVpre==-Inf);
+        EV=EVpre;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*ambiguity_pi_z_J(:,:,jj,amb_c)';
+        EV(EVinf*(ambiguity_pi_z_J(:,:,jj,amb_c)'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
         ambEV(:,:,:,amb_c)=EV;
     end
     EV=min(ambEV,[],4); % take the worst-case over the priors

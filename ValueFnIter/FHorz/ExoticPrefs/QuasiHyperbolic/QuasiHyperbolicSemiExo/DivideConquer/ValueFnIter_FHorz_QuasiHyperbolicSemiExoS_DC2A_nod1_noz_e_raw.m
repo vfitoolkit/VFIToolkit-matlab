@@ -217,9 +217,12 @@ else
         pi_semiz=pi_semiz_J(:,:,d2_c,N_j); % reverse order
 
       if vfoptions.lowmemory==0
-        EV_d2=EV.*shiftdim(pi_semiz',-1);
-        EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_semiz';
+        EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
         EV_d2=reshape(EV_d2,[N_a1,N_a2,1,1,N_semiz]); % autoexpand (a,semiz,e)
         DiscountedEV_d2=beta0beta*EV_d2;
 
@@ -286,9 +289,12 @@ else
         EV_at_policy_d2=reshape(EVd2_2d(aprime_ind_d2+N_a*reshape(0:1:N_semiz-1,1,N_semiz)),[N_a,N_semiz,N_e]);
         Vunderbar_ford2_jj(:,:,:,d2_c)=Vhat_ford2_jj(:,:,:,d2_c)+(beta-beta0beta)*EV_at_policy_d2;
       elseif vfoptions.lowmemory==1 % loop e, vectorise semiz
-        EV_d2=EV.*shiftdim(pi_semiz',-1);
-        EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_semiz';
+        EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
         EV_d2=reshape(EV_d2,[N_a1,N_a2,1,1,N_semiz]); % autoexpand (a,semiz)
         DiscountedEV_d2=beta0beta*EV_d2;
         for e_c=1:N_e
@@ -434,9 +440,12 @@ for reverse_j=1:N_j-1
         pi_semiz=pi_semiz_J(:,:,d2_c,jj); % reverse order
 
       if vfoptions.lowmemory==0
-        EV_d2=EV.*shiftdim(pi_semiz',-1);
-        EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_semiz';
+        EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
         EV_d2=reshape(EV_d2,[N_a1,N_a2,1,1,N_semiz]); % autoexpand (a,semiz,e)
         DiscountedEV_d2=beta0beta*EV_d2;
 
@@ -503,9 +512,12 @@ for reverse_j=1:N_j-1
         EV_at_policy_d2=reshape(EVd2_2d(aprime_ind_d2+N_a*reshape(0:1:N_semiz-1,1,N_semiz)),[N_a,N_semiz,N_e]);
         Vunderbar_ford2_jj(:,:,:,d2_c)=Vhat_ford2_jj(:,:,:,d2_c)+(beta-beta0beta)*EV_at_policy_d2;
       elseif vfoptions.lowmemory==1 % loop e, vectorise semiz
-        EV_d2=EV.*shiftdim(pi_semiz',-1);
-        EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_semiz';
+        EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
         EV_d2=reshape(EV_d2,[N_a1,N_a2,1,1,N_semiz]); % autoexpand (a,semiz)
         DiscountedEV_d2=beta0beta*EV_d2;
         for e_c=1:N_e

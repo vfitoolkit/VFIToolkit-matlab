@@ -254,9 +254,12 @@ else
       if vfoptions.lowmemory==0
         midpoints_jj=zeros(N_d1,1,N_a2,N_a1,N_a2,N_semiz,N_e,'gpuArray');
 
-        EV=V_next.*shiftdim(pi_semiz',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(V_next==-Inf);
+        EV=V_next;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_semiz';
+        EV(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_semiz]);
         EVund=reshape(EV,[N_a1,N_a2,1,1,N_semiz]);
         EVundinterp=interp1(a1_grid,EVund,a1prime_grid);
 
@@ -317,9 +320,12 @@ else
         L2flag_ford2(:,:,:,d2_c) = 2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper);
 
       elseif vfoptions.lowmemory==1 % loop e, vectorise semiz
-        EV=V_next.*shiftdim(pi_semiz',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(V_next==-Inf);
+        EV=V_next;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_semiz';
+        EV(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_semiz]);
         EVund=reshape(EV,[N_a1,N_a2,1,1,N_semiz]);
         EVundinterp=interp1(a1_grid,EVund,a1prime_grid);
         for e_c=1:N_e
@@ -493,9 +499,12 @@ for reverse_j=1:N_j-1
       if vfoptions.lowmemory==0
         midpoints_jj=zeros(N_d1,1,N_a2,N_a1,N_a2,N_semiz,N_e,'gpuArray');
 
-        EV=V_next.*shiftdim(pi_semiz',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(V_next==-Inf);
+        EV=V_next;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_semiz';
+        EV(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_semiz]);
         EVund=reshape(EV,[N_a1,N_a2,1,1,N_semiz]);
         EVundinterp=interp1(a1_grid,EVund,a1prime_grid);
 
@@ -556,9 +565,12 @@ for reverse_j=1:N_j-1
         L2flag_ford2(:,:,:,d2_c) = 2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper);
 
       elseif vfoptions.lowmemory==1 % loop e, vectorise semiz
-        EV=V_next.*shiftdim(pi_semiz',-1);
-        EV(isnan(EV))=0;
-        EV=sum(EV,2);
+        EVinf=(V_next==-Inf);
+        EV=V_next;
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_semiz';
+        EV(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,1,N_semiz]);
         EVund=reshape(EV,[N_a1,N_a2,1,1,N_semiz]);
         EVundinterp=interp1(a1_grid,EVund,a1prime_grid);
         for e_c=1:N_e

@@ -254,9 +254,12 @@ else
         pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d2_c,N_j)); % reverse order
 
       if vfoptions.lowmemory==0
-        EV_d2=EV.*shiftdim(pi_bothz',-1);
-        EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_bothz';
+        EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_bothz]); % sum over z', leaving a singular second dimension
         DiscountedEV_d2=DiscountFactorParamsVec*reshape(EV_d2,[N_a1,N_a2,1,1,N_bothz]); % autoexpand (a,bothz)
 
         % n-Monotonicity
@@ -326,9 +329,12 @@ else
         for z_c=1:N_z
             semizblock=(z_c-1)*N_semiz+(1:1:N_semiz);
             z_valblock=bothz_gridvals_J(semizblock,:,N_j);
-            EV_d2z=EV.*shiftdim(pi_bothz(semizblock,:)',-1);
-            EV_d2z(isnan(EV_d2z))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2z=sum(EV_d2z,2); % sum over z', leaving a singular second dimension
+            EVinf=(EV==-Inf);
+            EV_d2z=EV;
+            EV_d2z(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2z=EV_d2z*pi_bothz(semizblock,:)';
+            EV_d2z(EVinf*(pi_bothz(semizblock,:)'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2z=reshape(EV_d2z,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
             DiscountedEV_d2z=DiscountFactorParamsVec*reshape(EV_d2z,[N_a1,N_a2,1,1,N_semiz]); % autoexpand (a,semiz)
             % n-Monotonicity
             ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_valblock, ReturnFnParamsVec,1,1);
@@ -469,9 +475,12 @@ for reverse_j=1:N_j-1
         pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d2_c,jj)); % reverse order
 
       if vfoptions.lowmemory==0
-        EV_d2=EV.*shiftdim(pi_bothz',-1);
-        EV_d2(isnan(EV_d2))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-        EV_d2=sum(EV_d2,2); % sum over z', leaving a singular second dimension
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_bothz';
+        EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_bothz]); % sum over z', leaving a singular second dimension
         DiscountedEV_d2=DiscountFactorParamsVec*reshape(EV_d2,[N_a1,N_a2,1,1,N_bothz]); % autoexpand (a,bothz)
 
         % n-Monotonicity
@@ -541,9 +550,12 @@ for reverse_j=1:N_j-1
         for z_c=1:N_z
             semizblock=(z_c-1)*N_semiz+(1:1:N_semiz);
             z_valblock=bothz_gridvals_J(semizblock,:,jj);
-            EV_d2z=EV.*shiftdim(pi_bothz(semizblock,:)',-1);
-            EV_d2z(isnan(EV_d2z))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV_d2z=sum(EV_d2z,2); % sum over z', leaving a singular second dimension
+            EVinf=(EV==-Inf);
+            EV_d2z=EV;
+            EV_d2z(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2z=EV_d2z*pi_bothz(semizblock,:)';
+            EV_d2z(EVinf*(pi_bothz(semizblock,:)'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2z=reshape(EV_d2z,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
             DiscountedEV_d2z=DiscountFactorParamsVec*reshape(EV_d2z,[N_a1,N_a2,1,1,N_semiz]); % autoexpand (a,semiz)
             % n-Monotonicity
             ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_valblock, ReturnFnParamsVec,1,1);

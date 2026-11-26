@@ -118,9 +118,12 @@ else
         d12c_gridvals=d12_gridvals(:,:,d2_c);
         pi_bothz=kron(pi_z_J(:,:,N_j), pi_semiz_J(:,:,d2_c,N_j)); % reverse order
 
-        EV_d2=EV.*shiftdim(pi_bothz',-1);
-        EV_d2(isnan(EV_d2))=0;
-        EV_d2=sum(EV_d2,2); % sum over z'
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_bothz';
+        EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_bothz]); % sum over z'
 
         EVinterp_d2=interp1(a_grid,EV_d2,aprime_grid);
 
@@ -253,9 +256,12 @@ for reverse_j=1:N_j-1
         d12c_gridvals=d12_gridvals(:,:,d2_c);
         pi_bothz=kron(pi_z_J(:,:,jj), pi_semiz_J(:,:,d2_c,jj)); % reverse order
 
-        EV_d2=EV.*shiftdim(pi_bothz',-1);
-        EV_d2(isnan(EV_d2))=0;
-        EV_d2=sum(EV_d2,2);
+        EVinf=(EV==-Inf);
+        EV_d2=EV;
+        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV_d2=EV_d2*pi_bothz';
+        EV_d2(EVinf*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
+        EV_d2=reshape(EV_d2,[N_a,1,N_bothz]);
 
         EVinterp_d2=interp1(a_grid,EV_d2,aprime_grid);
 
