@@ -151,9 +151,12 @@ else % V_Jplus1
     aprimeplus1Index=repelem((1:1:N_a12)',N_d23,N_u)+N_a12*repmat(a3primeIndex,N_a12,1);
 
     % Get EV in terms of next period endogenous states: integrate zprime first
-    EV=EVpre.*shiftdim(pi_z_J(:,:,N_j)',-1);
-    EV(isnan(EV))=0;
-    EV=sum(EV,2);
+    EVinf=(EVpre==-Inf);
+    EV=EVpre;
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z_J(:,:,N_j)';
+    EV(EVinf*(pi_z_J(:,:,N_j)'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_a,1,N_z]);
     EV=reshape(EV,[N_a,N_z]);
 
     % Interpolate EV onto aprime, use skipinterp to avoid numerical errors where the lower and upper points are identical
@@ -294,9 +297,12 @@ for reverse_j=1:N_j-1
     aprimeplus1Index=repelem((1:1:N_a12)',N_d23,N_u)+N_a12*repmat(a3primeIndex,N_a12,1);
 
     % Get EV in terms of next period endogenous states: integrate zprime first
-    EV=V(:,:,jj+1).*shiftdim(pi_z_J(:,:,jj)',-1);
-    EV(isnan(EV))=0;
-    EV=sum(EV,2);
+    EVinf=(V(:,:,jj+1)==-Inf);
+    EV=V(:,:,jj+1);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z_J(:,:,jj)';
+    EV(EVinf*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_a,1,N_z]);
     EV=reshape(EV,[N_a,N_z]);
 
     % Interpolate EV onto aprime, use skipinterp to avoid numerical errors where the lower and upper points are identical

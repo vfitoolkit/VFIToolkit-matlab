@@ -145,9 +145,12 @@ else
             pi_semizd4=pi_semiz(:,:,d4_c); % no kron in noz case
             d3_with_d4=[d3_gridvals,repmat(d4_gridvals(d4_c,:),N_d3,1)];
 
-            EV=EVnext.*shiftdim(pi_semizd4',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVnext==-Inf);
+            EV=EVnext;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semizd4';
+            EV(EVinf*(pi_semizd4'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]);
             EV=reshape(EV,[N_a,N_semiz]);
 
             skipinterp=logical(EV(aprimeIndex(:)+N_a*((1:1:N_semiz)-1))==EV(aprimeplus1Index(:)+N_a*((1:1:N_semiz)-1)));
@@ -246,9 +249,12 @@ else
             pi_semizd4=pi_semiz(:,:,d4_c);
             d3_with_d4=[d3_gridvals,repmat(d4_gridvals(d4_c,:),N_d3,1)];
 
-            EV=EVnext.*shiftdim(pi_semizd4',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVnext==-Inf);
+            EV=EVnext;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semizd4';
+            EV(EVinf*(pi_semizd4'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]);
             EV=reshape(EV,[N_a,N_semiz]);
 
             skipinterp=logical(EV(aprimeIndex(:)+N_a*((1:1:N_semiz)-1))==EV(aprimeplus1Index(:)+N_a*((1:1:N_semiz)-1)));
@@ -385,9 +391,12 @@ for reverse_j=1:N_j-1
             pi_semizd4=pi_semiz(:,:,d4_c); % no kron in noz case
             d3_with_d4=[d3_gridvals,repmat(d4_gridvals(d4_c,:),N_d3,1)];
 
-            EV=EVnext.*shiftdim(pi_semizd4',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVnext==-Inf);
+            EV=EVnext;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semizd4';
+            EV(EVinf*(pi_semizd4'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]);
             EV=reshape(EV,[N_a,N_semiz]);
 
             skipinterp=logical(EV(aprimeIndex(:)+N_a*((1:1:N_semiz)-1))==EV(aprimeplus1Index(:)+N_a*((1:1:N_semiz)-1)));
@@ -485,9 +494,12 @@ for reverse_j=1:N_j-1
             pi_semizd4=pi_semiz(:,:,d4_c);
             d3_with_d4=[d3_gridvals,repmat(d4_gridvals(d4_c,:),N_d3,1)];
 
-            EV=EVnext.*shiftdim(pi_semizd4',-1);
-            EV(isnan(EV))=0;
-            EV=sum(EV,2);
+            EVinf=(EVnext==-Inf);
+            EV=EVnext;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_semizd4';
+            EV(EVinf*(pi_semizd4'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,1,N_semiz]);
             EV=reshape(EV,[N_a,N_semiz]);
 
             skipinterp=logical(EV(aprimeIndex(:)+N_a*((1:1:N_semiz)-1))==EV(aprimeplus1Index(:)+N_a*((1:1:N_semiz)-1)));
