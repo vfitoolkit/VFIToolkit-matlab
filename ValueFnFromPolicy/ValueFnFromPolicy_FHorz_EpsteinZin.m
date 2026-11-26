@@ -969,9 +969,12 @@ elseif N_z>0 && N_e>0
             % One certainty-equivalent over the joint distribution of (zprime,eprime):
             % expectation over the iid e first, then over zprime (mirrors the EZ VFI raws)
             EVnext=sum(temp.*shiftdim(vfoptions.pi_e_J(:,jj+1),-2),3); % [N_a,N_z_to]
-            EVnext=EVnext.*shiftdim(pi_z_J(:,:,jj)',-1);
-            EVnext(isnan(EVnext))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EVnext=sum(EVnext,2); % sum over z', leaving a singular second dimension
+            EVinf=(EVnext==-Inf); EVpinf=(EVnext==Inf);
+            EVnext(EVinf)=-1e250; EVnext(EVpinf)=1e250; EVnext(isnan(EVnext))=0; % stop +-Inf*0 -> NaN inside the product; a NaN entry contributes zero, as in the broadcast
+            EVnext=EVnext*pi_z_J(:,:,jj)';
+            EVinf=(EVinf*(pi_z_J(:,:,jj)'>0)>0); EVpinf=(EVpinf*(pi_z_J(:,:,jj)'>0)>0);
+            EVnext(EVinf)=-Inf; EVnext(EVpinf)=Inf; EVnext(EVinf&EVpinf)=NaN; % exact +-Inf restoration; Inf-Inf is NaN, as in the broadcast sum
+            EVnext=reshape(EVnext,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
             % EVnext is [N_a,1,N_z_from]; just index into it
 
             aprimez_index=optaprime+N_a*(kron(kron(ones(N_e,1,'gpuArray'),(1:1:N_z)'),ones(N_a,1,'gpuArray'))-1); % N_a*(z_index-1), but just with lots of kron
