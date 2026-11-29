@@ -678,8 +678,6 @@ else
             EV=squeeze(sum((EV.*pi_u),3)); % (d2,a1prime,a2,both)
 
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,1,N_a2,N_bothz]); % (d2,a1prime,1,a2,zprime)
-            % Interpolate EV over aprime_grid
-            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_semiz]
 
             % d1-dim is implicit singleton in DiscountedEV/DiscountedEVinterp, broadcasts at use sites
 
@@ -687,7 +685,7 @@ else
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
                 z_val=bothz_gridvals_J(zind,:,N_j);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,zind);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,zind);
+                DiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,zind),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
@@ -806,15 +804,13 @@ else
             EV=squeeze(sum((EV.*pi_u),3)); % (d2,a1prime,a2,both)
 
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,1,N_a2,N_bothz]); % (d2,a1prime,1,a2,zprime)
-            % Interpolate EV over aprime_grid
-            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_semiz]
 
             % d1-dim is implicit singleton in DiscountedEV/DiscountedEVinterp, broadcasts at use sites
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,z_c);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,z_c);
+                DiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
@@ -1238,8 +1234,6 @@ for reverse_j=1:N_j-1
             EV=squeeze(sum((EV.*pi_u),3)); % (d2,a1prime,a2,both)
 
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,1,N_a2,N_bothz]); % (d2,a1prime,1,a2,zprime)
-            % Interpolate EV over aprime_grid
-            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_semiz]
 
             % d1-dim is implicit singleton in DiscountedEV/DiscountedEVinterp, broadcasts at use sites
 
@@ -1247,7 +1241,7 @@ for reverse_j=1:N_j-1
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
                 z_val=bothz_gridvals_J(zind,:,jj);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,zind);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,zind);
+                DiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,zind),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
@@ -1366,15 +1360,13 @@ for reverse_j=1:N_j-1
             EV=squeeze(sum((EV.*pi_u),3)); % (d2,a1prime,a2,both)
 
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,1,N_a2,N_bothz]); % (d2,a1prime,1,a2,zprime)
-            % Interpolate EV over aprime_grid
-            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_semiz]
 
             % d1-dim is implicit singleton in DiscountedEV/DiscountedEVinterp, broadcasts at use sites
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,z_c);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,z_c);
+                DiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);

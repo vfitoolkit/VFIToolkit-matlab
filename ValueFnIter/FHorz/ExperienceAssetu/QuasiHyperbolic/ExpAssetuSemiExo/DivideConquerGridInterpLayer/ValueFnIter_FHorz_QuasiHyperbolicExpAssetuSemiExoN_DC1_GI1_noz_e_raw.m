@@ -657,9 +657,6 @@ else
 
             DiscountedEV_alt=beta*reshape(EV,[N_d2,N_a1,1,N_a2,N_semiz]); % (d2,a1prime,1,a2,zprime); exponential
             DiscountedEV_tilde=beta0beta*reshape(EV,[N_d2,N_a1,1,N_a2,N_semiz]); % QH-perceived
-            % Interpolate EV over aprime_grid
-            DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_semiz]
-            DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             % d1-dim is implicit singleton in DiscountedEV_*/DiscountedEVinterp_*, broadcasts at use sites
 
@@ -667,8 +664,8 @@ else
                 z_val=semiz_gridvals_J(z_c,:,N_j);
                 DiscountedEV_alt_z=DiscountedEV_alt(:,:,:,:,z_c);
                 DiscountedEV_tilde_z=DiscountedEV_tilde(:,:,:,:,z_c);
-                DiscountedEVinterp_alt_z=DiscountedEVinterp_alt(:,:,:,:,z_c);
-                DiscountedEVinterp_tilde_z=DiscountedEVinterp_tilde(:,:,:,:,z_c);
+                DiscountedEVinterp_alt_z=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
+                DiscountedEVinterp_tilde_z=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
@@ -1191,9 +1188,6 @@ for reverse_j=1:N_j-1
 
             DiscountedEV_alt=beta*reshape(EV,[N_d2,N_a1,1,N_a2,N_semiz]); % (d2,a1prime,1,a2,zprime); exponential
             DiscountedEV_tilde=beta0beta*reshape(EV,[N_d2,N_a1,1,N_a2,N_semiz]); % QH-perceived
-            % Interpolate EV over aprime_grid
-            DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_semiz]
-            DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             % d1-dim is implicit singleton in DiscountedEV_*/DiscountedEVinterp_*, broadcasts at use sites
 
@@ -1201,8 +1195,8 @@ for reverse_j=1:N_j-1
                 z_val=semiz_gridvals_J(z_c,:,jj);
                 DiscountedEV_alt_z=DiscountedEV_alt(:,:,:,:,z_c);
                 DiscountedEV_tilde_z=DiscountedEV_tilde(:,:,:,:,z_c);
-                DiscountedEVinterp_alt_z=DiscountedEVinterp_alt(:,:,:,:,z_c);
-                DiscountedEVinterp_tilde_z=DiscountedEVinterp_tilde(:,:,:,:,z_c);
+                DiscountedEVinterp_alt_z=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
+                DiscountedEVinterp_tilde_z=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
