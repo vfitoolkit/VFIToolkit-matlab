@@ -44,13 +44,13 @@ a2ind=shiftdim(gpuArray(0:1:N_a2-1),-2); % already includes -1
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
-TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
+TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,1,0); % Level=1, Refine=0
-        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,1,0); % Level=1, Refine=0
+        ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0); % Level=1, Refine=0
+        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,1,0); % Level=1, Refine=0
         % Calc the max and it's index
         [~,maxindex]=max(ReturnMatrix+TemptationMatrix,[],2);
 
@@ -58,7 +58,7 @@ if ~isfield(vfoptions,'V_Jplus1')
         [~,maxindexT]=max(TemptationMatrix,[],2);
         midpointT=max(min(maxindexT,n_a1(1)-1),2);
         a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
         MostTempting=max(TemptationMatrix_Tii,[],1);
         MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
 
@@ -67,8 +67,8 @@ if ~isfield(vfoptions,'V_Jplus1')
         % midpoint is n_d2-1-by-n_a1-by-n_a2-by-n_e
         aprimeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
         % aprime possibilities are n_d2-by-n2long-by-n_a1-by-n_a2-by-n_e
-        ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(aprimeindexes), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
-        TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(aprimeindexes), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(aprimeindexes), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(aprimeindexes), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
         Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
         [Vtempii,maxindexL2]=max(Ftemp_ii,[],1);
         V(:,:,N_j)=shiftdim(Vtempii-MostTempting,1);
@@ -90,8 +90,8 @@ if ~isfield(vfoptions,'V_Jplus1')
     elseif vfoptions.lowmemory==1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2,n_a1,n_a1,n_a2,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, ReturnFnParamsVec,1,0); % Level=1, Refine=0
-            TemptationMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2,n_a1,n_a1,n_a2,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,1,0); % Level=1, Refine=0
+            ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2,n_a1,n_a1,n_a2,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
+            TemptationMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2,n_a1,n_a1,n_a2,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,1,0); % Level=1, Refine=0
             % Calc the max and it's index
             [~,maxindex]=max(ReturnMatrix_e+TemptationMatrix_e,[],2);
 
@@ -99,7 +99,7 @@ if ~isfield(vfoptions,'V_Jplus1')
             [~,maxindexT]=max(TemptationMatrix_e,[],2);
             midpointT=max(min(maxindexT,n_a1(1)-1),2);
             a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-            TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,special_n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,special_n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
             MostTempting=max(TemptationMatrix_Tii,[],1);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
 
@@ -108,8 +108,8 @@ if ~isfield(vfoptions,'V_Jplus1')
             % midpoint is n_d-1-by-n_a1-by-n_a2
             aprimeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
             % aprime possibilities are n_d-by-n2long-by-n_a1-by-n_a2
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2,special_n_e, d2_gridvals, a1prime_grid(aprimeindexes), a1_gridvals, a2_gridvals, e_val, ReturnFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
-            TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,special_n_e, d2_gridvals, a1prime_grid(aprimeindexes), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2,special_n_e, d2_gridvals, a1prime_grid(aprimeindexes), a1_gridvals, a2_gridvals, e_val, ReturnFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,special_n_e, d2_gridvals, a1prime_grid(aprimeindexes), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
             Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
             [Vtempii,maxindexL2]=max(Ftemp_ii,[],1);
             V(:,e_c,N_j)=shiftdim(Vtempii-MostTempting,1);
@@ -160,9 +160,9 @@ else
     DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4]),a1prime_grid),[2,1,3,4]); % [N_d2,N_a1prime,1,N_a2]
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,1,0); % Level=1, Refine=0
+        ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
-        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,1,0); % Level=1, Refine=0
+        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,1,0); % Level=1, Refine=0
         entireRHS=ReturnMatrix+TemptationMatrix+DiscountedEV; % autofill 3rd dim to N_a1
 
         % Calc the max and it's index
@@ -172,7 +172,7 @@ else
         [~,maxindexT]=max(TemptationMatrix,[],2);
         midpointT=max(min(maxindexT,n_a1(1)-1),2);
         a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
         MostTempting=max(TemptationMatrix_Tii,[],1);
         MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
 
@@ -181,8 +181,8 @@ else
         % midpoint is n_d-1-by-n_a1-by-n_a2
         a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
         % aprime possibilities are n_d-by-n2long-by-n_a1-by-n_a2
-        ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
-        TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
         Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
         d2a1primea2=(1:1:N_d2)'+N_d2*(a1primeindexesfine-1)+N_d2*N_a1prime*a2ind;
         entireRHS_ii=Ftemp_ii+reshape(DiscountedEVinterp(d2a1primea2(:)),[N_d2*n2long,N_a1*N_a2,N_e]);
@@ -206,9 +206,9 @@ else
     elseif vfoptions.lowmemory==1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, ReturnFnParamsVec,1,0); % Level=1, Refine=0
+            ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
-            TemptationMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,1,0); % Level=1, Refine=0
+            TemptationMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,1,0); % Level=1, Refine=0
             entireRHS_e=ReturnMatrix_e+TemptationMatrix_e+DiscountedEV; % autofill 3rd dim to N_a1
 
             % Calc the max and it's index
@@ -218,7 +218,7 @@ else
             [~,maxindexT]=max(TemptationMatrix_e,[],2);
             midpointT=max(min(maxindexT,n_a1(1)-1),2);
             a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-            TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
             MostTempting=max(TemptationMatrix_Tii,[],1);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
 
@@ -227,8 +227,8 @@ else
             % midpoint is n_d-1-by-n_a1-by-n_a2
             a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
             % aprime possibilities are n_d-by-n2long-by-n_a1-by-n_a2
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_val, ReturnFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
-            TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_val, ReturnFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
             Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
             d2a1primea2=(1:1:N_d2)'+N_d2*(a1primeindexesfine-1)+N_d2*N_a1prime*a2ind;
             entireRHS_ii=Ftemp_ii+reshape(DiscountedEVinterp(d2a1primea2(:)),[N_d2*n2long,N_a1*N_a2]);
@@ -262,8 +262,8 @@ for reverse_j=1:N_j-1
 
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -294,9 +294,9 @@ for reverse_j=1:N_j-1
     DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4]),a1prime_grid),[2,1,3,4]); % [N_d2,N_a1prime,1,N_a2]
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), ReturnFnParamsVec,1,0); % Level=1, Refine=0
+        ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
-        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), TemptationFnParamsVec,1,0); % Level=1, Refine=0
+        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2,n_a1,n_a1,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), TemptationFnParamsCell,1,0); % Level=1, Refine=0
         entireRHS=ReturnMatrix+TemptationMatrix+DiscountedEV; % autofill 3rd dim to N_a1
 
         % Calc the max and it's index
@@ -306,7 +306,7 @@ for reverse_j=1:N_j-1
         [~,maxindexT]=max(TemptationMatrix,[],2);
         midpointT=max(min(maxindexT,n_a1(1)-1),2);
         a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
         MostTempting=max(TemptationMatrix_Tii,[],1);
         MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
 
@@ -315,8 +315,8 @@ for reverse_j=1:N_j-1
         % midpoint is n_d-1-by-n_a1-by-n_a2
         a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
         % aprime possibilities are n_d-by-n2long-by-n_a1-by-n_a2
-        ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), ReturnFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
-        TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), ReturnFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+        TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2,n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_gridvals_J(:,:,jj), TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
         Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
         d2a1primea2=(1:1:N_d2)'+N_d2*(a1primeindexesfine-1)+N_d2*N_a1prime*a2ind;
         entireRHS_ii=Ftemp_ii+reshape(DiscountedEVinterp(d2a1primea2(:)),[N_d2*n2long,N_a1*N_a2,N_e]);
@@ -340,9 +340,9 @@ for reverse_j=1:N_j-1
     elseif vfoptions.lowmemory==1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
-            ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, ReturnFnParamsVec,1,0); % Level=1, Refine=0
+            ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
-            TemptationMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,1,0); % Level=1, Refine=0
+            TemptationMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_e, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,1,0); % Level=1, Refine=0
             entireRHS_e=ReturnMatrix_e+TemptationMatrix_e+DiscountedEV; % autofill 3rd dim to N_a1
 
             % Calc the max and it's index
@@ -352,7 +352,7 @@ for reverse_j=1:N_j-1
             [~,maxindexT]=max(TemptationMatrix_e,[],2);
             midpointT=max(min(maxindexT,n_a1(1)-1),2);
             a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-            TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
             MostTempting=max(TemptationMatrix_Tii,[],1);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
 
@@ -361,8 +361,8 @@ for reverse_j=1:N_j-1
             % midpoint is n_d-1-by-n_a1-by-n_a2
             a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
             % aprime possibilities are n_d-by-n2long-by-n_a1-by-n_a2
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_val, ReturnFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
-            TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsVec,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_val, ReturnFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
+            TemptationMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, 0, n_d2, n2long, n_a1,n_a2, special_n_e, d2_gridvals, a1prime_grid(a1primeindexesfine), a1_gridvals, a2_gridvals, e_val, TemptationFnParamsCell,2,0); % [N_d,N_a1prime,N_a1,N_a2]; Level=2, Refine=0
             Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
             d2a1primea2=(1:1:N_d2)'+N_d2*(a1primeindexesfine-1)+N_d2*N_a1prime*a2ind;
             entireRHS_ii=Ftemp_ii+reshape(DiscountedEVinterp(d2a1primea2(:)),[N_d2*n2long,N_a1*N_a2]);

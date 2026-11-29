@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_InfHorz_DC2A_raw(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions)
+function [V,Policy]=ValueFnIter_InfHorz_DC2A_raw(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions)
 % DC2B: two endogenous states, divide-and-conquer only on the first endogenous state
 
 N_d=prod(n_d);
@@ -16,7 +16,7 @@ level1iidiff=level1ii(2:end)-level1ii(1:end-1)-1;
 
 
 %% Start by setting up ReturnFn for the first-level (as we can reuse this every iteration)
-ReturnMatrixLvl1=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals, ReturnFnParamsVec,1,0);
+ReturnMatrixLvl1=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals, ReturnFnParamsCell,1,0);
 % if vfoptions.actualV0==0
 %     %% Solve first-level ignoring the second level
 %     % This will hopefully work to give a good initial guess for the second level
@@ -106,7 +106,7 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
             % loweredge is n_d-by-1-by-n_a2-by-1-by-n_a2-by-n_z
             a1primeindexes=loweredge+(0:1:maxgap(ii));
             % aprime possibilities are n_d-by-maxgap(ii)+1-by-n_a2-by-1-by-n_a2-by-n_z
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid(a1primeindexes), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_gridvals, ReturnFnParamsVec,3,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid(a1primeindexes), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_gridvals, ReturnFnParamsCell,3,0);
             aprimez=a1primeindexes+N_a1*shiftdim((0:1:N_a2-1),-1)+N_a*shiftdim((0:1:N_z-1),-4); % [N_d,maxgap+1,N_a2,1,N_a2,N_z]; linear index into DiscountedEV [1,N_a1,N_a2,1,1,N_z]
             entireRHS_ii=reshape(ReturnMatrix_ii+DiscountedEV(aprimez),[N_d*(maxgap(ii)+1)*N_a2,level1iidiff(ii)*N_a2,N_z]);
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);
@@ -129,7 +129,7 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
         else
             loweredge=maxindex1(:,1,:,ii,:,:);
             % Just use aprime(ii) for everything
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid(loweredge), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_gridvals, ReturnFnParamsVec,3,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid(loweredge), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_gridvals, ReturnFnParamsCell,3,0);
             aprimez=loweredge+N_a1*shiftdim((0:1:N_a2-1),-1)+N_a*shiftdim((0:1:N_z-1),-4); % [N_d,1,N_a2,1,N_a2,N_z]; linear index into DiscountedEV [1,N_a1,N_a2,1,1,N_z]
             entireRHS_ii=reshape(ReturnMatrix_ii+DiscountedEV(aprimez),[N_d*N_a2,level1iidiff(ii)*N_a2,N_z]);
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);

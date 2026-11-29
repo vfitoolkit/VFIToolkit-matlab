@@ -1,4 +1,4 @@
-function [VKron, Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_nod1_noz_raw(VKron, n_d2, n_a, n_semiz, d2_gridvals, a_grid, semiz_gridvals, pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions)
+function [VKron, Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_nod1_noz_raw(VKron, n_d2, n_a, n_semiz, d2_gridvals, a_grid, semiz_gridvals, pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions)
 % Relative VFI (Bray, 2019): identical iterations to ValueFnIter_InfHorz_SemiExo_postGI_nod1_noz_raw, but every loop stops on the
 % span over (a,semiz) of V-Vold within each (z,e) (tolerances apply to that span), and V is recovered in levels after
 % each fine-grid loop.
@@ -84,7 +84,7 @@ N_aprime=prod(n_aprime);
 aprime_grid=interp1((1:1:N_aprimediff)',aprime_grid,linspace(1,N_aprimediff,N_aprimediff+(N_aprimediff-1)*vfoptions.ngridinterp)');
 % Note: aprime_grid is N_aprime-by-N_a-by-N_semiz
 
-ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d2, n_bothz, d2_gridvals, aprime_grid, a_grid, semiz_gridvals, ReturnFnParamsVec,1); % d2-by-aprime(fine)-by-a-by-semiz
+ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d2, n_bothz, d2_gridvals, aprime_grid, a_grid, semiz_gridvals, ReturnFnParamsCell,1); % d2-by-aprime(fine)-by-a-by-semiz
 
 EVinterpindex1=(1:1:N_aprimediff)';
 EVinterpindex2=linspace(1,N_aprimediff,N_aprimediff+(N_aprimediff-1)*vfoptions.ngridinterp)';

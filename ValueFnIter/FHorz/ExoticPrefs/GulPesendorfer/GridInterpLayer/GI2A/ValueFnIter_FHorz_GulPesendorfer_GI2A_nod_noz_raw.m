@@ -40,12 +40,12 @@ a12ind=repmat(gpuArray(0:1:N_a1-1),1,N_a2)+N_a1*repelem(gpuArray(0:1:N_a2-1),1,N
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
-TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames, N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
+TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames, N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn, a1_grid, a2_grid, a1_grid, a2_grid, ReturnFnParamsVec,1);
-    TemptationMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn, a1_grid, a2_grid, a1_grid, a2_grid, TemptationFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn, a1_grid, a2_grid, a1_grid, a2_grid, ReturnFnParamsCell,1);
+    TemptationMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn, a1_grid, a2_grid, a1_grid, a2_grid, TemptationFnParamsCell,1);
 
     % Calc the max and it's index: a1prime(a2prime,a1,a2)
     [~,maxindex]=max(ReturnMatrix+TemptationMatrix,[],1);
@@ -54,7 +54,7 @@ if ~isfield(vfoptions,'V_Jplus1')
     [~,maxindexT]=max(TemptationMatrix,[],1);
     midpointT=max(min(maxindexT,n_a1-1),2);
     a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short)';
-    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexesT),a2_grid,a1_grid,a2_grid,TemptationFnParamsVec,2);
+    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexesT),a2_grid,a1_grid,a2_grid,TemptationFnParamsCell,2);
     MostTempting=max(TemptationMatrix_Tii,[],1);
 
     % Turn this into the 'midpoint'
@@ -62,8 +62,8 @@ if ~isfield(vfoptions,'V_Jplus1')
     % midpoint is 1-by-n_a2-by-n_a1-by-n_a2
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
     % aprime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn,a1prime_grid(a1primeindexes),a2_grid,a1_grid,a2_grid,ReturnFnParamsVec,2);
-    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexes),a2_grid,a1_grid,a2_grid,TemptationFnParamsVec,2);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn,a1prime_grid(a1primeindexes),a2_grid,a1_grid,a2_grid,ReturnFnParamsCell,2);
+    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexes),a2_grid,a1_grid,a2_grid,TemptationFnParamsCell,2);
     Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
     [Vtempii,maxindexL2]=max(Ftemp_ii,[],1);
     maxindexL2a1=rem(maxindexL2-1,n2long)+1;
@@ -92,8 +92,8 @@ else
     % Interpolate EV over aprime_grid
     EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn, a1_grid, a2_grid, a1_grid, a2_grid, ReturnFnParamsVec,1);
-    TemptationMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn, a1_grid, a2_grid, a1_grid, a2_grid, TemptationFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn, a1_grid, a2_grid, a1_grid, a2_grid, ReturnFnParamsCell,1);
+    TemptationMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn, a1_grid, a2_grid, a1_grid, a2_grid, TemptationFnParamsCell,1);
     entireRHS=ReturnMatrix+TemptationMatrix+DiscountFactorParamsVec*EV;
 
     %Calc the max and it's index
@@ -103,7 +103,7 @@ else
     [~,maxindexT]=max(TemptationMatrix,[],1);
     midpointT=max(min(maxindexT,n_a1-1),2);
     a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short)';
-    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexesT),a2_grid, a1_grid, a2_grid,TemptationFnParamsVec,2);
+    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexesT),a2_grid, a1_grid, a2_grid,TemptationFnParamsCell,2);
     MostTempting=max(TemptationMatrix_Tii,[],1);
 
     % Turn this into the 'midpoint'
@@ -111,8 +111,8 @@ else
     % midpoint is 1-by-n_a2-by-n_a1-by-n_a2
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
     % aprime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,ReturnFnParamsVec,2);
-    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,TemptationFnParamsVec,2);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,ReturnFnParamsCell,2);
+    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,TemptationFnParamsCell,2);
     Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
     aprime=a1primeindexes+N_a1fine*a2ind;
     entireRHS_ii=Ftemp_ii+DiscountFactorParamsVec*reshape(EVinterp(aprime),[n2long*N_a2,N_a]);
@@ -146,8 +146,8 @@ for reverse_j=1:N_j-1
 
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -157,8 +157,8 @@ for reverse_j=1:N_j-1
     % Interpolate EV over aprime_grid
     EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn, a1_grid, a2_grid, a1_grid, a2_grid, ReturnFnParamsVec,1);
-    TemptationMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn, a1_grid, a2_grid, a1_grid, a2_grid, TemptationFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn, a1_grid, a2_grid, a1_grid, a2_grid, ReturnFnParamsCell,1);
+    TemptationMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn, a1_grid, a2_grid, a1_grid, a2_grid, TemptationFnParamsCell,1);
     entireRHS=ReturnMatrix+TemptationMatrix+DiscountFactorParamsVec*EV;
 
     %Calc the max and it's index: a1prime(a2prime,a1,a2)
@@ -168,7 +168,7 @@ for reverse_j=1:N_j-1
     [~,maxindexT]=max(TemptationMatrix,[],1);
     midpointT=max(min(maxindexT,n_a1-1),2);
     a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short)';
-    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexesT),a2_grid, a1_grid, a2_grid,TemptationFnParamsVec,2);
+    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexesT),a2_grid, a1_grid, a2_grid,TemptationFnParamsCell,2);
     MostTempting=max(TemptationMatrix_Tii,[],1);
 
     % Turn this into the 'midpoint'
@@ -176,8 +176,8 @@ for reverse_j=1:N_j-1
     % midpoint is 1-by-n_a2-by-n_a1-by-n_a2
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
     % aprime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,ReturnFnParamsVec,2);
-    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,TemptationFnParamsVec,2);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(ReturnFn,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,ReturnFnParamsCell,2);
+    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_noz(TemptationFn,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,TemptationFnParamsCell,2);
     Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
     aprime=a1primeindexes+N_a1fine*a2ind;
     entireRHS_ii=Ftemp_ii+DiscountFactorParamsVec*reshape(EVinterp(aprime),[n2long*N_a2,N_a]);

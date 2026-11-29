@@ -24,7 +24,7 @@ if vfoptions.lowmemory>1
 end
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -44,7 +44,7 @@ DiscountedEV=DiscountFactorParamsVec*shiftdim(EV,-1); % [1,N_a,1,N_z]
 if vfoptions.lowmemory==0
 
     % Level 1 keeps d and aprime in separate dimensions, (d,aprime,a,z,e)
-    ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, n_e, d_gridvals, a_grid, z_gridvals, e_gridvals, ReturnFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, n_e, d_gridvals, a_grid, z_gridvals, e_gridvals, ReturnFnParamsCell,1);
     entireRHS=ReturnMatrix+DiscountedEV;
 
     % Two maxima. The first is over aprime FOR EACH d and is the whole point of this raw.
@@ -61,7 +61,7 @@ if vfoptions.lowmemory==0
 elseif vfoptions.lowmemory==1
     for e_c=1:N_e
         e_val=e_gridvals(e_c,:);
-        ReturnMatrix_e=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, special_n_e, d_gridvals, a_grid, z_gridvals, e_val, ReturnFnParamsVec,1); % [N_d,N_a,N_a,N_z]
+        ReturnMatrix_e=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, special_n_e, d_gridvals, a_grid, z_gridvals, e_val, ReturnFnParamsCell,1); % [N_d,N_a,N_a,N_z]
 
         entireRHS_e=ReturnMatrix_e+DiscountedEV;
 
@@ -79,7 +79,7 @@ elseif vfoptions.lowmemory==2
         DiscountedEV_z=DiscountedEV(1,:,1,z_c); % [1,N_a], depends on aprime (dimension 2) only
         for e_c=1:N_e
             e_val=e_gridvals(e_c,:);
-            ReturnMatrix_ze=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, special_n_z, special_n_e, d_gridvals, a_grid, z_val, e_val, ReturnFnParamsVec,1); % [N_d,N_a,N_a]
+            ReturnMatrix_ze=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, special_n_z, special_n_e, d_gridvals, a_grid, z_val, e_val, ReturnFnParamsCell,1); % [N_d,N_a,N_a]
 
             entireRHS_ze=ReturnMatrix_ze+DiscountedEV_z; % autoexpands over d and a
 

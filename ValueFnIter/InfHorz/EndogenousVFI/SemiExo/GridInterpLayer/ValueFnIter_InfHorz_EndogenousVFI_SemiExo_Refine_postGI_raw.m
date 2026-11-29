@@ -1,4 +1,4 @@
-function [VKron, Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_Refine_postGI_raw(VKron, n_d1, n_d2, n_a, n_semiz, n_z, d_gridvals, a_grid, bothz_gridvals, pi_z, pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions)
+function [VKron, Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_Refine_postGI_raw(VKron, n_d1, n_d2, n_a, n_semiz, n_z, d_gridvals, a_grid, bothz_gridvals, pi_z, pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions)
 % Endogenous VFI (Bray, 2019): identical iterations to ValueFnIter_InfHorz_SemiExo_Refine_postGI_raw, but every loop stops on the
 % span over (a,semiz) of V-Vold within each (z,e) (tolerances apply to that span), and V is recovered in levels after
 % each fine-grid loop.
@@ -100,7 +100,7 @@ aprime_grid=interp1((1:1:N_aprimediff)',aprime_grid,linspace(1,N_aprimediff,N_ap
 
 % Refinement: calculate the fine ReturnMatrix and 'remove' the d1 dimension (d1 does not affect the transitions, d2 does so it stays)
 if vfoptions.lowmemory==0
-    ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1(ReturnFn, [n_d1,n_d2], n_bothz, d_gridvals, aprime_grid, a_grid, bothz_gridvals, ReturnFnParamsVec,1); % (d1,d2)-by-aprime(fine)-by-a-by-exogenous states
+    ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1(ReturnFn, [n_d1,n_d2], n_bothz, d_gridvals, aprime_grid, a_grid, bothz_gridvals, ReturnFnParamsCell,1); % (d1,d2)-by-aprime(fine)-by-a-by-exogenous states
     ReturnMatrixfine=reshape(ReturnMatrixfine,[N_d1,N_d2*N_aprime,N_a,N_bothz]);
     [ReturnMatrixfine,d1star]=max(ReturnMatrixfine,[],1);
     ReturnMatrixfine=reshape(ReturnMatrixfine,[N_d2,N_aprime,N_a,N_bothz]); % d2-by-aprime(fine)-by-a-by-(semiz,z)
@@ -110,7 +110,7 @@ elseif vfoptions.lowmemory==1 % loop over the exogenous states
     d1star=zeros(N_d2*N_aprime,N_a,N_bothz,'gpuArray');
     special_n_bothz=ones(1,length(n_bothz));
     for z_c=1:N_bothz
-        ReturnMatrixfine_z=CreateReturnFnMatrix_Disc_DC1(ReturnFn, [n_d1,n_d2], special_n_bothz, d_gridvals, aprime_grid(:,:,z_c), a_grid, bothz_gridvals(z_c,:), ReturnFnParamsVec,1);
+        ReturnMatrixfine_z=CreateReturnFnMatrix_Disc_DC1(ReturnFn, [n_d1,n_d2], special_n_bothz, d_gridvals, aprime_grid(:,:,z_c), a_grid, bothz_gridvals(z_c,:), ReturnFnParamsCell,1);
         ReturnMatrixfine_z=reshape(ReturnMatrixfine_z,[N_d1,N_d2*N_aprime,N_a]);
         [ReturnMatrixfine_z,d1star_z]=max(ReturnMatrixfine_z,[],1); % solve for d1star
         ReturnMatrixfine(:,:,:,z_c)=reshape(ReturnMatrixfine_z,[N_d2,N_aprime,N_a]);

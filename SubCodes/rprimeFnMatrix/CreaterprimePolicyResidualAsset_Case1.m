@@ -1,4 +1,4 @@
-function [rprimeIndexes, rprimeProbs]=CreaterprimePolicyResidualAsset_Case1(Policy,rprimeFn, n_d, n_a, n_r, n_z, d_grid, a_grid, r_grid, z_grid, rprimeFnParamsVec)
+function [rprimeIndexes, rprimeProbs]=CreaterprimePolicyResidualAsset_Case1(Policy,rprimeFn, n_d, n_a, n_r, n_z, d_grid, a_grid, r_grid, z_grid, rprimeFnParamsCell)
 % Note: rprimeIndex is [N_a*N_r,N_z], whereas rprimeProbs is [N_a*N_r,N_z]
 %
 % Creates the grid points and their 'interpolation' probabilities based on
@@ -8,13 +8,7 @@ function [rprimeIndexes, rprimeProbs]=CreaterprimePolicyResidualAsset_Case1(Poli
 % rprimeProbs are the probability of this lower point (prob of upper point
 % is just 1 minus this).
 
-ParamCell=cell(length(rprimeFnParamsVec),1);
-for ii=1:length(rprimeFnParamsVec)
-    if size(rprimeFnParamsVec(ii))~=[1,1]
-        error('Using GPU for the return fn does not allow for any of aprimeFn parameters to be anything but a scalar')
-    end
-    ParamCell(ii,1)={rprimeFnParamsVec(ii)};
-end
+ParamCell=rprimeFnParamsCell;
 
 if n_d(1)==0
     l_d=0;

@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_InfHorz_DC2_raw(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions)
+function [V,Policy]=ValueFnIter_InfHorz_DC2_raw(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions)
 % Divide-and-conquer with two endogenous states
 
 N_d=prod(n_d);
@@ -18,7 +18,7 @@ level12jjdiff=level12jj(2:end)-level12jj(1:end-1)+1; % Note: For 2D this include
 
 
 %% Start by setting up ReturnFn for the first-level (as we can reuse this every iteration)
-ReturnMatrixLvl1=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, a1_grid, a2_grid, a1_grid(level11ii), a2_grid(level12jj), z_gridvals, ReturnFnParamsVec, 1);
+ReturnMatrixLvl1=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, a1_grid, a2_grid, a1_grid(level11ii), a2_grid(level12jj), z_gridvals, ReturnFnParamsCell, 1);
 % if vfoptions.actualV0==0
 %     %% Solve first-level ignoring the second level
 %     % This will hopefully work to give a good initial guess for the second level
@@ -115,7 +115,7 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
                 a1primeindexes=loweredge1+repmat((0:1:maxgap1(ii,jj)),1,maxgap2(ii,jj)+1);
                 a2primeindexes=loweredge2+repelem((0:1:maxgap2(ii,jj)),1,maxgap1(ii,jj)+1);
                 % aprime possibilities are maxgap(ii)+1-n_a2-by-1-by-n_a2-by-n_z
-                ReturnMatrix_iijj=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, a1_grid(a1primeindexes), a2_grid(a2primeindexes), a1_grid(level11ii(ii):level11ii(ii+1)), a2_grid(level12jj(jj):level12jj(jj+1)), z_gridvals, ReturnFnParamsVec,2);
+                ReturnMatrix_iijj=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, a1_grid(a1primeindexes), a2_grid(a2primeindexes), a1_grid(level11ii(ii):level11ii(ii+1)), a2_grid(level12jj(jj):level12jj(jj+1)), z_gridvals, ReturnFnParamsCell,2);
                 aprimez=a1primeindexes+N_a1*(a2primeindexes-1)+N_a*shiftdim((0:1:N_z-1),-3); % [N_d,(maxgap1+1)*(maxgap2+1),1,1,N_z]; linear index into DiscountedEV [1,N_a1*N_a2,1,1,N_z]
                 entireRHS_ii=ReturnMatrix_iijj+reshape(DiscountedEV(aprimez),[N_d*(maxgap1(ii,jj)+1)*(maxgap2(ii,jj)+1),1,1,N_z]);  % Autofill level11iidiff(ii),level12jjdiff(jj) in the 2nd and 3rd dimensions
                 [Vtempii,maxindex]=max(entireRHS_ii,[],1);
@@ -139,7 +139,7 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
                 loweredge2=maxindex12(:,1,ii,jj,:);
                 % loweredge is 1-by-1-by-1-by-n_z
                 a1primeindexes=loweredge1+(0:1:maxgap1(ii,jj));
-                ReturnMatrix_iijj=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, a1_grid(a1primeindexes), reshape(a2_grid(loweredge2),[N_d,1,1,1,N_z]), a1_grid(level11ii(ii):level11ii(ii+1)), a2_grid(level12jj(jj):level12jj(jj+1)), z_gridvals, ReturnFnParamsVec,2);
+                ReturnMatrix_iijj=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, a1_grid(a1primeindexes), reshape(a2_grid(loweredge2),[N_d,1,1,1,N_z]), a1_grid(level11ii(ii):level11ii(ii+1)), a2_grid(level12jj(jj):level12jj(jj+1)), z_gridvals, ReturnFnParamsCell,2);
                 aprimez=a1primeindexes+N_a1*(loweredge2-1)+N_a*shiftdim((0:1:N_z-1),-3); % [N_d,maxgap1+1,1,1,N_z]; linear index into DiscountedEV [1,N_a1*N_a2,1,1,N_z]
                 entireRHS_ii=ReturnMatrix_iijj+reshape(DiscountedEV(aprimez),[N_d*(maxgap1(ii,jj)+1),1,1,N_z]);  % Autofill level11iidiff(ii),level12jjdiff(jj) in the 2nd and 3rd dimensions
                 [Vtempii,maxindex]=max(entireRHS_ii,[],1);
@@ -159,7 +159,7 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
                 loweredge2=min(maxindex12(:,1,ii,jj,:),N_a2-maxgap2(ii,jj)); % maxindex1(ii,:), but avoid going off top of grid when we add maxgap(ii) points
                 % loweredge is 1-by-1-by-1-by-n_z (a1prime&a2prime,a1,a2,z)
                 a2primeindexes=loweredge2+(0:1:maxgap2(ii,jj));
-                ReturnMatrix_iijj=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, reshape(a1_grid(loweredge1),[N_d,1,1,1,N_z]), a2_grid(a2primeindexes), a1_grid(level11ii(ii):level11ii(ii+1)), a2_grid(level12jj(jj):level12jj(jj+1)), z_gridvals, ReturnFnParamsVec,2);
+                ReturnMatrix_iijj=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, reshape(a1_grid(loweredge1),[N_d,1,1,1,N_z]), a2_grid(a2primeindexes), a1_grid(level11ii(ii):level11ii(ii+1)), a2_grid(level12jj(jj):level12jj(jj+1)), z_gridvals, ReturnFnParamsCell,2);
                 aprimez=loweredge1+N_a1*(a2primeindexes-1)+N_a*shiftdim((0:1:N_z-1),-3); % [N_d,maxgap2+1,1,1,N_z]; linear index into DiscountedEV [1,N_a1*N_a2,1,1,N_z]
                 entireRHS_ii=ReturnMatrix_iijj+reshape(DiscountedEV(aprimez),[N_d*(maxgap2(ii,jj)+1),1,1,N_z]);  % Autofill level11iidiff(ii),level12jjdiff(jj) in the 2nd and 3rd dimensions
                 [Vtempii,maxindex]=max(entireRHS_ii,[],1);
@@ -182,7 +182,7 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
                 loweredge1=maxindex11(:,1,ii,jj,:);
                 loweredge2=maxindex12(:,1,ii,jj,:);
                 % loweredge is 1-by-1-by-1-by-n_z (a1prime&a2prime,a1,a2,z)
-                ReturnMatrix_iijj=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, reshape(a1_grid(loweredge1),[N_d,1,1,1,N_z]), reshape(a2_grid(loweredge2),[N_d,1,1,1,N_z]), a1_grid(level11ii(ii):level11ii(ii+1)), a2_grid(level12jj(jj):level12jj(jj+1)), z_gridvals, ReturnFnParamsVec,2);
+                ReturnMatrix_iijj=CreateReturnFnMatrix_Disc_DC2(ReturnFn, n_d, n_z, d_gridvals, reshape(a1_grid(loweredge1),[N_d,1,1,1,N_z]), reshape(a2_grid(loweredge2),[N_d,1,1,1,N_z]), a1_grid(level11ii(ii):level11ii(ii+1)), a2_grid(level12jj(jj):level12jj(jj+1)), z_gridvals, ReturnFnParamsCell,2);
                 aprimez=loweredge1+N_a1*(loweredge2-1)+N_a*shiftdim((0:1:N_z-1),-3); % [N_d,1,1,1,N_z]; linear index into DiscountedEV [1,N_a1*N_a2,1,1,N_z]
                 entireRHS_ii=ReturnMatrix_iijj+reshape(DiscountedEV(aprimez),[N_d,1,1,N_z]);  % Autofill level11iidiff(ii),level12jjdiff(jj) in the 2nd and 3rd dimensions
                 [Vtempii,maxindex]=max(entireRHS_ii,[],1);

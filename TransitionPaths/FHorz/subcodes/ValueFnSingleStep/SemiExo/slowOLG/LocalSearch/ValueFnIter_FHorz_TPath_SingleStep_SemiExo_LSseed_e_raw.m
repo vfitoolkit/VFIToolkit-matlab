@@ -52,7 +52,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj<N_j
         DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
@@ -66,7 +66,7 @@ for reverse_j=0:N_j-1
 
         % Level 1 keeps d1 and aprime in separate dimensions, (d1,aprime,a,bothz,e), which is what the
         % per-d1 max below needs. EV depends on aprime, dimension 2, so it broadcasts as shiftdim(EV,-1).
-        ReturnMatrix_d2=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d, n_a, n_bothz, n_e, d12c_gridvals, a_grid, bothz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec,1);
+        ReturnMatrix_d2=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d, n_a, n_bothz, n_e, d12c_gridvals, a_grid, bothz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,1);
         if jj==N_j
             % terminal age has no continuation in TPath
             entireRHS=ReturnMatrix_d2;

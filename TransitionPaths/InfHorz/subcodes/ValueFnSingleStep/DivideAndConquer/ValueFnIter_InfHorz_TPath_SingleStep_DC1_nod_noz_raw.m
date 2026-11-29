@@ -13,7 +13,7 @@ Policy=zeros(N_a,1,'gpuArray'); %first dim indexes the optimal choice for aprime
 %%
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -23,7 +23,7 @@ EV=Vnext; % [N_a,1], aprime-by-1
 DiscountedEV=DiscountFactorParamsVec*EV; % [N_a,1]
 
 % n-Monotonicity
-ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsVec); % [N_a,level1n], aprime-by-a
+ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsCell); % [N_a,level1n], aprime-by-a
 
 entireRHS_ii=ReturnMatrix_ii+DiscountedEV;
 
@@ -42,7 +42,7 @@ for ii=1:(vfoptions.level1n-1)
         % loweredge is 1-by-1
         aprimeindexes=loweredge+(0:1:maxgap(ii))';
         % aprime possibilities are maxgap(ii)+1-by-1
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(aprimeindexes), a_grid(curraindex), ReturnFnParamsVec); % [maxgap(ii)+1,npts]
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(aprimeindexes), a_grid(curraindex), ReturnFnParamsCell); % [maxgap(ii)+1,npts]
         entireRHS_ii=ReturnMatrix_ii+DiscountedEV(aprimeindexes); % autoexpand level1iidiff(ii) in 2nd dimension
         [Vtempii,maxindex]=max(entireRHS_ii,[],1);
         V(curraindex)=Vtempii';
@@ -50,7 +50,7 @@ for ii=1:(vfoptions.level1n-1)
     else
         loweredge=maxindex1(ii);
         % Just use aprime(ii) for everything
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(loweredge), a_grid(curraindex), ReturnFnParamsVec); % [1,npts]
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(loweredge), a_grid(curraindex), ReturnFnParamsCell); % [1,npts]
         entireRHS_ii=ReturnMatrix_ii+DiscountedEV(loweredge);
         % can skip max() over as just a single point
         V(curraindex)=entireRHS_ii';

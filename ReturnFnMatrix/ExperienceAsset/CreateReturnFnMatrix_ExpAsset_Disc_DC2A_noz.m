@@ -1,4 +1,4 @@
-function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_noz(ReturnFn, n_d1, n_d2, n_a2, n_a3, d_gridvals, a1prime_grid, a2prime_gridvals, a1_grid, a2_gridvals, a3_gridvals, ReturnFnParamsVec, Level)
+function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_noz(ReturnFn, n_d1, n_d2, n_a2, n_a3, d_gridvals, a1prime_grid, a2prime_gridvals, a1_grid, a2_gridvals, a3_gridvals, ReturnFnParamsCell, Level)
 % _noz variant of CreateReturnFnMatrix_ExpAsset_Disc_DC2A: no exogenous z state.
 %
 % Note: d_gridvals is both d1 and d2 (unless n_d1=0 so there is no d1, in which case is just d2)
@@ -10,7 +10,6 @@ function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_noz(ReturnFn, n_d1, n_d
 % Level==2: a1prime_grid input [N_d, maxgap+1, N_a2prime, 1, N_a2, N_a3]; output [N_d*N_a1prime*N_a2prime, N_a1*N_a2*N_a3] (3D for direct max).
 % Level==3: a1prime_grid input same as Level=2; output [N_d, N_a1prime, N_a2prime, N_a1, N_a2, N_a3].
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 if n_d1(1)==0
     n_d=n_d2;

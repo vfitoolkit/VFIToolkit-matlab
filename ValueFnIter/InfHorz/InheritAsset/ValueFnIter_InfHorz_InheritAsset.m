@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_InfHorz_InheritAsset(V0,n_d1,n_d2,n_a1,n_a2,n_z, d1_grid , d2_grid, a1_grid, a2_grid, z_gridvals, pi_z, ReturnFn, Parameters, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions)
+function [V,Policy]=ValueFnIter_InfHorz_InheritAsset(V0,n_d1,n_d2,n_a1,n_a2,n_z, d1_grid , d2_grid, a1_grid, a2_grid, z_gridvals, pi_z, ReturnFn, Parameters, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions)
 
 if isfield(vfoptions,'aprimeFn')
     aprimeFn=vfoptions.aprimeFn;
@@ -59,7 +59,7 @@ if N_e==0
             if N_z==0 % Use Refine for d1
                 error('Have not yet implemented: InfHorz, inheritanceasset, d1, no a1, z, no e')
             else
-                [VKron, PolicyKron]=ValueFnIter_InfHorz_InheritAsset_noa1_raw(V0,n_d1,n_d2,n_a2,n_z, d_gridvals, d2_grid, a2_grid, z_gridvals, pi_z, ReturnFn, aprimeFn, DiscountFactorParamsVec, ReturnFnParamsVec, aprimeFnParamsVec, vfoptions);
+                [VKron, PolicyKron]=ValueFnIter_InfHorz_InheritAsset_noa1_raw(V0,n_d1,n_d2,n_a2,n_z, d_gridvals, d2_grid, a2_grid, z_gridvals, pi_z, ReturnFn, aprimeFn, DiscountFactorParamsVec, ReturnFnParamsCell, aprimeFnParamsVec, vfoptions);
             end
         end
     else % N_a1

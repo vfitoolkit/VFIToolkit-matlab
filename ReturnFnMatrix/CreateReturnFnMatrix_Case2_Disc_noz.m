@@ -1,6 +1,5 @@
-function Fmatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d, n_a, d_gridvals, a_gridvals, ReturnFnParamsVec)
+function Fmatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d, n_a, d_gridvals, a_gridvals, ReturnFnParamsCell)
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 N_d=prod(n_d);
 N_a=prod(n_a);

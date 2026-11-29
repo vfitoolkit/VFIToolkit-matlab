@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_InfHorz_PureDiscretization(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsVec,DiscountFactorParamsVec,vfoptions)
+function [V,Policy]=ValueFnIter_InfHorz_PureDiscretization(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsCell,DiscountFactorParamsVec,vfoptions)
 
 N_d=prod(n_d);
 N_a=prod(n_a);
@@ -23,9 +23,9 @@ if N_z==0 && N_e==0
     end
 
     if N_d==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, 0, n_a, [], a_grid, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, 0, n_a, [], a_grid, ReturnFnParamsCell,0);
     else
-        ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsCell,0);
     end
 
     if vfoptions.verbose==1
@@ -87,9 +87,9 @@ elseif N_z>0 && N_e==0
     end
 
     if N_d==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_z, [], a_grid, z_gridvals, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_z, [], a_grid, z_gridvals, ReturnFnParamsCell,0);
     else
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsCell,0);
     end
 
     if vfoptions.verbose==1
@@ -152,9 +152,9 @@ elseif N_z==0 && N_e>0
 
     % Because no z, can treat e like z for creating the return fn matrix
     if N_d==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, vfoptions.n_e, [], a_grid, vfoptions.e_gridvals, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, vfoptions.n_e, [], a_grid, vfoptions.e_gridvals, ReturnFnParamsCell,0);
     else
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, vfoptions.n_e, d_gridvals, a_grid, vfoptions.e_gridvals, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, vfoptions.n_e, d_gridvals, a_grid, vfoptions.e_gridvals, ReturnFnParamsCell,0);
     end
 
     if vfoptions.verbose==1
@@ -216,9 +216,9 @@ elseif N_z>0 && N_e>0
     end
 
     if N_d==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, 0, n_a, n_z, vfoptions.n_e, [], a_grid, z_gridvals, vfoptions.e_gridvals, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, 0, n_a, n_z, vfoptions.n_e, [], a_grid, z_gridvals, vfoptions.e_gridvals, ReturnFnParamsCell,0);
     else
-        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, vfoptions.n_e, d_gridvals, a_grid, z_gridvals, vfoptions.e_gridvals, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, vfoptions.n_e, d_gridvals, a_grid, z_gridvals, vfoptions.e_gridvals, ReturnFnParamsCell,0);
     end
 
     if vfoptions.verbose==1

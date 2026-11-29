@@ -58,13 +58,13 @@ Vtemp_j=V(:,:,N_j);
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
 
 midpoints_Nj=zeros(N_d2,1,N_a,N_semiz,'gpuArray');
 
 % n-Monotonicity
-ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d2, n_semiz, d2_gridvals, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,N_j), ReturnFnParamsVec,1);
+ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d2, n_semiz, d2_gridvals, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,1);
 % Treat standard problem as just being the first layer
 [~,maxindex1]=max(ReturnMatrix_ii,[],2);
 
@@ -80,7 +80,7 @@ for ii=1:(vfoptions.level1n-1)
         % loweredge is 1-by-1-by-n_z
         aprimeindexes=loweredge+(0:1:maxgap(ii))';
         % aprime possibilities are maxgap(ii)+1-by-1-by-n_z
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d2, n_semiz, d2_gridvals, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,N_j), ReturnFnParamsVec,3);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d2, n_semiz, d2_gridvals, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,3);
         [~,maxindex]=max(ReturnMatrix_ii,[],2);
         midpoints_Nj(:,1,curraindex,:)=maxindex+(loweredge-1);
     else
@@ -97,7 +97,7 @@ end
 % midpoint is n_d-by-1-by-n_a-by-n_semiz
 aprimeindexes=(midpoints_Nj+(midpoints_Nj-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
 % aprime possibilities are n_d-by-n2long-by-n_a-by-n_semiz
-ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn,n_d2,n_semiz,d2_gridvals,reshape(aprime_grid(aprimeindexes),size(aprimeindexes)),a_grid,semiz_gridvals_J(:,:,N_j),ReturnFnParamsVec,2);
+ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn,n_d2,n_semiz,d2_gridvals,reshape(aprime_grid(aprimeindexes),size(aprimeindexes)),a_grid,semiz_gridvals_J(:,:,N_j),ReturnFnParamsCell,2);
 [Vtempii,maxindexL2]=max(ReturnMatrix_ii,[],1);
 V(:,:,N_j)=shiftdim(Vtempii,1);
 d_ind=rem(maxindexL2-1,N_d2)+1;
@@ -122,7 +122,7 @@ for reverse_j=1:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -146,7 +146,7 @@ for reverse_j=1:N_j-1
         EVinterp_d2=interp1(a_grid,EV_d2,aprime_grid);
 
         % n-Monotonicity
-        ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,jj), ReturnFnParamsVec,4);
+        ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,4);
         entireRHS_d2ii=ReturnMatrix_d2ii+DiscountFactorParamsVec*EV_d2;
 
          % Treat standard problem as just being the first layer
@@ -164,7 +164,7 @@ for reverse_j=1:N_j-1
                 % loweredge is 1-by-1-by-n_semiz
                 aprimeindexes=loweredge+(0:1:maxgap(ii))';
                 % aprime possibilities are maxgap(ii)+1-by-1-by-n_semiz
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,jj), ReturnFnParamsVec,5);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,5);
                 aprimez=aprimeindexes+N_a*semizind;
                 entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EV_d2(aprimez),[(maxgap(ii)+1),1,N_semiz]); % autoexpand level1iidiff(ii) in 2nd-dim
                 [~,maxindex]=max(entireRHS_ii,[],1);
@@ -183,7 +183,7 @@ for reverse_j=1:N_j-1
         % midpoint is 1-by-n_a-by-n_semiz
         aprimeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
         % aprime possibilities are n2long-by-n_a-by-n_semiz
-        ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(aprime_grid(aprimeindexes),size(aprimeindexes)), a_grid, semiz_gridvals_J(:,:,jj), ReturnFnParamsVec,5);
+        ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(aprime_grid(aprimeindexes),size(aprimeindexes)), a_grid, semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,5);
         aprimez=aprimeindexes+n2aprime*semizind; % the current aprime
         entireRHS_ii=ReturnMatrix_d2ii+DiscountFactorParamsVec*reshape(EVinterp_d2(aprimez),[n2long,N_a,N_semiz]);
         [Vtemp,maxindex]=max(entireRHS_ii,[],1);

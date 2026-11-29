@@ -38,7 +38,7 @@ zind=shiftdim(0:1:N_z-1,-1);
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,N_j);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 if vfoptions.EZoneminusbeta==1
@@ -92,7 +92,7 @@ end
 if ~isfield(vfoptions,'V_Jplus1')
     if vfoptions.lowmemory==0
 
-        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, n_z, d13_gridvals, a2_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsVec);
+        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, n_z, d13_gridvals, a2_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsCell);
 
         %Calc the max and it's index
         if warmglow==1
@@ -137,7 +137,7 @@ if ~isfield(vfoptions,'V_Jplus1')
 
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
-            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, special_n_z, d13_gridvals, a2_grid, z_val, ReturnFnParamsVec);
+            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, special_n_z, d13_gridvals, a2_grid, z_val, ReturnFnParamsCell);
 
             %Calc the max and it's index
             if warmglow==1
@@ -197,7 +197,7 @@ else
 
     if vfoptions.lowmemory==0
 
-        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, n_z, d13_gridvals, a2_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsVec);
+        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, n_z, d13_gridvals, a2_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsCell);
         % (d,aprime,a,z)
 
         % Modify the Return Function appropriately for Epstein-Zin Preferences
@@ -260,7 +260,7 @@ else
     elseif vfoptions.lowmemory>=1 % lm1 already does the most-looped variant, so it also serves the higher lowmemory values
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
-            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, special_n_z, d13_gridvals, a2_grid, z_val, ReturnFnParamsVec);
+            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, special_n_z, d13_gridvals, a2_grid, z_val, ReturnFnParamsCell);
 
             % Modify the Return Function appropriately for Epstein-Zin Preferences
             becareful=isfinite(ReturnMatrix_z); % a zero return is a value, not infeasible: 0^ezc2 is Inf when ezc2<0, and Inf^ezc7 is then the floor 0
@@ -325,7 +325,7 @@ for reverse_j=1:N_j-1
 
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
     if vfoptions.EZoneminusbeta==1
@@ -374,7 +374,7 @@ for reverse_j=1:N_j-1
 
     if vfoptions.lowmemory==0
 
-        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, n_z, d13_gridvals, a2_grid, z_gridvals_J(:,:,jj), ReturnFnParamsVec);
+        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, n_z, d13_gridvals, a2_grid, z_gridvals_J(:,:,jj), ReturnFnParamsCell);
         % (d,aprime,a,z)
 
         % Modify the Return Function appropriately for Epstein-Zin Preferences
@@ -436,7 +436,7 @@ for reverse_j=1:N_j-1
     elseif vfoptions.lowmemory>=1 % lm1 already does the most-looped variant, so it also serves the higher lowmemory values
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
-            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, special_n_z, d13_gridvals, a2_grid, z_val, ReturnFnParamsVec);
+            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d13, n_a2, special_n_z, d13_gridvals, a2_grid, z_val, ReturnFnParamsCell);
 
             % Modify the Return Function appropriately for Epstein-Zin Preferences
             becareful=isfinite(ReturnMatrix_z); % a zero return is a value, not infeasible: 0^ezc2 is Inf when ezc2<0, and Inf^ezc7 is then the floor 0

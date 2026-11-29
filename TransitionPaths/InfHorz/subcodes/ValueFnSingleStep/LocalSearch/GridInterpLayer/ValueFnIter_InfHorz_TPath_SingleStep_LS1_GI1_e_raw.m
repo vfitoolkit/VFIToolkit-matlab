@@ -29,7 +29,7 @@ n2aprime=length(aprime_grid);
 Policy=zeros(4,N_a,N_z,N_e,'gpuArray'); % d (joint index), lower coarse point, L2, L2flag
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -50,7 +50,7 @@ loweredge=min(max(aprimeReferencePolicy-n,1),N_a-2*n); % [N_d,N_a,N_z,N_e], a co
 %% LAYER 1: the coarse max over the window, per d
 coarseindexes=reshape(loweredge,[N_d,1,N_a,N_z,N_e])+(0:1:2*n); % [N_d,nC,N_a,N_z,N_e], coarse indices
 % Level 6 of the e command is what the no-e command calls Level 3 (see ValueFnIter_InfHorz_TPath_SingleStep_LS1_e_raw)
-ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, n_d, n_z, n_e, d_gridvals, a_grid(coarseindexes), a_grid, z_gridvals, e_gridvals, ReturnFnParamsVec,6);
+ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, n_d, n_z, n_e, d_gridvals, a_grid(coarseindexes), a_grid, z_gridvals, e_gridvals, ReturnFnParamsCell,6);
 coarsez=coarseindexes+N_a*shiftdim((0:1:N_z-1),-2); % EV does not depend on e, so no e offset
 entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*EV(coarsez);
 [~,offset1]=max(entireRHS1,[],2);                          % [N_d,1,N_a,N_z,N_e]
@@ -62,7 +62,7 @@ aprimeReferencePolicyNew=loweredge+coarseoffset;
 %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint, per d
 midpoint=loweredge+min(max(coarseoffset,1),2*n-1);         % [N_d,N_a,N_z,N_e]
 aprimeindexes=reshape(midpoint+(midpoint-1)*n2short,[N_d,1,N_a,N_z,N_e])+(-n2short-1:1:1+n2short); % [N_d,n2long,N_a,N_z,N_e]
-ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, n_d, n_z, n_e, d_gridvals, aprime_grid(aprimeindexes), a_grid, z_gridvals, e_gridvals, ReturnFnParamsVec,6);
+ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, n_d, n_z, n_e, d_gridvals, aprime_grid(aprimeindexes), a_grid, z_gridvals, e_gridvals, ReturnFnParamsCell,6);
 aprimez=aprimeindexes+n2aprime*shiftdim((0:1:N_z-1),-2); % index into EVinterp [n2aprime,1,N_z]
 % Discounting applied AFTER the gather, the same order the GI raws use
 entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*EVinterp(aprimez);

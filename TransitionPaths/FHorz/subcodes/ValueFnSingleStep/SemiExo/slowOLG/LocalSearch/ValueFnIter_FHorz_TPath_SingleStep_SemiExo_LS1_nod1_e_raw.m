@@ -56,7 +56,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj<N_j
         DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
@@ -88,7 +88,7 @@ for reverse_j=0:N_j-1
         %% Return matrix on the window only
         % Level 6 takes the aprime array as given (aprime in dim 2) and returns [1,N_aprime,N_a,N_bothz,N_e]
         % (the single point d2_val in dim 1). (Level 3 would read N_aprime off dim 1.)
-        ReturnMatrix_d2=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_bothz, n_e, d2_val, a_grid(aprimeindexes), a_grid, bothz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec,6);
+        ReturnMatrix_d2=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_bothz, n_e, d2_val, a_grid(aprimeindexes), a_grid, bothz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,6);
 
         aprimez=aprimeindexes+N_a*shiftdim((0:1:N_bothz-1),-2); % linear index into DiscountedEV_d2, which is [N_a,1,N_bothz]; EV does not depend on e
         entireRHS=ReturnMatrix_d2+DiscountedEV_d2(aprimez);

@@ -34,7 +34,7 @@ if vfoptions.lowmemory>0
 end
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -56,7 +56,7 @@ if vfoptions.lowmemory==0
 
     % Level 1 keeps d and aprime in separate dimensions, (d,aprime,a,z), which is what the per-d max
     % below needs. The folded raw uses level 0 and repelem(EV,N_d,1,1); unfolded, EV broadcasts.
-    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsCell,1);
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*shiftdim(EV,-1);
 
     % Two maxima. The first is over aprime FOR EACH d and is the whole point of this raw.
@@ -81,7 +81,7 @@ elseif vfoptions.lowmemory==1
         EV_z(isnan(EV_z))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
         EV_z=sum(EV_z,2); % [N_a,1]
 
-        ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_z, d_gridvals, a_grid, z_val, ReturnFnParamsVec,1);
+        ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_z, d_gridvals, a_grid, z_val, ReturnFnParamsCell,1);
         % [N_d,N_a,N_a] against shiftdim(EV_z,-1)=[1,N_a,1]: EV depends on aprime, which is dimension
         % 2, and not on a, which is dimension 3. Same broadcast as the lowmemory==0 branch above.
         entireRHS_z=ReturnMatrix_z+DiscountFactorParamsVec*shiftdim(EV_z,-1);

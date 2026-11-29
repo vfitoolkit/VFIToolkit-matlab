@@ -41,7 +41,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         % terminal age has no continuation in TPath
@@ -63,7 +63,7 @@ for reverse_j=0:N_j-1
 
     %% LAYER 1: the coarse max over the window, on the COARSE EV
     coarseindexes=loweredge_j'+(0:1:2*n)'; % [nC,N_a], coarse indices
-    ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,a_grid(coarseindexes),a_grid,ReturnFnParamsVec);
+    ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,a_grid(coarseindexes),a_grid,ReturnFnParamsCell);
     entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*reshape(EV(coarseindexes(:)),[nC,N_a]);
     [~,maxindex1]=max(entireRHS1,[],1);
     % COARSEOFFSET IS 0-BASED, in every localsearch raw: the grid index is loweredge+coarseoffset
@@ -75,7 +75,7 @@ for reverse_j=0:N_j-1
     %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint
     midpoint=loweredge_j'+min(max(coarseoffset',1),2*n-1); % [1,N_a]
     aprimeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % [n2long,N_a]
-    ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,aprime_grid(aprimeindexes),a_grid,ReturnFnParamsVec);
+    ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,aprime_grid(aprimeindexes),a_grid,ReturnFnParamsCell);
     % Discounting applied AFTER the gather, the same order the GI raw uses
     entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*reshape(EVinterp(aprimeindexes(:)),[n2long,N_a]);
     [Vtemp,maxindexL2]=max(entireRHS2,[],1); % [1,N_a]

@@ -80,8 +80,8 @@ Policy_aprime=reshape(Policy_aprime,[N_a*N_r,N_ze,1,N_j]);
 Policy_rprime=zeros(N_a*N_r,N_ze,1,N_j,'gpuArray'); % the lower grid points
 PolicyProbs=zeros(N_a*N_r,N_ze,2,N_j,'gpuArray'); % The fourth dimension is lower/upper grid point
 for jj=1:N_j
-    rprimeFnParamsVec=CreateVectorFromParams(Parameters, rprimeFnParamNames,jj);
-    [rprimeIndexes, rprimeProbs]=CreaterprimePolicyResidualAsset_Case1(Policy(:,:,:,jj),rprimeFn, n_d, n_a, n_r, n_ze, gpuArray(simoptions.d_grid), a_grid, r_grid, gpuArray(simoptions.z_grid), rprimeFnParamsVec);
+    rprimeFnParamsCell=CreateCellFromParams(Parameters, rprimeFnParamNames,jj);
+    [rprimeIndexes, rprimeProbs]=CreaterprimePolicyResidualAsset_Case1(Policy(:,:,:,jj),rprimeFn, n_d, n_a, n_r, n_ze, gpuArray(simoptions.d_grid), a_grid, r_grid, gpuArray(simoptions.z_grid), rprimeFnParamsCell);
     % rprimeIndexes is [N_a*N_r,N_ze], rprimeProbs is [N_a*N_r,N_ze]
     Policy_rprime(:,:,1,jj)=rprimeIndexes;
     PolicyProbs(:,:,1,jj)=rprimeProbs;

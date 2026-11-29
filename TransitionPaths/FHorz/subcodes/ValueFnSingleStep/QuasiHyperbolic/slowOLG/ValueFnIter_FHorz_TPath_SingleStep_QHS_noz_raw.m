@@ -12,9 +12,9 @@ Vhat=zeros(N_a,N_j,'gpuArray'); % agent's-perspective value at QH-optimal policy
 Vtemp_j=V(:,N_j);
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
-ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsVec,0);
+ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsCell,0);
 % Calc the max and it's index
 [Vtemp,maxindex]=max(ReturnMatrix,[],1);
 V(:,N_j)=Vtemp;
@@ -27,7 +27,7 @@ for reverse_j=1:N_j-1
     j=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,j);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,j);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,j);
     beta=prod(DiscountFactorParamsVec); % Discount factor between any two future periods
     beta0=vfoptions.beta0;
@@ -36,7 +36,7 @@ for reverse_j=1:N_j-1
     VKronNext_j=Vtemp_j; % Has been presaved before it was
     Vtemp_j=V(:,j); % Grab this before it is replaced/updated
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsVec,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsCell,0);
 
     entireEV=kron(VKronNext_j,ones(N_d,1));
 

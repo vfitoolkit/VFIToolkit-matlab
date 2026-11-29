@@ -1,4 +1,4 @@
-function [VKron, Policy]=ValueFnIter_InfHorz_EpsteinZin_LowMem_nod_raw(VKron, n_a, n_z, a_grid, z_grid, pi_z,DiscountFactorParamsVec, ReturnFn, ReturnFnParamsVec, Howards,Howards2,Tolerance, maxiter, Verbose, ezc1,ezc2,ezc3,ezc4,ezc5,ezc6,ezc7)
+function [VKron, Policy]=ValueFnIter_InfHorz_EpsteinZin_LowMem_nod_raw(VKron, n_a, n_z, a_grid, z_grid, pi_z,DiscountFactorParamsVec, ReturnFn, ReturnFnParamsCell, Howards,Howards2,Tolerance, maxiter, Verbose, ezc1,ezc2,ezc3,ezc4,ezc5,ezc6,ezc7)
 %Does pretty much exactly the same as ValueFnIter_InfHorz_EpsteinZin_nod_raw, but builds the return matrix one z at a time inside the loop
 
 % Progress print for Verbose (same form as the standard raws)
@@ -35,7 +35,7 @@ while currdist>Tolerance && tempcounter<=maxiter
     for z_c=1:N_z
 
         zvals=z_gridvals(z_c,:);
-        ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn,0, n_a, ones(l_z,1),0, a_grid, zvals,ReturnFnParamsVec,0);
+        ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn,0, n_a, ones(l_z,1),0, a_grid, zvals,ReturnFnParamsCell,0);
         % Modify the Return Function appropriately for Epstein-Zin Preferences
         becareful=isfinite(ReturnMatrix_z); % a zero return is a value, not infeasible: 0^ezc2 is Inf when ezc2<0, and Inf^ezc7 is then the floor 0
         temp2_z=ReturnMatrix_z;

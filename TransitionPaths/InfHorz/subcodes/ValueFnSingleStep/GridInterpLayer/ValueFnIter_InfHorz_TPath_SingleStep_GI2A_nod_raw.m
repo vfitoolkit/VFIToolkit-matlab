@@ -41,7 +41,7 @@ Policy=zeros(4,N_a,N_z,'gpuArray'); % first dim: a1prime midpoint, a2prime, a1pr
 
 %%
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -55,7 +55,7 @@ EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
 if vfoptions.lowmemory==0
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid, a2_grid, z_gridvals, ReturnFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid, a2_grid, z_gridvals, ReturnFnParamsCell,1);
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*EV;
 
     %Calc the max and it's index: a1prime(a2prime,a1,a2,z)
@@ -66,7 +66,7 @@ if vfoptions.lowmemory==0
     % midpoint is 1-by-n_a2-by-n_a1-by-n_a2-by-n_z
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % a1prime points either side of midpoint
     % a1prime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2-by-n_z
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn,n_z,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,z_gridvals, ReturnFnParamsVec,2);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn,n_z,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,z_gridvals, ReturnFnParamsCell,2);
     aprimez=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*zBind;
     entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EVinterp(aprimez),[n2long*N_a2,N_a,N_z]);
     [V,maxindexL2]=max(entireRHS_ii,[],1);
@@ -94,7 +94,7 @@ elseif vfoptions.lowmemory==1
         EV_z=EV(:,:,:,:,z_c);
         EVinterp_z=EVinterp(:,:,:,:,z_c);
 
-        ReturnMatrix_z=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsVec,1);
+        ReturnMatrix_z=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsCell,1);
         entireRHS_z=ReturnMatrix_z+DiscountFactorParamsVec*EV_z;
 
         [~,maxindex]=max(entireRHS_z,[],1);
@@ -103,7 +103,7 @@ elseif vfoptions.lowmemory==1
         % midpoint is 1-by-n_a2-by-n_a1-by-n_a2
         a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)';
         % a1prime possibilities are n2long-by-n_a2-by-n_a1-by-n_a2
-        ReturnMatrix_ii_z=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn,special_n_z,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,z_val, ReturnFnParamsVec,2);
+        ReturnMatrix_ii_z=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn,special_n_z,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,z_val, ReturnFnParamsCell,2);
         aprimez=a1primeindexes+N_a1fine*a2ind;
         entireRHS_ii_z=ReturnMatrix_ii_z+DiscountFactorParamsVec*reshape(EVinterp_z(aprimez),[n2long*N_a2,N_a]);
         [Vtempii,maxindexL2]=max(entireRHS_ii_z,[],1);

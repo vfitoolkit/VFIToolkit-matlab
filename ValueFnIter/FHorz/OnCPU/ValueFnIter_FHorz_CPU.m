@@ -35,6 +35,14 @@ if length(temp)>(l_d+l_aprime+l_a+l_z) % This is largely pointless, the ReturnFn
 else
     ReturnFnParamNames={};
 end
+% The ReturnFn parameters are passed as a cell (CreateCellFromParams), which leaves each value on
+% whatever device it is on; this is the CPU, so gather them (a missing name is left for
+% CreateCellFromParams to report).
+for pp=1:length(ReturnFnParamNames)
+    if isfield(Parameters,ReturnFnParamNames{pp})
+        Parameters.(ReturnFnParamNames{pp})=gather(Parameters.(ReturnFnParamNames{pp}));
+    end
+end
 
 %% CPU only supports the basics, no options beyond the minimum.
 if N_d==0

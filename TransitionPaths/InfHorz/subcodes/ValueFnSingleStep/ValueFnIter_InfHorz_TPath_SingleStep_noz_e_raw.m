@@ -16,7 +16,7 @@ if vfoptions.lowmemory==1
 end
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -30,7 +30,7 @@ DiscountedEV=repelem(DiscountFactorParamsVec*EV,N_d,1); % [N_d*N_a,1], (d,aprime
 if vfoptions.lowmemory==0
 
     % e plays the role of z in the return fn matrix
-    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals, ReturnFnParamsVec,0); % [N_d*N_a,N_a,N_e], (d,aprime)-by-a-by-e
+    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals, ReturnFnParamsCell,0); % [N_d*N_a,N_a,N_e], (d,aprime)-by-a-by-e
 
     entireRHS=ReturnMatrix+DiscountedEV; % (d,aprime)-by-a-by-e (DiscountedEV autoexpands over a and e)
 
@@ -41,7 +41,7 @@ if vfoptions.lowmemory==0
 elseif vfoptions.lowmemory==1
     for e_c=1:N_e
         e_val=e_gridvals(e_c,:);
-        ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, ReturnFnParamsVec,0); % [N_d*N_a,N_a], (d,aprime)-by-a
+        ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, ReturnFnParamsCell,0); % [N_d*N_a,N_a], (d,aprime)-by-a
 
         entireRHS_e=ReturnMatrix_e+DiscountedEV; % (d,aprime)-by-a
 

@@ -473,7 +473,7 @@ end
 
 %% Separable Return Fn
 if vfoptions.separableReturnFn==1
-    % Split it off here, as messes with ReturnFnParamNames and ReturnFnParamsVec
+    % Split it off here, as messes with ReturnFnParamNames and ReturnFnParamsCell
     [V,Policy]=ValueFnIter_InfHorz_SeparableReturnFn(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals, pi_z, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
     varargout={V,Policy};
     return
@@ -516,7 +516,7 @@ if isfield(vfoptions,'exoticpreferences')
 end
 
 %% Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 if isfield(vfoptions,'exoticpreferences')
     if vfoptions.exoticpreferences~=3
         DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
@@ -576,7 +576,7 @@ end
 %% Semi-exogenous states
 % The transition probabilities of the semi-exogenous states depend on the (last) decision variable(s)
 if N_semiz>0
-    [V,Policy]=ValueFnIter_InfHorz_SemiExo(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsVec,DiscountFactorParamsVec,vfoptions);
+    [V,Policy]=ValueFnIter_InfHorz_SemiExo(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsCell,DiscountFactorParamsVec,vfoptions);
     varargout={V,Policy};
     return
 end
@@ -606,7 +606,7 @@ if vfoptions.experienceasset>=1
     a2_grid=a_grid(sum(n_a1)+1:end);
 
     % Now just send all this to the right value fn iteration command
-    [V,Policy]=ValueFnIter_InfHorz_ExpAsset(V0,n_d1,n_d2,n_a1,n_a2,n_z, d1_grid , d2_grid, a1_grid, a2_grid, z_gridvals, pi_z, ReturnFn, Parameters, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions);
+    [V,Policy]=ValueFnIter_InfHorz_ExpAsset(V0,n_d1,n_d2,n_a1,n_a2,n_z, d1_grid , d2_grid, a1_grid, a2_grid, z_gridvals, pi_z, ReturnFn, Parameters, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions);
 
     varargout={V,Policy};
     return
@@ -637,7 +637,7 @@ if vfoptions.inheritanceasset==1
     a2_grid=a_grid(sum(n_a1)+1:end);
 
     % Now just send all this to the right value fn iteration command
-    [V,Policy]=ValueFnIter_InfHorz_InheritAsset(V0,n_d1,n_d2,n_a1,n_a2,n_z, d1_grid , d2_grid, a1_grid, a2_grid, z_gridvals, pi_z, ReturnFn, Parameters, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions);
+    [V,Policy]=ValueFnIter_InfHorz_InheritAsset(V0,n_d1,n_d2,n_a1,n_a2,n_z, d1_grid , d2_grid, a1_grid, a2_grid, z_gridvals, pi_z, ReturnFn, Parameters, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions);
 
     varargout={V,Policy};
     return
@@ -655,7 +655,7 @@ end
 %% Detect if using incremental endogenous states and solve this using purediscretization, prior to the main purediscretization routines
 if any(vfoptions.incrementaltype==1) && strcmp(vfoptions.solnmethod,'purediscretization')
     % Incremental Endogenous States: aprime either equals a, or one grid point higher (unchanged on incremental increase)
-    [VKron,Policy]=ValueFnIter_Case1_Increment(V0,n_d,n_a,n_z,d_grid,a_grid,z_grid,pi_z,ReturnFn,ReturnFnParamsVec,DiscountFactorParamsVec,vfoptions);
+    [VKron,Policy]=ValueFnIter_Case1_Increment(V0,n_d,n_a,n_z,d_grid,a_grid,z_grid,pi_z,ReturnFn,ReturnFnParamsCell,DiscountFactorParamsVec,vfoptions);
 end
 
 
@@ -671,7 +671,7 @@ end
 if vfoptions.divideandconquer>=1
     warning('Ignoring Divide-and-Conquer as it just slows everything down in Infinite Horizon problems (set =2 to force using it)')
     if vfoptions.divideandconquer==2 && vfoptions.gridinterplayer==0
-        [V,Policy]=ValueFnIter_InfHorz_DivideConquer(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions);
+        [V,Policy]=ValueFnIter_InfHorz_DivideConquer(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions);
         varargout={V,Policy};
         return
     elseif vfoptions.divideandconquer==2 && vfoptions.gridinterplayer==1
@@ -681,14 +681,14 @@ end
 
 %% Grid interpolation layer
 if vfoptions.gridinterplayer==1
-    [V,Policy]=ValueFnIter_InfHorz_GridInterpLayer(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions);
+    [V,Policy]=ValueFnIter_InfHorz_GridInterpLayer(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions);
     varargout={V,Policy};
     return
 end
 
 %% Pure Discretization
 if strcmp(vfoptions.solnmethod,'purediscretization')
-    [V,Policy]=ValueFnIter_InfHorz_PureDiscretization(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsVec,DiscountFactorParamsVec,vfoptions);
+    [V,Policy]=ValueFnIter_InfHorz_PureDiscretization(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsCell,DiscountFactorParamsVec,vfoptions);
     varargout={V,Policy};
     return
 end
@@ -697,7 +697,7 @@ end
 % If we get to refinement then there must be d variable
 if strcmp(vfoptions.solnmethod,'purediscretization_refinement')
     % Refinement: Presolve for dstar(aprime,a,z). Then solve value function for just aprime,a,z.
-    [V,Policy]=ValueFnIter_InfHorz_Refine(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsVec,DiscountFactorParamsVec,vfoptions);
+    [V,Policy]=ValueFnIter_InfHorz_Refine(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsCell,DiscountFactorParamsVec,vfoptions);
     varargout={V,Policy};
     return
 end

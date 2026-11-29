@@ -19,7 +19,7 @@ aprime_grid=interp1(1:1:N_a,a_grid,linspace(1,N_a,N_a+(N_a-1)*n2short));
 Policy=zeros(3,N_a,'gpuArray'); % lower coarse point, L2, L2flag
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -32,7 +32,7 @@ loweredge=min(max(aprimeReferencePolicy-n,1),N_a-2*n); % [1,N_a], a coarse index
 
 %% LAYER 1: the coarse max over the window
 coarseindexes=loweredge+(0:1:2*n)'; % [nC,N_a], coarse indices
-ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,a_grid(coarseindexes),a_grid,ReturnFnParamsVec); % [nC,N_a]
+ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,a_grid(coarseindexes),a_grid,ReturnFnParamsCell); % [nC,N_a]
 entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*EV(coarseindexes);
 [~,maxindex1]=max(entireRHS1,[],1);
 coarseoffset=maxindex1-1; % [1,N_a], 0 to 2n, steps above loweredge (0-based, as in every localsearch raw)
@@ -43,7 +43,7 @@ aprimeReferencePolicyNew=loweredge+coarseoffset;
 %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint
 midpoint=loweredge+min(max(coarseoffset,1),2*n-1); % [1,N_a]
 aprimeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % [n2long,N_a]
-ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,aprime_grid(aprimeindexes),a_grid,ReturnFnParamsVec); % [n2long,N_a]
+ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,aprime_grid(aprimeindexes),a_grid,ReturnFnParamsCell); % [n2long,N_a]
 entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*reshape(EVinterp(aprimeindexes(:)),[n2long,N_a]);
 [V,maxindexL2]=max(entireRHS2,[],1); % [1,N_a]
 V=reshape(V,[N_a,1]);

@@ -11,7 +11,7 @@ N_d=prod(n_d);
 N_a=prod(n_a);
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -20,7 +20,7 @@ DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 DiscountedEV=DiscountFactorParamsVec*shiftdim(Vnext,-1); % [1,N_a]
 
 % Level 1 (Refine=1) keeps d and aprime in separate dimensions, (d,aprime,a)
-ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsVec,1); % [N_d,N_a,N_a]
+ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsCell,1); % [N_d,N_a,N_a]
 entireRHS=ReturnMatrix+DiscountedEV;
 
 % Two maxima. The first is over aprime FOR EACH d and is the whole point of this raw.

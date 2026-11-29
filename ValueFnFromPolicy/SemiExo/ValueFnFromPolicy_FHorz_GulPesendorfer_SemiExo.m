@@ -204,22 +204,22 @@ if vfoptions.gridinterplayer==1
         end
 
         % Most-tempting term: per d2, two-stage max of v over the FINE grid, around v's own coarse argmax; then max over d2
-        TemptationFnParamsVec=CreateVectorFromParams(Parameters,TemptationFnParamNames,jj);
+        TemptationFnParamsCell=CreateCellFromParams(Parameters,TemptationFnParamNames,jj);
         if N_e==0
             for d2_c=1:N_dsemiz
                 d12c_gridvals=d12_gridvals(:,:,d2_c);
                 if isscalar(n_a)
-                    TemptationMatrix_d2=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d, n_a, n_shocks, d12c_gridvals, a_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsVec,1);
+                    TemptationMatrix_d2=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d, n_a, n_shocks, d12c_gridvals, a_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsCell,1);
                     [~,maxindexT]=max(TemptationMatrix_d2,[],2);
                     midpointT=max(min(maxindexT,n_a-1),2);
                     aprimeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-                    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC1(TemptationFn, special_n_d, n_shocks, d12c_gridvals, aprime_grid(aprimeindexesT), a_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsVec,2);
+                    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC1(TemptationFn, special_n_d, n_shocks, d12c_gridvals, aprime_grid(aprimeindexesT), a_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsCell,2);
                 else % GI2A: fine a1prime window jointly with the full a2prime grid (as in the GP SemiExo GI2A solver raws)
-                    TemptationMatrix_d2=CreateReturnFnMatrix_Disc_DC2A(TemptationFn, special_n_d, n_shocks, d12c_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsVec,1,0);
+                    TemptationMatrix_d2=CreateReturnFnMatrix_Disc_DC2A(TemptationFn, special_n_d, n_shocks, d12c_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsCell,1,0);
                     [~,maxindexT]=max(TemptationMatrix_d2,[],2); % dim 2 is a1prime, so this is directly the a1prime component of the argmax (per d1,a2prime)
                     midpointT=max(min(maxindexT,n_a1-1),2);
                     a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-                    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A(TemptationFn, special_n_d, n_shocks, d12c_gridvals, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsVec,2,0);
+                    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A(TemptationFn, special_n_d, n_shocks, d12c_gridvals, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsCell,2,0);
                 end
                 MostTempting_ford2(:,:,d2_c)=shiftdim(max(TemptationMatrix_Tii,[],1),1); % fine (d1,aprime) max for this d2
             end
@@ -228,17 +228,17 @@ if vfoptions.gridinterplayer==1
             for d2_c=1:N_dsemiz
                 d12c_gridvals=d12_gridvals(:,:,d2_c);
                 if isscalar(n_a)
-                    TemptationMatrix_d2=CreateReturnFnMatrix_Disc_e(TemptationFn, special_n_d, n_a, n_shocks, vfoptions.n_e, d12c_gridvals, a_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,1);
+                    TemptationMatrix_d2=CreateReturnFnMatrix_Disc_e(TemptationFn, special_n_d, n_a, n_shocks, vfoptions.n_e, d12c_gridvals, a_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,1);
                     [~,maxindexT]=max(TemptationMatrix_d2,[],2);
                     midpointT=max(min(maxindexT,n_a-1),2);
                     aprimeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-                    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC1_e(TemptationFn, special_n_d, n_shocks, vfoptions.n_e, d12c_gridvals, aprime_grid(aprimeindexesT), a_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,2);
+                    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC1_e(TemptationFn, special_n_d, n_shocks, vfoptions.n_e, d12c_gridvals, aprime_grid(aprimeindexesT), a_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,2);
                 else % GI2A: fine a1prime window jointly with the full a2prime grid (as in the GP SemiExo GI2A solver raws)
-                    TemptationMatrix_d2=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d, n_shocks, vfoptions.n_e, d12c_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,1,0);
+                    TemptationMatrix_d2=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d, n_shocks, vfoptions.n_e, d12c_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,1,0);
                     [~,maxindexT]=max(TemptationMatrix_d2,[],2); % dim 2 is a1prime, so this is directly the a1prime component of the argmax (per d1,a2prime)
                     midpointT=max(min(maxindexT,n_a1-1),2);
                     a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-                    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d, n_shocks, vfoptions.n_e, d12c_gridvals, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,2,0);
+                    TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d, n_shocks, vfoptions.n_e, d12c_gridvals, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,2,0);
                 end
                 MostTempting_ford2(:,:,:,d2_c)=reshape(max(TemptationMatrix_Tii,[],1),[N_a,N_shocks,N_e]); % fine (d1,aprime) max for this d2
             end
@@ -427,18 +427,18 @@ else % no grid interpolation layer
         end
 
         % Most-tempting term: per d2, max of v over the full (d1,aprime) choice set; then max over d2
-        TemptationFnParamsVec=CreateVectorFromParams(Parameters,TemptationFnParamNames,jj);
+        TemptationFnParamsCell=CreateCellFromParams(Parameters,TemptationFnParamNames,jj);
         if N_e==0
             for d2_c=1:N_dsemiz
                 d12c_gridvals=d12_gridvals(:,:,d2_c);
-                TemptationMatrix_d2=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d, n_a, n_shocks, d12c_gridvals, a_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsVec,0);
+                TemptationMatrix_d2=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d, n_a, n_shocks, d12c_gridvals, a_grid, joint_gridvals_J(:,:,jj), TemptationFnParamsCell,0);
                 MostTempting_ford2(:,:,d2_c)=shiftdim(max(TemptationMatrix_d2,[],1),1); % full (d1,aprime) for this d2
             end
             MostTempting=max(MostTempting_ford2,[],3); % [N_a, N_shocks]
         else
             for d2_c=1:N_dsemiz
                 d12c_gridvals=d12_gridvals(:,:,d2_c);
-                TemptationMatrix_d2=CreateReturnFnMatrix_Disc_e(TemptationFn, special_n_d, n_a, n_shocks, vfoptions.n_e, d12c_gridvals, a_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,0);
+                TemptationMatrix_d2=CreateReturnFnMatrix_Disc_e(TemptationFn, special_n_d, n_a, n_shocks, vfoptions.n_e, d12c_gridvals, a_grid, joint_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,0);
                 MostTempting_ford2(:,:,:,d2_c)=reshape(max(TemptationMatrix_d2,[],1),[N_a,N_shocks,N_e]); % full (d1,aprime) for this d2
             end
             MostTempting=max(MostTempting_ford2,[],4); % [N_a, N_shocks, N_e]

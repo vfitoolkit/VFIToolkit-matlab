@@ -19,7 +19,7 @@ Policy=zeros(N_a,N_z,'gpuArray'); %first dim indexes the optimal choice for apri
 %%
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -32,7 +32,7 @@ DiscountedEV=DiscountFactorParamsVec*EV;
 if vfoptions.lowmemory==0
 
     % n-Monotonicity
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid, a_grid(level1ii), z_gridvals, ReturnFnParamsVec,1);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid, a_grid(level1ii), z_gridvals, ReturnFnParamsCell,1);
 
     entireRHS_ii=ReturnMatrix_ii+DiscountedEV;
 
@@ -50,7 +50,7 @@ if vfoptions.lowmemory==0
             % loweredge is 1-by-1-by-n_z
             aprimeindexes=loweredge+(0:1:maxgap(ii))';
             % aprime possibilities are maxgap(ii)+1-by-1-by-n_z
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid(aprimeindexes), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_gridvals, ReturnFnParamsVec,2);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid(aprimeindexes), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_gridvals, ReturnFnParamsCell,2);
             aprimez=aprimeindexes+N_a*shiftdim((0:1:N_z-1),-1); % the current aprimeii(ii):aprimeii(ii+1)
             entireRHS_ii=ReturnMatrix_ii+DiscountedEV(aprimez); % autofill level1iidiff(ii) in 2nd dimension
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);
@@ -59,7 +59,7 @@ if vfoptions.lowmemory==0
         else
             loweredge=maxindex1(1,ii,:);
             % Just use aprime(ii) for everything
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, reshape(a_grid(loweredge),[size(loweredge)]), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_gridvals, ReturnFnParamsVec,2);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, reshape(a_grid(loweredge),[size(loweredge)]), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_gridvals, ReturnFnParamsCell,2);
             aprimez=loweredge+N_a*shiftdim((0:1:N_z-1),-1); % the current aprimeii(ii):aprimeii(ii+1)
             entireRHS_ii=ReturnMatrix_ii+DiscountedEV(aprimez); % autofill level1iidiff(ii) in 2nd dimension
             % can skip max() over as just a single point
@@ -74,7 +74,7 @@ elseif vfoptions.lowmemory==1
         DiscountedEV_z=DiscountedEV(:,:,z_c);
 
         % n-Monotonicity
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, special_n_z, a_grid, a_grid(level1ii), z_val, ReturnFnParamsVec,1);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, special_n_z, a_grid, a_grid(level1ii), z_val, ReturnFnParamsCell,1);
 
         entireRHS_ii=ReturnMatrix_ii+DiscountedEV_z;
 
@@ -93,7 +93,7 @@ elseif vfoptions.lowmemory==1
                 % loweredge is 1-by-1
                 aprimeindexes=loweredge+(0:1:maxgap(ii))';
                 % aprime possibilities are maxgap(ii)+1-by-1
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, special_n_z, a_grid(aprimeindexes), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_val, ReturnFnParamsVec,2);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, special_n_z, a_grid(aprimeindexes), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_val, ReturnFnParamsCell,2);
                 entireRHS_ii=ReturnMatrix_ii+DiscountedEV_z(aprimeindexes); % autofill level1iidiff(ii) in 2nd dimension
                 [Vtempii,maxindex]=max(entireRHS_ii,[],1);
                 V(curraindex,z_c)=shiftdim(Vtempii,1);
@@ -102,7 +102,7 @@ elseif vfoptions.lowmemory==1
                 loweredge=maxindex1(1,ii);
                 % Just use aprime(ii) for everything
                 % No need for reshape(a_grid(loweredge),...) as is just a single point
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, special_n_z, a_grid(loweredge), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_val, ReturnFnParamsVec,2);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, special_n_z, a_grid(loweredge), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_val, ReturnFnParamsCell,2);
                 entireRHS_ii=ReturnMatrix_ii+DiscountedEV_z(loweredge);
                 % can skip max() over as just a single point
                 V(curraindex,z_c)=shiftdim(entireRHS_ii,1);

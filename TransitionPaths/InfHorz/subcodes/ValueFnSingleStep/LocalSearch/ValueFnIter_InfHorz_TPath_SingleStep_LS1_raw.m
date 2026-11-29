@@ -30,7 +30,7 @@ n=vfoptions.nlocalsearch;
 aprimeReferencePolicy=reshape(aprimeReferencePolicy,[N_d,N_a,N_z]);
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -50,7 +50,7 @@ DiscountedEV=DiscountFactorParamsVec*EV;
 %% Return matrix on the window only
 % Level 3 rather than Level 2, because Level 3 returns [N_d,N_aprime,N_a,N_z] without folding d and
 % aprime together, which is the shape the two maxima below want.
-ReturnMatrix=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d, n_z, d_gridvals, a_grid(aprimeindexes), a_grid, z_gridvals, ReturnFnParamsVec,3);
+ReturnMatrix=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d, n_z, d_gridvals, a_grid(aprimeindexes), a_grid, z_gridvals, ReturnFnParamsCell,3);
 
 aprimez=aprimeindexes+N_a*shiftdim((0:1:N_z-1),-2); % linear index into DiscountedEV, which is [N_a,1,N_z]
 entireRHS=ReturnMatrix+DiscountedEV(aprimez);

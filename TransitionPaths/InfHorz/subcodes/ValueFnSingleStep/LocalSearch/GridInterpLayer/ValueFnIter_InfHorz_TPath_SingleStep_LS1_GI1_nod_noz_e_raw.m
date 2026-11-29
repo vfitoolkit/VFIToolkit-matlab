@@ -24,7 +24,7 @@ nC=2*n+1; % the coarse window
 Policy=zeros(3,N_a,N_e,'gpuArray'); % lower coarse point, L2, L2flag
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -40,7 +40,7 @@ loweredge=min(max(aprimeReferencePolicy-n,1),N_a-2*n); % [N_a,N_e], a coarse ind
 
 %% LAYER 1: the coarse max over the window (e plays the role of z in the return fn matrix)
 coarseindexes=shiftdim(loweredge,-1)+(0:1:2*n)'; % [nC,N_a,N_e], coarse indices
-ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_e,a_grid(coarseindexes),a_grid,e_gridvals,ReturnFnParamsVec,2);
+ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_e,a_grid(coarseindexes),a_grid,e_gridvals,ReturnFnParamsCell,2);
 entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*reshape(EV(coarseindexes(:)),[nC,N_a,N_e]); % no e offset
 [~,maxindex1]=max(entireRHS1,[],1);
 coarseoffset=reshape(maxindex1,[N_a,N_e])-1; % 0 to 2n, steps above loweredge (0-based, as in every localsearch raw)
@@ -51,7 +51,7 @@ aprimeReferencePolicyNew=reshape(loweredge+coarseoffset,[1,N_a,N_e]);
 %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint
 midpoint=loweredge+min(max(coarseoffset,1),2*n-1); % [N_a,N_e]
 aprimeindexes=shiftdim(midpoint+(midpoint-1)*n2short,-1)+(-n2short-1:1:1+n2short)'; % [n2long,N_a,N_e]
-ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_e,aprime_grid(aprimeindexes),a_grid,e_gridvals,ReturnFnParamsVec,2);
+ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_e,aprime_grid(aprimeindexes),a_grid,e_gridvals,ReturnFnParamsCell,2);
 entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*reshape(EVinterp(aprimeindexes(:)),[n2long,N_a,N_e]);
 [V,maxindexL2]=max(entireRHS2,[],1); % maxindexL2 is left as [1,N_a,N_e], the shape everything below is in
 V=reshape(V,[N_a,N_e]);

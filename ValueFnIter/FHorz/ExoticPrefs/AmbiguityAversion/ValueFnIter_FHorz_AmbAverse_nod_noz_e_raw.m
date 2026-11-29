@@ -15,12 +15,12 @@ if vfoptions.lowmemory==0
 
     %% N_j
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
 
     ambiguity_pi_e_J=shiftdim(ambiguity_pi_e_J,-1); % Move to second dimensionfor e_c=1:n_e (normally -2, but no z so -1)
 
     if ~isfield(vfoptions,'V_Jplus1')
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,0); % Because no z, can treat e like z and call Par2 rather than Par2e
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,0); % Because no z, can treat e like z and call Par2 rather than Par2e
         % Calc the max and it's index
         [Vtemp,maxindex]=max(ReturnMatrix,[],1);
         V(:,:,N_j)=Vtemp;
@@ -39,7 +39,7 @@ if vfoptions.lowmemory==0
         end
         EV=min(ambEV,[],2); % take the worst-case over the priors
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,0);
 
         entireRHS=ReturnMatrix+DiscountFactorParamsVec*EV; % autofill a&e in EV
 
@@ -60,7 +60,7 @@ if vfoptions.lowmemory==0
         end
 
         % Create a vector containing all the return function parameters (in order)
-        ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+        ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
         DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
         DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -74,7 +74,7 @@ if vfoptions.lowmemory==0
         end
         EV=min(ambEV,[],2); % take the worst-case over the priors
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,jj), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,jj), ReturnFnParamsCell,0);
 
         entireRHS=ReturnMatrix+DiscountFactorParamsVec*EV; % autofill a&e in EV
 
@@ -90,14 +90,14 @@ elseif vfoptions.lowmemory==1
 
     %% N_j
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
 
     ambiguity_pi_e_J=shiftdim(ambiguity_pi_e_J,-1); % Move to second dimension (normally -2, but no z so -1)
 
     if ~isfield(vfoptions,'V_Jplus1')
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsVec,0); % Because no z, can treat e like z and call Par2 rather than Par2e
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsCell,0); % Because no z, can treat e like z and call Par2 rather than Par2e
             % Calc the max and it's index
             [Vtemp,maxindex]=max(ReturnMatrix_e,[],1);
             V(:,e_c,N_j)=Vtemp;
@@ -119,7 +119,7 @@ elseif vfoptions.lowmemory==1
 
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsVec,0);
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsCell,0);
 
             entireRHS_e=ReturnMatrix_e+DiscountFactorParamsVec*EV; % autofill a in EV
 
@@ -140,7 +140,7 @@ elseif vfoptions.lowmemory==1
         end
 
         % Create a vector containing all the return function parameters (in order)
-        ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+        ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
         DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
         DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -156,7 +156,7 @@ elseif vfoptions.lowmemory==1
 
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsVec,0);
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsCell,0);
 
             entireRHS_e=ReturnMatrix_e+DiscountFactorParamsVec*EV; % autofill a in EV
 

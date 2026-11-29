@@ -30,14 +30,14 @@ MostTempting_ford2_jj=zeros(N_a,N_semiz,N_d2,'gpuArray'); % per-d2 full aprime m
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
-TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
+TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
     if vfoptions.lowmemory==0
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d2, n_a, n_semiz, d2_gridvals, a_grid, semiz_gridvals_J(:,:,N_j), ReturnFnParamsVec,0);
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, n_d2, n_a, n_semiz, d2_gridvals, a_grid, semiz_gridvals_J(:,:,N_j), TemptationFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d2, n_a, n_semiz, d2_gridvals, a_grid, semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, n_d2, n_a, n_semiz, d2_gridvals, a_grid, semiz_gridvals_J(:,:,N_j), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1); % full (d2,aprime) choice set
         %Calc the max and it's index
         [Vtemp,maxindex]=max(ReturnMatrix+TemptationMatrix,[],1);
@@ -49,8 +49,8 @@ if ~isfield(vfoptions,'V_Jplus1')
 
         for z_c=1:N_semiz
             z_val=semiz_gridvals_J(z_c,:,N_j);
-            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, n_d2, n_a, special_n_semiz, d2_gridvals, a_grid, z_val, ReturnFnParamsVec,0);
-            TemptationMatrix_z=CreateReturnFnMatrix_Disc(TemptationFn, n_d2, n_a, special_n_semiz, d2_gridvals, a_grid, z_val, TemptationFnParamsVec,0);
+            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, n_d2, n_a, special_n_semiz, d2_gridvals, a_grid, z_val, ReturnFnParamsCell,0);
+            TemptationMatrix_z=CreateReturnFnMatrix_Disc(TemptationFn, n_d2, n_a, special_n_semiz, d2_gridvals, a_grid, z_val, TemptationFnParamsCell,0);
             MostTempting_z=max(TemptationMatrix_z,[],1); % full (d2,aprime) choice set
             %Calc the max and it's index
             [Vtemp,maxindex]=max(ReturnMatrix_z+TemptationMatrix_z,[],1);
@@ -72,9 +72,9 @@ else
             d2_val=d2_gridvals(d2_c,:);
             pi_semiz=pi_semiz_J(:,:,d2_c,N_j);
 
-            ReturnMatrix_d2=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, n_semiz, d2_val, a_grid, semiz_gridvals_J(:,:,N_j), ReturnFnParamsVec,0);
+            ReturnMatrix_d2=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, n_semiz, d2_val, a_grid, semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,0);
             % (d,aprime,a,z)
-            TemptationMatrix_d2=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d2, n_a, n_semiz, d2_val, a_grid, semiz_gridvals_J(:,:,N_j), TemptationFnParamsVec,0);
+            TemptationMatrix_d2=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d2, n_a, n_semiz, d2_val, a_grid, semiz_gridvals_J(:,:,N_j), TemptationFnParamsCell,0);
             MostTempting_ford2_jj(:,:,d2_c)=shiftdim(max(TemptationMatrix_d2,[],1),1); % full aprime for this d2
 
             EVinf=(EV==-Inf);
@@ -106,8 +106,8 @@ else
 
             for z_c=1:N_semiz
                 z_val=semiz_gridvals_J(z_c,:,N_j);
-                ReturnMatrix_d2z=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, ReturnFnParamsVec,0);
-                TemptationMatrix_d2z=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, TemptationFnParamsVec,0);
+                ReturnMatrix_d2z=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, ReturnFnParamsCell,0);
+                TemptationMatrix_d2z=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, TemptationFnParamsCell,0);
                 MostTempting_ford2_jj(:,z_c,d2_c)=max(TemptationMatrix_d2z,[],1); % full aprime for this d2
 
                 % Calc the condl expectation term (except beta), which depends on z but not on control variables
@@ -142,8 +142,8 @@ for reverse_j=1:N_j-1
     end
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -154,9 +154,9 @@ for reverse_j=1:N_j-1
             d2_val=d2_gridvals(d2_c,:);
             pi_semiz=pi_semiz_J(:,:,d2_c,jj);
 
-            ReturnMatrix_d2=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, n_semiz, d2_val, a_grid, semiz_gridvals_J(:,:,jj), ReturnFnParamsVec,0);
+            ReturnMatrix_d2=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, n_semiz, d2_val, a_grid, semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,0);
             % (d,aprime,a,z)
-            TemptationMatrix_d2=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d2, n_a, n_semiz, d2_val, a_grid, semiz_gridvals_J(:,:,jj), TemptationFnParamsVec,0);
+            TemptationMatrix_d2=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d2, n_a, n_semiz, d2_val, a_grid, semiz_gridvals_J(:,:,jj), TemptationFnParamsCell,0);
             MostTempting_ford2_jj(:,:,d2_c)=shiftdim(max(TemptationMatrix_d2,[],1),1); % full aprime for this d2
 
             EVinf=(EV==-Inf);
@@ -188,8 +188,8 @@ for reverse_j=1:N_j-1
 
             for z_c=1:N_semiz
                 z_val=semiz_gridvals_J(z_c,:,jj);
-                ReturnMatrix_d2z=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, ReturnFnParamsVec,0);
-                TemptationMatrix_d2z=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, TemptationFnParamsVec,0);
+                ReturnMatrix_d2z=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, ReturnFnParamsCell,0);
+                TemptationMatrix_d2z=CreateReturnFnMatrix_Disc(TemptationFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, TemptationFnParamsCell,0);
                 MostTempting_ford2_jj(:,z_c,d2_c)=max(TemptationMatrix_d2z,[],1); % full aprime for this d2
 
                 %Calc the condl expectation term (except beta), which depends on z but not on control variables

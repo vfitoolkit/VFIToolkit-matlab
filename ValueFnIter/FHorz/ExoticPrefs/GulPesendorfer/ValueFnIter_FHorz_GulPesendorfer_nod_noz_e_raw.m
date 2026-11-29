@@ -13,15 +13,15 @@ if vfoptions.lowmemory==0
 
     %% N_j
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,N_j);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,N_j);
 
     pi_e_J=shiftdim(pi_e_J,-1); % Move to second dimensionfor e_c=1:n_e (normally -2, but no z so -1)
 
     if ~isfield(vfoptions,'V_Jplus1')
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,0); % Because no z, can treat e like z and call Par2 rather than Par2e
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,0); % Because no z, can treat e like z and call Par2 rather than Par2e
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
         entireRHS=ReturnMatrix+TemptationMatrix;
 
@@ -38,9 +38,9 @@ if vfoptions.lowmemory==0
 
         V_Jplus1=sum(V_Jplus1.*pi_e_J(1,:,N_j+1),2);
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,0);
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
         entireRHS=ReturnMatrix+TemptationMatrix+DiscountFactorParamsVec*V_Jplus1; %.*ones(1,N_a,N_e);
 
@@ -61,8 +61,8 @@ if vfoptions.lowmemory==0
         end
 
         % Create a vector containing all the return function parameters (in order)
-        ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-        TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+        ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+        TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
         DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
         DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -70,9 +70,9 @@ if vfoptions.lowmemory==0
 
         EV=sum(EV.*pi_e_J(1,:,jj+1),2);
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,jj), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,jj), ReturnFnParamsCell,0);
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,jj), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_e, 0, a_grid, e_gridvals_J(:,:,jj), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
         entireRHS=ReturnMatrix+TemptationMatrix+DiscountFactorParamsVec*EV; %.*ones(1,N_a,N_e);
 
@@ -89,17 +89,17 @@ elseif vfoptions.lowmemory==1
 
     %% N_j
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames, N_j);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames, N_j);
 
     pi_e_J=shiftdim(pi_e_J,-1); % Move to second dimensionfor e_c=1:n_e (normally -2, but no z so -1)
 
     if ~isfield(vfoptions,'V_Jplus1')
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsVec,0); % Because no z, can treat e like z and call Par2 rather than Par2e
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsCell,0); % Because no z, can treat e like z and call Par2 rather than Par2e
 
-            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_e, 0, a_grid, e_val, TemptationFnParamsVec,0);
+            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_e, 0, a_grid, e_val, TemptationFnParamsCell,0);
             MostTempting_e=max(TemptationMatrix_e,[],1);
             entireRHS_e=ReturnMatrix_e+TemptationMatrix_e;
 
@@ -118,9 +118,9 @@ elseif vfoptions.lowmemory==1
         V_Jplus1=sum(V_Jplus1.*pi_e_J(1,:,N_j+1),2);
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsVec,0);
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsCell,0);
 
-            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_e, 0, a_grid, e_val, TemptationFnParamsVec,0);
+            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_e, 0, a_grid, e_val, TemptationFnParamsCell,0);
             MostTempting_e=max(TemptationMatrix_e,[],1);
             entireRHS_e=ReturnMatrix_e+TemptationMatrix_e+DiscountFactorParamsVec*V_Jplus1; %.*ones(1,N_a,1);
 
@@ -141,8 +141,8 @@ elseif vfoptions.lowmemory==1
         end
 
         % Create a vector containing all the return function parameters (in order)
-        ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-        TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+        ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+        TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
         DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
         DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -152,9 +152,9 @@ elseif vfoptions.lowmemory==1
 
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsVec,0);
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_e, 0, a_grid, e_val, ReturnFnParamsCell,0);
 
-            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_e, 0, a_grid, e_val, TemptationFnParamsVec,0);
+            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_e, 0, a_grid, e_val, TemptationFnParamsCell,0);
             MostTempting_e=max(TemptationMatrix_e,[],1);
             entireRHS_e=ReturnMatrix_e+TemptationMatrix_e+DiscountFactorParamsVec*EV; %.*ones(1,N_a,1);
 

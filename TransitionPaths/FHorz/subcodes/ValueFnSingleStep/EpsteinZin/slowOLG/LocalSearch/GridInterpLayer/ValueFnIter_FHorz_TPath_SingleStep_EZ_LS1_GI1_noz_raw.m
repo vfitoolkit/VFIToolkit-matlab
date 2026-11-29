@@ -52,7 +52,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
     if vfoptions.EZoneminusbeta==1
@@ -127,7 +127,7 @@ for reverse_j=0:N_j-1
     %% LAYER 1: the coarse max over the window, per d, on the COARSE temp4
     coarseindexes=reshape(loweredge_j,[N_d,1,N_a])+(0:1:2*n); % [N_d,nC,N_a], coarse indices
     % Level 3 returns [N_d,N_aprime,N_a] without folding d and aprime together
-    ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn, n_d, d_gridvals, a_grid(coarseindexes), a_grid, ReturnFnParamsVec,3);
+    ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn, n_d, d_gridvals, a_grid(coarseindexes), a_grid, ReturnFnParamsCell,3);
     becareful=isfinite(ReturnMatrix1); % a zero return is a value, not infeasible: 0^ezc2 is Inf when ezc2<0, and Inf^ezc7 is then the floor 0
     temp2=ReturnMatrix1;
     temp2(becareful)=ReturnMatrix1(becareful).^ezc2(jj);
@@ -145,7 +145,7 @@ for reverse_j=0:N_j-1
     %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint, per d, on temp4interp
     midpoint=loweredge_j+min(max(coarseoffset,1),2*n-1);   % [N_d,N_a]
     aprimeindexes=reshape(midpoint+(midpoint-1)*n2short,[N_d,1,N_a])+(-n2short-1:1:1+n2short); % [N_d,n2long,N_a]
-    ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn, n_d, d_gridvals, aprime_grid(aprimeindexes), a_grid, ReturnFnParamsVec,3);
+    ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn, n_d, d_gridvals, aprime_grid(aprimeindexes), a_grid, ReturnFnParamsCell,3);
     becareful=isfinite(ReturnMatrix2); % a zero return is a value, not infeasible: 0^ezc2 is Inf when ezc2<0, and Inf^ezc7 is then the floor 0
     temp2=ReturnMatrix2; % ReturnMatrix2 itself stays raw, for the L2 flag
     temp2(becareful)=ReturnMatrix2(becareful).^ezc2(jj);

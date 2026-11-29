@@ -37,10 +37,10 @@ ambiguity_pi_e_J=shiftdim(ambiguity_pi_e_J,-1); % Move to second dimension (norm
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals,a1_grid, a2_grid, a1_grid, a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,1,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals,a1_grid, a2_grid, a1_grid, a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0);
 
     % Calc the max and it's index: a1prime(d,1,a2prime,a1,a2,e)
     [~,maxindex]=max(ReturnMatrix,[],2);
@@ -50,7 +50,7 @@ if ~isfield(vfoptions,'V_Jplus1')
     % midpoint is n_d-by-1-by-n_a2-by-n_a1-by-n_a2-by-n_e
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
     % aprime possibilities are n_d-by-n2long-by-n_a2-by-n_a1-by-n_a2-by-n_e
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals,a1prime_grid(a1primeindexes),a2_grid,a1_grid,a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,2,0);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals,a1prime_grid(a1primeindexes),a2_grid,a1_grid,a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,2,0);
     [Vtempii,maxindexL2]=max(ReturnMatrix_ii,[],1);
     maxindexL2d=rem(maxindexL2-1,N_d)+1;
     maxindexL2a=ceil(maxindexL2/N_d);
@@ -89,7 +89,7 @@ else
     % Interpolate EV over aprime_grid
     EVinterp=min(interp1(a1_grid,reshape(ambEV,[N_a1,N_a2,size(ambEV,2)]),a1prime_grid),[],3); % interpolate each prior's EV over a1prime_grid (conditional on the prior), then take the worst case over the priors
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,1,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0);
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*shiftdim(EV,-1);
 
     % Calc the max and it's index: a1prime(d,1,a2prime,a1,a2,e)
@@ -100,7 +100,7 @@ else
     % midpoint is n_d-by-1-by-n_a2-by-n_a1-by-n_a2-by-n_e
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
     % aprime possibilities are n_d-by-n2long-by-n_a2-by-n_a1-by-n_a2-by-n_e
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,e_gridvals_J(:,:,N_j), ReturnFnParamsVec,2,0);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,e_gridvals_J(:,:,N_j), ReturnFnParamsCell,2,0);
     aprime=a1primeindexes+N_a1fine*a2ind;
     entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EVinterp(aprime),[N_d*n2long*N_a2,N_a,N_e]);
     [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);
@@ -136,7 +136,7 @@ for reverse_j=1:N_j-1
 
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -154,7 +154,7 @@ for reverse_j=1:N_j-1
     % Interpolate EV over aprime_grid
     EVinterp=min(interp1(a1_grid,reshape(ambEV,[N_a1,N_a2,size(ambEV,2)]),a1prime_grid),[],3); % interpolate each prior's EV over a1prime_grid (conditional on the prior), then take the worst case over the priors
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, e_gridvals_J(:,:,jj), ReturnFnParamsVec,1,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, e_gridvals_J(:,:,jj), ReturnFnParamsCell,1,0);
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*shiftdim(EV,-1);
 
     % Calc the max and it's index: a1prime(d,1,a2prime,a1,a2,e)
@@ -165,7 +165,7 @@ for reverse_j=1:N_j-1
     % midpoint is n_d-by-1-by-n_a2-by-n_a1-by-n_a2-by-n_e
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
     % aprime possibilities are n_d-by-n2long-by-n_a2-by-n_a1-by-n_a2-by-n_e
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,e_gridvals_J(:,:,jj), ReturnFnParamsVec,2,0);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_e,d_gridvals,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,e_gridvals_J(:,:,jj), ReturnFnParamsCell,2,0);
     aprime=a1primeindexes+N_a1fine*a2ind;
     entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EVinterp(aprime),[N_d*n2long*N_a2,N_a,N_e]);
     [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);

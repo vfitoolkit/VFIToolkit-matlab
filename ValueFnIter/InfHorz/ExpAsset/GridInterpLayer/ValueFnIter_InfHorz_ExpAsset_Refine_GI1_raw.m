@@ -1,4 +1,4 @@
-function [V, Policy]=ValueFnIter_InfHorz_ExpAsset_Refine_GI1_raw(V0,n_d1,n_d2,n_a1,n_a2,n_z, d1_gridvals, d2_grid, a1_gridvals, a2_grid, z_gridvals, pi_z, ReturnFn, aprimeFn, Parameters, DiscountFactorParamsVec, ReturnFnParamsVec, aprimeFnParamNames, vfoptions)
+function [V, Policy]=ValueFnIter_InfHorz_ExpAsset_Refine_GI1_raw(V0,n_d1,n_d2,n_a1,n_a2,n_z, d1_gridvals, d2_grid, a1_gridvals, a2_grid, z_gridvals, pi_z, ReturnFn, aprimeFn, Parameters, DiscountFactorParamsVec, ReturnFnParamsCell, aprimeFnParamNames, vfoptions)
 
 N_d1=prod(n_d1);
 N_d2=prod(n_d2);
@@ -27,7 +27,7 @@ a1prime_gridvals=CreateGridVals(n_a1prime,a1prime_grid,1);
 % lot of memory.
 
 if vfoptions.lowmemory==0
-    ReturnMatrixfine=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,n_d2, n_a1prime, n_a1,n_a2,n_z, d_gridvals, a1prime_gridvals, a1_gridvals, a2_gridvals,z_gridvals, ReturnFnParamsVec,0,1); % Level=0, Refine=1
+    ReturnMatrixfine=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,n_d2, n_a1prime, n_a1,n_a2,n_z, d_gridvals, a1prime_gridvals, a1_gridvals, a2_gridvals,z_gridvals, ReturnFnParamsCell,0,1); % Level=0, Refine=1
 
     % For refinement, now we solve for d*(aprime,a,z) that maximizes the ReturnFn
     [ReturnMatrixfine,dstar]=max(ReturnMatrixfine,[],1);
@@ -40,7 +40,7 @@ elseif vfoptions.lowmemory==1 % loop over z
     special_n_z=ones(1,l_z,'gpuArray');
     for z_c=1:N_z
         zvals=z_gridvals(z_c,:);
-        ReturnMatrix_z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,n_d2, n_a1prime, n_a1,n_a2,special_n_z, d_gridvals, a1prime_gridvals, a1_gridvals, a2_gridvals,zvals, ReturnFnParamsVec,0,1); % Level=0, Refine=1
+        ReturnMatrix_z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,n_d2, n_a1prime, n_a1,n_a2,special_n_z, d_gridvals, a1prime_gridvals, a1_gridvals, a2_gridvals,zvals, ReturnFnParamsCell,0,1); % Level=0, Refine=1
         [ReturnMatrix_z,dstar_z]=max(ReturnMatrix_z,[],1); % solve for dstar
         ReturnMatrixfine(:,:,z_c)=shiftdim(ReturnMatrix_z,1);
         dstar(:,:,z_c)=shiftdim(dstar_z,1);

@@ -25,11 +25,11 @@ end
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, n_e, d_gridvals, a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, n_e, d_gridvals, a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
         %Calc the max and it's index
         [Vtemp,maxindex]=max(ReturnMatrix,[],1);
         Valt(:,:,N_j)=Vtemp;
@@ -37,7 +37,7 @@ if ~isfield(vfoptions,'V_Jplus1')
     elseif vfoptions.lowmemory==1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, special_n_e, d_gridvals, a2_grid, e_val, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+            ReturnMatrix_e=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, special_n_e, d_gridvals, a2_grid, e_val, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
             %Calc the max and it's index
             [Vtemp,maxindex]=max(ReturnMatrix_e,[],1);
             Valt(:,e_c,N_j)=Vtemp;
@@ -73,7 +73,7 @@ else
     EV=sum(EV,3); % (d2,a1prime,a2)
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, n_e, d_gridvals, a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, n_e, d_gridvals, a2_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
 
         entireRHS_alt=ReturnMatrix+beta*repelem(EV,N_d1,1);
         [Vtemp_alt,maxindex_alt]=max(entireRHS_alt,[],1);
@@ -87,7 +87,7 @@ else
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
 
-            ReturnMatrix_e=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, special_n_e, d_gridvals, a2_grid, e_val, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+            ReturnMatrix_e=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, special_n_e, d_gridvals, a2_grid, e_val, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
 
             entireRHS_alt=ReturnMatrix_e+beta*repelem(EV,N_d1,1);
             [Vtemp_alt,maxindex_alt]=max(entireRHS_alt,[],1);
@@ -110,7 +110,7 @@ for reverse_j=1:N_j-1
     end
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     beta=prod(DiscountFactorParamsVec);
     beta0beta=beta0*beta;
@@ -136,7 +136,7 @@ for reverse_j=1:N_j-1
     EV=sum(EV,3); % (d2,a1prime,a2)
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, n_e, d_gridvals, a2_grid, e_gridvals_J(:,:,jj), ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, n_e, d_gridvals, a2_grid, e_gridvals_J(:,:,jj), ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
 
         entireRHS_alt=ReturnMatrix+beta*repelem(EV,N_d1,1);
         [Vtemp_alt,maxindex_alt]=max(entireRHS_alt,[],1);
@@ -150,7 +150,7 @@ for reverse_j=1:N_j-1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
 
-            ReturnMatrix_e=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, special_n_e, d_gridvals, a2_grid, e_val, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+            ReturnMatrix_e=CreateReturnFnMatrix_Case2_Disc(ReturnFn,[n_d1,n_d2], n_a2, special_n_e, d_gridvals, a2_grid, e_val, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
 
             entireRHS_alt=ReturnMatrix_e+beta*repelem(EV,N_d1,1);
             [Vtemp_alt,maxindex_alt]=max(entireRHS_alt,[],1);

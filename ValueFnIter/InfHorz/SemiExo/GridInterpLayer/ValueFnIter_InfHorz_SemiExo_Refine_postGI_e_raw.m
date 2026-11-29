@@ -1,4 +1,4 @@
-function [VKron, Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_e_raw(VKron, n_d1, n_d2, n_a, n_semiz, n_z, n_e, d_gridvals, a_grid, bothz_gridvals, e_gridvals, pi_z, pi_semiz, pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions)
+function [VKron, Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_e_raw(VKron, n_d1, n_d2, n_a, n_semiz, n_z, n_e, d_gridvals, a_grid, bothz_gridvals, e_gridvals, pi_z, pi_semiz, pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions)
 % postGI (grid interpolation layer), with semi-exogenous state semiz, markov z and iid e, and refinement of d1. The decision variables are d1 and d2,
 % where d2 determines the transition probabilities of semiz: pi_semiz(semiz,semizprime,d2). d1 does not affect the
 % transitions, so it is refined out of the return matrix, both on the coarse grid (done before getting here) and on the
@@ -109,7 +109,7 @@ aprime_grid=interp1((1:1:N_aprimediff)',aprime_grid,linspace(1,N_aprimediff,N_ap
 
 % Refinement: calculate the fine ReturnMatrix and 'remove' the d1 dimension (d1 does not affect the transitions, d2 does so it stays)
 if vfoptions.lowmemory==0
-    ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, [n_d1,n_d2], n_bothz, n_e, d_gridvals, aprime_grid, a_grid, bothz_gridvals, e_gridvals, ReturnFnParamsVec,1); % (d1,d2)-by-aprime(fine)-by-a-by-exogenous states-by-e
+    ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, [n_d1,n_d2], n_bothz, n_e, d_gridvals, aprime_grid, a_grid, bothz_gridvals, e_gridvals, ReturnFnParamsCell,1); % (d1,d2)-by-aprime(fine)-by-a-by-exogenous states-by-e
     ReturnMatrixfine=reshape(ReturnMatrixfine,[N_d1,N_d2*N_aprime,N_a,N_bothz,N_e]);
     [ReturnMatrixfine,d1star]=max(ReturnMatrixfine,[],1);
     ReturnMatrixfine=reshape(ReturnMatrixfine,[N_d2,N_aprime,N_a,N_bothz,N_e]); % d2-by-aprime(fine)-by-a-by-(semiz,z)-by-e
@@ -119,7 +119,7 @@ elseif vfoptions.lowmemory==1 % loop over e
     d1star=zeros(N_d2*N_aprime,N_a,N_bothz,N_e,'gpuArray');
     special_n_e=ones(1,length(n_e));
     for e_c=1:N_e
-        ReturnMatrixfine_e=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, [n_d1,n_d2], n_bothz, special_n_e, d_gridvals, aprime_grid(:,:,:,e_c), a_grid, bothz_gridvals, e_gridvals(e_c,:), ReturnFnParamsVec,1);
+        ReturnMatrixfine_e=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, [n_d1,n_d2], n_bothz, special_n_e, d_gridvals, aprime_grid(:,:,:,e_c), a_grid, bothz_gridvals, e_gridvals(e_c,:), ReturnFnParamsCell,1);
         ReturnMatrixfine_e=reshape(ReturnMatrixfine_e,[N_d1,N_d2*N_aprime,N_a,N_bothz]);
         [ReturnMatrixfine_e,d1star_e]=max(ReturnMatrixfine_e,[],1); % solve for d1star
         ReturnMatrixfine(:,:,:,:,e_c)=reshape(ReturnMatrixfine_e,[N_d2,N_aprime,N_a,N_bothz]);

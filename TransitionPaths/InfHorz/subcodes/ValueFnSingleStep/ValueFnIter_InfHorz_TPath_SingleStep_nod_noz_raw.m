@@ -5,7 +5,7 @@ function [V, Policy]=ValueFnIter_InfHorz_TPath_SingleStep_nod_noz_raw(Vnext,n_a,
 N_a=prod(n_a);
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -14,7 +14,7 @@ DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 EV=Vnext; % [N_a,1], aprime-by-1
 DiscountedEV=DiscountFactorParamsVec*EV;
 
-ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, 0, n_a, [], a_grid, ReturnFnParamsVec,0); % [N_a,N_a], aprime-by-a
+ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, 0, n_a, [], a_grid, ReturnFnParamsCell,0); % [N_a,N_a], aprime-by-a
 
 entireRHS=ReturnMatrix+DiscountedEV; % aprime-by-a (DiscountedEV autoexpands over a)
 

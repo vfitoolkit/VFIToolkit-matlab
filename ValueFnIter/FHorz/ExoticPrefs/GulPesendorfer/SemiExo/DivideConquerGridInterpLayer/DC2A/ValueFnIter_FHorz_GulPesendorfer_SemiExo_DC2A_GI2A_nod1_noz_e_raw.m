@@ -66,8 +66,8 @@ L2flag_ford2=2*ones(N_a,N_semiz,N_e,N_d2,'gpuArray');
 MostTempting_ford2=zeros(N_a,N_semiz,N_e,N_d2,'gpuArray'); % per-d2 full (a1prime-fine,a2prime) max of the temptation
 
 %% j=N_j
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
-TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames, N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
+TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames, N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
 
@@ -78,8 +78,8 @@ if ~isfield(vfoptions,'V_Jplus1')
         midpointsT_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,N_e,'gpuArray'); % v's own coarse argmax (for the most-tempting term)
 
         % Layer 1 sparse
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsVec, 1, 0);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 1, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell, 1, 0);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 1, 0);
         [~,maxindex1]=max(ReturnMatrix_ii+TemptationMatrix_ii,[],2);
         midpoints_jj(1,1,:,level1ii,:,:,:)=maxindex1;
 
@@ -91,14 +91,14 @@ if ~isfield(vfoptions,'V_Jplus1')
         for ii=1:(vfoptions.level1n-1)
             curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
             % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-            TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 1, 0);
+            TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 1, 0);
             [~,maxindexT]=max(TemptationMatrix_full,[],2);
             midpointsT_jj(1,1,:,curraindex,:,:,:)=maxindexT;
             if maxgap(ii)>0
                 loweredge=min(maxindex1(1,1,:,ii,:,:,:),N_a1-maxgap(ii));
                 a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsVec, 3, 0);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 3, 0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell, 3, 0);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 3, 0);
                 [~,maxindex]=max(ReturnMatrix_ii+TemptationMatrix_ii,[],2);
                 midpoints_jj(1,1,:,curraindex,:,:,:)=maxindex+(loweredge-1);
             else
@@ -110,8 +110,8 @@ if ~isfield(vfoptions,'V_Jplus1')
         % Layer 2 fine GI
         midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
         a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsVec, 2, 0);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 2, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell, 2, 0);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 2, 0);
         Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
         [Vtempii,maxindexL2]=max(Ftemp_ii,[],1);
         maxindexL2a1=rem(maxindexL2-1,n2long)+1;
@@ -120,7 +120,7 @@ if ~isfield(vfoptions,'V_Jplus1')
         % Most-tempting term: fine refinement of v around v's own coarse argmax
         midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
         a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 2, 0);
+        TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 2, 0);
         MostTempting=max(TemptationMatrix_Tii,[],1);
         MostTempting_ford2(:,:,:,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 
@@ -148,8 +148,8 @@ if ~isfield(vfoptions,'V_Jplus1')
             midpointsT_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray'); % v's own coarse argmax (for the most-tempting term)
 
             % Layer 1 sparse
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsVec, 1, 0);
-            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell, 1, 0);
+            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 1, 0);
             [~,maxindex1]=max(ReturnMatrix_ii+TemptationMatrix_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
 
@@ -161,14 +161,14 @@ if ~isfield(vfoptions,'V_Jplus1')
             for ii=1:(vfoptions.level1n-1)
                 curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
                 % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-                TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 1, 0);
+                TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 1, 0);
                 [~,maxindexT]=max(TemptationMatrix_full,[],2);
                 midpointsT_jj(1,1,:,curraindex,:,:)=maxindexT;
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsVec, 3, 0);
-                    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 3, 0);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell, 3, 0);
+                    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 3, 0);
                     [~,maxindex]=max(ReturnMatrix_ii+TemptationMatrix_ii,[],2);
                     midpoints_jj(1,1,:,curraindex,:,:)=maxindex+(loweredge-1);
                 else
@@ -180,8 +180,8 @@ if ~isfield(vfoptions,'V_Jplus1')
             % Layer 2 fine GI
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsVec, 2, 0);
-            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell, 2, 0);
+            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 2, 0);
             Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
             [Vtempii,maxindexL2]=max(Ftemp_ii,[],1);
             maxindexL2a1=rem(maxindexL2-1,n2long)+1;
@@ -190,7 +190,7 @@ if ~isfield(vfoptions,'V_Jplus1')
             % Most-tempting term: fine refinement of v around v's own coarse argmax
             midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
             a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 2, 0);
+            TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 2, 0);
             MostTempting=max(TemptationMatrix_Tii,[],1);
             MostTempting_ford2(:,:,e_c,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 
@@ -221,8 +221,8 @@ if ~isfield(vfoptions,'V_Jplus1')
                 midpointsT_jj=zeros(1,1,N_a2,N_a1,N_a2,'gpuArray'); % v's own coarse argmax (for the most-tempting term)
 
                 % Layer 1 sparse
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, ReturnFnParamsVec, 1, 0);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 1, 0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, ReturnFnParamsCell, 1, 0);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 1, 0);
                 [~,maxindex1]=max(ReturnMatrix_ii+TemptationMatrix_ii,[],2);
                 midpoints_jj(1,1,:,level1ii,:)=maxindex1;
 
@@ -234,14 +234,14 @@ if ~isfield(vfoptions,'V_Jplus1')
                 for ii=1:(vfoptions.level1n-1)
                     curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
                     % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-                    TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 1, 0);
+                    TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 1, 0);
                     [~,maxindexT]=max(TemptationMatrix_full,[],2);
                     midpointsT_jj(1,1,:,curraindex,:)=maxindexT;
                     if maxgap(ii)>0
                         loweredge=min(maxindex1(1,1,:,ii,:),N_a1-maxgap(ii));
                         a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, ReturnFnParamsVec, 3, 0);
-                        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 3, 0);
+                        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, ReturnFnParamsCell, 3, 0);
+                        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 3, 0);
                         [~,maxindex]=max(ReturnMatrix_ii+TemptationMatrix_ii,[],2);
                         midpoints_jj(1,1,:,curraindex,:)=maxindex+(loweredge-1);
                     else
@@ -253,8 +253,8 @@ if ~isfield(vfoptions,'V_Jplus1')
                 % Layer 2 fine GI
                 midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
                 a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, ReturnFnParamsVec, 2, 0);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsVec, 2, 0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, ReturnFnParamsCell, 2, 0);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsCell, 2, 0);
                 Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
                 [Vtempii,maxindexL2]=max(Ftemp_ii,[],1);
                 maxindexL2a1=rem(maxindexL2-1,n2long)+1;
@@ -263,7 +263,7 @@ if ~isfield(vfoptions,'V_Jplus1')
                 % Most-tempting term: fine refinement of v around v's own coarse argmax
                 midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
                 a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-                TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsVec, 2, 0);
+                TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsCell, 2, 0);
                 MostTempting=max(TemptationMatrix_Tii,[],1);
                 MostTempting_ford2(:,semiz_c,e_c,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 
@@ -317,8 +317,8 @@ else
         DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
 
         % Layer 1 sparse
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsVec, 1, 0);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 1, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell, 1, 0);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 1, 0);
         entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+shiftdim(DiscountedEV,-1);
         [~,maxindex1]=max(entireRHS_ii,[],2);
         midpoints_jj(1,1,:,level1ii,:,:,:)=maxindex1;
@@ -331,14 +331,14 @@ else
         for ii=1:(vfoptions.level1n-1)
             curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
             % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-            TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 1, 0);
+            TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 1, 0);
             [~,maxindexT]=max(TemptationMatrix_full,[],2);
             midpointsT_jj(1,1,:,curraindex,:,:,:)=maxindexT;
             if maxgap(ii)>0
                 loweredge=min(maxindex1(1,1,:,ii,:,:,:),N_a1-maxgap(ii));
                 a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsVec, 3, 1);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 3, 1);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell, 3, 1);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 3, 1);
                 aprime=a1primeindexes+N_a1*a2ind+N_a1*N_a2*semizBind;
                 entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountedEV(reshape(aprime,[(maxgap(ii)+1),N_a2,1,N_a2,N_semiz,N_e]));
                 [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -351,8 +351,8 @@ else
 
         midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
         a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsVec, 2, 0);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 2, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell, 2, 0);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 2, 0);
         Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
         aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*semizBind;
         entireRHS_ii=Ftemp_ii+reshape(DiscountedEVinterp(aprime),[n2long*N_a2,N_a,N_semiz,N_e]);
@@ -363,7 +363,7 @@ else
         % Most-tempting term: fine refinement of v around v's own coarse argmax
         midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
         a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsVec, 2, 0);
+        TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell, 2, 0);
         MostTempting=max(TemptationMatrix_Tii,[],1);
         MostTempting_ford2(:,:,:,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 
@@ -395,8 +395,8 @@ else
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray');
             midpointsT_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray'); % v's own coarse argmax (for the most-tempting term)
 
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsVec, 1, 0);
-            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell, 1, 0);
+            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 1, 0);
             entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+shiftdim(DiscountedEV,-1);
             [~,maxindex1]=max(entireRHS_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
@@ -409,14 +409,14 @@ else
             for ii=1:(vfoptions.level1n-1)
                 curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
                 % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-                TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 1, 0);
+                TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 1, 0);
                 [~,maxindexT]=max(TemptationMatrix_full,[],2);
                 midpointsT_jj(1,1,:,curraindex,:,:)=maxindexT;
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsVec, 3, 1);
-                    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 3, 1);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell, 3, 1);
+                    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 3, 1);
                     aprime=a1primeindexes+N_a1*a2ind+N_a1*N_a2*semizBind;
                     entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountedEV(reshape(aprime,[(maxgap(ii)+1),N_a2,1,N_a2,N_semiz]));
                     [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -429,8 +429,8 @@ else
 
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsVec, 2, 0);
-            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell, 2, 0);
+            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 2, 0);
             Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
             aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*semizBind;
             entireRHS_ii=Ftemp_ii+reshape(DiscountedEVinterp(aprime),[n2long*N_a2,N_a,N_semiz]);
@@ -441,7 +441,7 @@ else
             % Most-tempting term: fine refinement of v around v's own coarse argmax
             midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
             a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsVec, 2, 0);
+            TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,N_j), e_val, TemptationFnParamsCell, 2, 0);
             MostTempting=max(TemptationMatrix_Tii,[],1);
             MostTempting_ford2(:,:,e_c,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 
@@ -473,8 +473,8 @@ else
                 midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,'gpuArray');
                 midpointsT_jj=zeros(1,1,N_a2,N_a1,N_a2,'gpuArray'); % v's own coarse argmax (for the most-tempting term)
 
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, ReturnFnParamsVec, 1, 0);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 1, 0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, ReturnFnParamsCell, 1, 0);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 1, 0);
                 entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+shiftdim(DiscountedEV_d2z,-1);
                 [~,maxindex1]=max(entireRHS_ii,[],2);
                 midpoints_jj(1,1,:,level1ii,:)=maxindex1;
@@ -487,14 +487,14 @@ else
                 for ii=1:(vfoptions.level1n-1)
                     curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
                     % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-                    TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 1, 0);
+                    TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 1, 0);
                     [~,maxindexT]=max(TemptationMatrix_full,[],2);
                     midpointsT_jj(1,1,:,curraindex,:)=maxindexT;
                     if maxgap(ii)>0
                         loweredge=min(maxindex1(1,1,:,ii,:),N_a1-maxgap(ii));
                         a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, ReturnFnParamsVec, 3, 1);
-                        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 3, 1);
+                        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, ReturnFnParamsCell, 3, 1);
+                        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 3, 1);
                         aprime=a1primeindexes+N_a1*a2ind;
                         entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountedEV_d2z(reshape(aprime,[(maxgap(ii)+1),N_a2,1,N_a2]));
                         [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -507,8 +507,8 @@ else
 
                 midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
                 a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, ReturnFnParamsVec, 2, 0);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsVec, 2, 0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, ReturnFnParamsCell, 2, 0);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsCell, 2, 0);
                 Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
                 aprime=a1primeindexes+N_a1fine*a2ind;
                 entireRHS_ii=Ftemp_ii+reshape(DiscountedEV_d2zinterp(aprime),[n2long*N_a2,N_a]);
@@ -519,7 +519,7 @@ else
                 % Most-tempting term: fine refinement of v around v's own coarse argmax
                 midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
                 a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-                TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsVec, 2, 0);
+                TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsCell, 2, 0);
                 MostTempting=max(TemptationMatrix_Tii,[],1);
                 MostTempting_ford2(:,semiz_c,e_c,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 
@@ -561,8 +561,8 @@ for reverse_j=1:N_j-1
         fprintf('Finite horizon: %i of %i (counting backwards to 1) \n',jj, N_j)
     end
 
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, jj);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames, jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames, jj);
     DiscountFactorParamsVec=prod(CreateVectorFromParams(Parameters, DiscountFactorParamNames, jj));
 
     V_next=sum(V(:,:,:,jj+1).*pi_e_J(1,1,:,jj+1),3);
@@ -584,8 +584,8 @@ for reverse_j=1:N_j-1
         DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_a1,N_a2,1,1,N_semiz]);
         DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
 
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec, 1, 0);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsVec, 1, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell, 1, 0);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsCell, 1, 0);
         entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+shiftdim(DiscountedEV,-1);
         [~,maxindex1]=max(entireRHS_ii,[],2);
         midpoints_jj(1,1,:,level1ii,:,:,:)=maxindex1;
@@ -598,14 +598,14 @@ for reverse_j=1:N_j-1
         for ii=1:(vfoptions.level1n-1)
             curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
             % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-            TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsVec, 1, 0);
+            TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsCell, 1, 0);
             [~,maxindexT]=max(TemptationMatrix_full,[],2);
             midpointsT_jj(1,1,:,curraindex,:,:,:)=maxindexT;
             if maxgap(ii)>0
                 loweredge=min(maxindex1(1,1,:,ii,:,:,:),N_a1-maxgap(ii));
                 a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec, 3, 1);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsVec, 3, 1);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell, 3, 1);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsCell, 3, 1);
                 aprime=a1primeindexes+N_a1*a2ind+N_a1*N_a2*semizBind;
                 entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountedEV(reshape(aprime,[(maxgap(ii)+1),N_a2,1,N_a2,N_semiz,N_e]));
                 [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -618,8 +618,8 @@ for reverse_j=1:N_j-1
 
         midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
         a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec, 2, 0);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsVec, 2, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell, 2, 0);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsCell, 2, 0);
         Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
         aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*semizBind;
         entireRHS_ii=Ftemp_ii+reshape(DiscountedEVinterp(aprime),[n2long*N_a2,N_a,N_semiz,N_e]);
@@ -630,7 +630,7 @@ for reverse_j=1:N_j-1
         % Most-tempting term: fine refinement of v around v's own coarse argmax
         midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
         a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsVec, 2, 0);
+        TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsCell, 2, 0);
         MostTempting=max(TemptationMatrix_Tii,[],1);
         MostTempting_ford2(:,:,:,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 
@@ -662,8 +662,8 @@ for reverse_j=1:N_j-1
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray');
             midpointsT_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray'); % v's own coarse argmax (for the most-tempting term)
 
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,jj), e_val, ReturnFnParamsVec, 1, 0);
-            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,jj), e_val, ReturnFnParamsCell, 1, 0);
+            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsCell, 1, 0);
             entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+shiftdim(DiscountedEV,-1);
             [~,maxindex1]=max(entireRHS_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
@@ -676,14 +676,14 @@ for reverse_j=1:N_j-1
             for ii=1:(vfoptions.level1n-1)
                 curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
                 % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-                TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsVec, 1, 0);
+                TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsCell, 1, 0);
                 [~,maxindexT]=max(TemptationMatrix_full,[],2);
                 midpointsT_jj(1,1,:,curraindex,:,:)=maxindexT;
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_val, ReturnFnParamsVec, 3, 1);
-                    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsVec, 3, 1);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_val, ReturnFnParamsCell, 3, 1);
+                    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsCell, 3, 1);
                     aprime=a1primeindexes+N_a1*a2ind+N_a1*N_a2*semizBind;
                     entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountedEV(reshape(aprime,[(maxgap(ii)+1),N_a2,1,N_a2,N_semiz]));
                     [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -696,8 +696,8 @@ for reverse_j=1:N_j-1
 
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_val, ReturnFnParamsVec, 2, 0);
-            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_val, ReturnFnParamsCell, 2, 0);
+            TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsCell, 2, 0);
             Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
             aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*semizBind;
             entireRHS_ii=Ftemp_ii+reshape(DiscountedEVinterp(aprime),[n2long*N_a2,N_a,N_semiz]);
@@ -708,7 +708,7 @@ for reverse_j=1:N_j-1
             % Most-tempting term: fine refinement of v around v's own coarse argmax
             midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
             a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsVec, 2, 0);
+            TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_gridvals_J(:,:,jj), e_val, TemptationFnParamsCell, 2, 0);
             MostTempting=max(TemptationMatrix_Tii,[],1);
             MostTempting_ford2(:,:,e_c,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 
@@ -740,8 +740,8 @@ for reverse_j=1:N_j-1
                 midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,'gpuArray');
                 midpointsT_jj=zeros(1,1,N_a2,N_a1,N_a2,'gpuArray'); % v's own coarse argmax (for the most-tempting term)
 
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, ReturnFnParamsVec, 1, 0);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 1, 0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, ReturnFnParamsCell, 1, 0);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 1, 0);
                 entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+shiftdim(DiscountedEV_d2z,-1);
                 [~,maxindex1]=max(entireRHS_ii,[],2);
                 midpoints_jj(1,1,:,level1ii,:)=maxindex1;
@@ -754,14 +754,14 @@ for reverse_j=1:N_j-1
                 for ii=1:(vfoptions.level1n-1)
                     curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
                     % v's coarse argmax over the FULL a1prime grid for these a1 (never just the window)
-                    TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 1, 0);
+                    TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid, a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 1, 0);
                     [~,maxindexT]=max(TemptationMatrix_full,[],2);
                     midpointsT_jj(1,1,:,curraindex,:)=maxindexT;
                     if maxgap(ii)>0
                         loweredge=min(maxindex1(1,1,:,ii,:),N_a1-maxgap(ii));
                         a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, ReturnFnParamsVec, 3, 1);
-                        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsVec, 3, 1);
+                        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, ReturnFnParamsCell, 3, 1);
+                        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, semiz_val, e_val, TemptationFnParamsCell, 3, 1);
                         aprime=a1primeindexes+N_a1*a2ind;
                         entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountedEV_d2z(reshape(aprime,[(maxgap(ii)+1),N_a2,1,N_a2]));
                         [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -774,8 +774,8 @@ for reverse_j=1:N_j-1
 
                 midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
                 a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, ReturnFnParamsVec, 2, 0);
-                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsVec, 2, 0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, ReturnFnParamsCell, 2, 0);
+                TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsCell, 2, 0);
                 Ftemp_ii=ReturnMatrix_ii+TemptationMatrix_ii;
                 aprime=a1primeindexes+N_a1fine*a2ind;
                 entireRHS_ii=Ftemp_ii+reshape(DiscountedEV_d2zinterp(aprime),[n2long*N_a2,N_a]);
@@ -786,7 +786,7 @@ for reverse_j=1:N_j-1
                 % Most-tempting term: fine refinement of v around v's own coarse argmax
                 midpointsT_jj=max(min(midpointsT_jj,n_a1-1),2);
                 a1primeindexesT=(midpointsT_jj+(midpointsT_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-                TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsVec, 2, 0);
+                TemptationMatrix_Tii=CreateReturnFnMatrix_Disc_DC2A_e(TemptationFn, special_n_d2, special_n_semiz, special_n_e, d2_val, a1prime_grid(a1primeindexesT), a2_grid, a1_grid, a2_grid, semiz_val, e_val, TemptationFnParamsCell, 2, 0);
                 MostTempting=max(TemptationMatrix_Tii,[],1);
                 MostTempting_ford2(:,semiz_c,e_c,d2_c)=shiftdim(MostTempting,1); % full (a1prime-fine,a2prime) for this d2
 

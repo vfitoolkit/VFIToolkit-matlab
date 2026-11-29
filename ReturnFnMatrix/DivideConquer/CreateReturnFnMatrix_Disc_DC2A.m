@@ -1,9 +1,8 @@
-function Fmatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1prime_grid, a2prime_grid, a1_grid, a2_grid, z_gridvals, ReturnFnParamsVec, Level, Refine)
+function Fmatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1prime_grid, a2prime_grid, a1_grid, a2_grid, z_gridvals, ReturnFnParamsCell, Level, Refine)
 % Refine=1 at Level=1 or Level=3 collapses N_d into the N_a1prime row (useful when d is singular, e.g. inside a d2_c loop with special_n_d2=ones, so downstream can treat output like the _nod variant).
 % Refine=1 at Level=2 keeps N_a1 and N_a2 as separate dims (useful for broadcasting an EV that has the level1iidiff axis as singleton).
 % Refine=0 keeps the default shapes.
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 N_d=prod(n_d);
 N_a1=length(a1_grid);

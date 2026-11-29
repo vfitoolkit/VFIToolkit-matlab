@@ -28,7 +28,7 @@ Policy=zeros(3,N_a,'gpuArray'); %first dim indexes the optimal choice for aprime
 %%
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -39,7 +39,7 @@ EV=Vnext; % [N_a,1], no exogenous state so nothing to take expectations over
 EVinterp=interp1(a_grid,EV,aprime_grid);
 
 % n-Monotonicity
-ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsVec);
+ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsCell);
 % (aprime,level1 a), n_a-by-level1n
 
 entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*EV;
@@ -59,7 +59,7 @@ for ii=1:(vfoptions.level1n-1)
         % loweredge is 1-by-1
         aprimeindexes=loweredge+(0:1:maxgap(ii))';
         % aprime possibilities are maxgap(ii)+1-by-1
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(aprimeindexes), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsVec);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(aprimeindexes), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsCell);
         % ReturnMatrix_ii is maxgap(ii)+1-by-length(curraindex)
         entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*EV(aprimeindexes); % EV(aprimeindexes) is maxgap(ii)+1-by-1, autoexpands over curraindex
         [~,maxindex]=max(entireRHS_ii,[],1);
@@ -77,7 +77,7 @@ midpoints=max(min(midpoints,n_a-1),2); % avoid the top end (inner), and avoid th
 aprimeReferencePolicyNew=reshape(midpoints,[1,N_a]);
 aprimeindexes=(midpoints+(midpoints-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
 % aprime possibilities are n2long-by-n_a
-ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,aprime_grid(aprimeindexes),a_grid,ReturnFnParamsVec);
+ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn,aprime_grid(aprimeindexes),a_grid,ReturnFnParamsCell);
 % ReturnMatrix_ii is n2long-by-n_a
 entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EVinterp(aprimeindexes(:)),[n2long,N_a]);
 [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);

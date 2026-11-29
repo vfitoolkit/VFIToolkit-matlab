@@ -35,11 +35,11 @@ a2Bind=gpuArray(0:1:N_a2-1);
 d3ind=(1:1:N_d3)';
 
 %% j=N_j
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
     % Layer 1
-    ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,n_a1,vfoptions.level1n,n_a2, d3_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, ReturnFnParamsVec,1,0);
+    ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,n_a1,vfoptions.level1n,n_a2, d3_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, ReturnFnParamsCell,1,0);
     [~,maxindex1]=max(ReturnMatrix_ii,[],2);
     [Vtempii,maxindex2]=max(reshape(ReturnMatrix_ii,[N_d3*N_a1,vfoptions.level1n*N_a2]),[],1);
     curraindex=repmat(level1ii',N_a2,1)+N_a1*repelem((0:1:N_a2-1)',vfoptions.level1n,1);
@@ -55,7 +55,7 @@ if ~isfield(vfoptions,'V_Jplus1')
         if maxgap(ii)>0
             loweredge=min(maxindex1(:,1,ii,:),N_a1-maxgap(ii));
             a1primeindexes=loweredge+(0:1:maxgap(ii));
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,maxgap(ii)+1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(a1primeindexes), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsVec,2,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,maxgap(ii)+1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(a1primeindexes), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsCell,2,0);
             [Vtempii,maxindex]=max(ReturnMatrix_ii,[],1);
             V(curraindex,N_j)=shiftdim(Vtempii,1);
             dind=(rem(maxindex-1,N_d3)+1);
@@ -65,7 +65,7 @@ if ~isfield(vfoptions,'V_Jplus1')
             Policy(3,curraindex,N_j)=ceil(pol_d3_a1/N_d3);    % a1prime
         else
             loweredge=maxindex1(:,1,ii,:);
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(loweredge), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsVec,2,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(loweredge), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsCell,2,0);
             [Vtempii,maxindex]=max(ReturnMatrix_ii,[],1);
             V(curraindex,N_j)=shiftdim(Vtempii,1);
             dind=(rem(maxindex-1,N_d3)+1);
@@ -81,7 +81,7 @@ if ~isfield(vfoptions,'V_Jplus1')
 
 else % V_Jplus1
 
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
     DiscountFactorParamsVec=prod(CreateVectorFromParams(Parameters, DiscountFactorParamNames,N_j));
 
     % Build a2primeIndex and a2primeProbs for RisykAsset
@@ -117,7 +117,7 @@ else % V_Jplus1
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d3,N_a1,1,1]);
 
     % Layer 1
-    ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,n_a1,vfoptions.level1n,n_a2, d3_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, ReturnFnParamsVec,1,0);
+    ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,n_a1,vfoptions.level1n,n_a2, d3_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, ReturnFnParamsCell,1,0);
     entireRHS_ii=ReturnMatrix_ii+DiscountedEV;
 
     [~,maxindex1]=max(entireRHS_ii,[],2);
@@ -140,7 +140,7 @@ else % V_Jplus1
         if maxgap(ii)>0
             loweredge=min(maxindex1(:,1,ii,:),N_a1-maxgap(ii));
             a1primeindexes=loweredge+(0:1:maxgap(ii));
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,maxgap(ii)+1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(a1primeindexes), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsVec,3,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,maxgap(ii)+1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(a1primeindexes), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsCell,3,0);
             d3aprime=d3ind+N_d3*(a1primeindexes-1);
             entireRHS_ii=reshape(ReturnMatrix_ii+DiscountedEV(d3aprime),[N_d3*(maxgap(ii)+1),level1iidiff(ii)*N_a2]);
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);
@@ -157,7 +157,7 @@ else % V_Jplus1
             Policy(1,curraindex,N_j)=d2index_resh(lin);
         else
             loweredge=maxindex1(:,1,ii,:);
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(loweredge), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsVec,3,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(loweredge), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsCell,3,0);
             d3aprime=d3ind+N_d3*(loweredge-1);
             entireRHS_ii=reshape(ReturnMatrix_ii+DiscountedEV(d3aprime),[N_d3,level1iidiff(ii)*N_a2]);
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);
@@ -183,7 +183,7 @@ for reverse_j=1:N_j-1
         fprintf('Finite horizon: %i of %i \n',jj, N_j)
     end
 
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=prod(CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj));
 
     % Build a2primeIndex and a2primeProbs for RisykAsset
@@ -219,7 +219,7 @@ for reverse_j=1:N_j-1
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d3,N_a1,1,1]);
 
     % Layer 1
-    ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,n_a1,vfoptions.level1n,n_a2, d3_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, ReturnFnParamsVec,1,0);
+    ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,n_a1,vfoptions.level1n,n_a2, d3_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, ReturnFnParamsCell,1,0);
     entireRHS_ii=ReturnMatrix_ii+DiscountedEV;
 
     [~,maxindex1]=max(entireRHS_ii,[],2);
@@ -242,7 +242,7 @@ for reverse_j=1:N_j-1
         if maxgap(ii)>0
             loweredge=min(maxindex1(:,1,ii,:),N_a1-maxgap(ii));
             a1primeindexes=loweredge+(0:1:maxgap(ii));
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,maxgap(ii)+1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(a1primeindexes), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsVec,3,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,maxgap(ii)+1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(a1primeindexes), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsCell,3,0);
             d3aprime=d3ind+N_d3*(a1primeindexes-1);
             entireRHS_ii=reshape(ReturnMatrix_ii+DiscountedEV(d3aprime),[N_d3*(maxgap(ii)+1),level1iidiff(ii)*N_a2]);
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);
@@ -259,7 +259,7 @@ for reverse_j=1:N_j-1
             Policy(1,curraindex,jj)=d2index_resh(lin);
         else
             loweredge=maxindex1(:,1,ii,:);
-            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(loweredge), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsVec,3,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_noz(ReturnFn, 0,n_d3,1,level1iidiff(ii),n_a2, d3_gridvals, a1_gridvals(loweredge), a1_gridvals(level1ii(ii)+1:level1ii(ii+1)-1), a2_gridvals, ReturnFnParamsCell,3,0);
             d3aprime=d3ind+N_d3*(loweredge-1);
             entireRHS_ii=reshape(ReturnMatrix_ii+DiscountedEV(d3aprime),[N_d3,level1iidiff(ii)*N_a2]);
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);

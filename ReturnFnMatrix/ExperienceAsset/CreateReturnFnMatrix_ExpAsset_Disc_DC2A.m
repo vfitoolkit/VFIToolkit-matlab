@@ -1,4 +1,4 @@
-function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A(ReturnFn, n_d1, n_d2, n_a2, n_a3, n_z, d_gridvals, a1prime_grid, a2prime_gridvals, a1_grid, a2_gridvals, a3_gridvals, z_gridvals, ReturnFnParamsVec, Level)
+function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A(ReturnFn, n_d1, n_d2, n_a2, n_a3, n_z, d_gridvals, a1prime_grid, a2prime_gridvals, a1_grid, a2_gridvals, a3_gridvals, z_gridvals, ReturnFnParamsCell, Level)
 % Divide-and-conquer in the first standard endogenous state (a1, single dim).
 % Folded standard middle endogenous states (a2, may be multi-dim, l_a2 up to 3).
 % Last endogenous state is an experience asset (a3, may be multi-dim, l_a3 in {1,2}).
@@ -18,7 +18,6 @@ function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A(ReturnFn, n_d1, n_d2, n
 %   a1prime_grid input: same as Level==2.
 %   Output shape: [N_d, N_a1prime, N_a2prime, N_a1, N_a2, N_a3, N_z].
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 if n_d1(1)==0
     n_d=n_d2;

@@ -1,6 +1,5 @@
-function Fmatrix=CreateReturnFnMatrix_ResidAsset_Disc(ReturnFn, n_d, n_a, n_r, n_z, d_gridvals, a_grid, r_grid, z_gridvals, ReturnFnParamsVec,Refine)
+function Fmatrix=CreateReturnFnMatrix_ResidAsset_Disc(ReturnFn, n_d, n_a, n_r, n_z, d_gridvals, a_grid, r_grid, z_gridvals, ReturnFnParamsCell,Refine)
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 N_d=prod(n_d);
 N_a=prod(n_a);

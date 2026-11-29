@@ -61,7 +61,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         % terminal age has no continuation in TPath
@@ -92,7 +92,7 @@ for reverse_j=0:N_j-1
 
     %% LAYER 1: the coarse max over the window, per a2prime, on the COARSE EV
     coarseindexes=loweredge_j+(0:1:2*n)'; % [2n+1,N_a2,N_a1,N_a2,N_z,N_e], coarse a1prime indices
-    ReturnMatrix1=CreateReturnFnMatrix_Disc_DC2A_nod_e(ReturnFn,n_z,n_e,a1_grid(coarseindexes),a2_grid,a1_grid,a2_grid,z_gridvals_J(:,:,jj),e_gridvals_J(:,:,jj),ReturnFnParamsVec,2);
+    ReturnMatrix1=CreateReturnFnMatrix_Disc_DC2A_nod_e(ReturnFn,n_z,n_e,a1_grid(coarseindexes),a2_grid,a1_grid,a2_grid,z_gridvals_J(:,:,jj),e_gridvals_J(:,:,jj),ReturnFnParamsCell,2);
     coarsez=coarseindexes+N_a1*a2ind+N_a1*N_a2*zBind; % linear index into EV, which is [N_a1,N_a2,1,1,N_z] (EV does not depend on e)
     entireRHS1=reshape(ReturnMatrix1,[2*n+1,N_a2,N_a,N_z,N_e])+DiscountFactorParamsVec*reshape(EV(coarsez),[2*n+1,N_a2,N_a,N_z,N_e]);
     [~,offset1]=max(entireRHS1,[],1);                                 % [1,N_a2,N_a,N_z,N_e]
@@ -105,7 +105,7 @@ for reverse_j=0:N_j-1
     %% LAYER 2: GI2A's interpolation layer, one coarse cell either side of the clamped midpoint, per a2prime
     midpoint=loweredge_j+min(max(coarseoffset,1),2*n-1);              % [1,N_a2,N_a1,N_a2,N_z,N_e]
     a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % [n2long,N_a2,N_a1,N_a2,N_z,N_e], fine a1prime indices
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_e(ReturnFn,n_z,n_e,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,z_gridvals_J(:,:,jj),e_gridvals_J(:,:,jj),  ReturnFnParamsVec,2);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod_e(ReturnFn,n_z,n_e,a1prime_grid(a1primeindexes),a2_grid, a1_grid, a2_grid,z_gridvals_J(:,:,jj),e_gridvals_J(:,:,jj),  ReturnFnParamsCell,2);
     aprimez=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*zBind;
     entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EVinterp(aprimez),[n2long*N_a2,N_a,N_z,N_e]);
     [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);

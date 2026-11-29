@@ -30,7 +30,7 @@ aind=gpuArray(0:1:N_a-1);
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,N_j);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 if vfoptions.EZoneminusbeta==1
@@ -78,7 +78,7 @@ end
 
 if ~isfield(vfoptions,'V_Jplus1')
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn, n_d13, n_a, d13_gridvals, a_gridvals, ReturnFnParamsVec);
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn, n_d13, n_a, d13_gridvals, a_gridvals, ReturnFnParamsCell);
 
     %Calc the max and it's index
     if warmglow==1
@@ -152,7 +152,7 @@ else
         temp4(EV==0)=0;
     end
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn, n_d13, n_a, d13_gridvals, a_gridvals, ReturnFnParamsVec);
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn, n_d13, n_a, d13_gridvals, a_gridvals, ReturnFnParamsCell);
     % (d,aprime,a)
 
     % Modify the Return Function appropriately for Epstein-Zin Preferences
@@ -191,7 +191,7 @@ for reverse_j=1:N_j-1
 
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
     if vfoptions.EZoneminusbeta==1
@@ -255,7 +255,7 @@ for reverse_j=1:N_j-1
         temp4(EV==0)=0;
     end
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn, n_d13, n_a, d13_gridvals, a_gridvals, ReturnFnParamsVec);
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn, n_d13, n_a, d13_gridvals, a_gridvals, ReturnFnParamsCell);
     % (d,aprime,a)
 
     % Modify the Return Function appropriately for Epstein-Zin Preferences

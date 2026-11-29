@@ -1,6 +1,5 @@
-function Fmatrix=CreateReturnFnMatrix_Case2_Disc_e(ReturnFn,n_d, n_a, n_z, n_e, d_gridvals, a_gridvals, z_gridvals, e_gridvals, ReturnFnParamsVec)
+function Fmatrix=CreateReturnFnMatrix_Case2_Disc_e(ReturnFn,n_d, n_a, n_z, n_e, d_gridvals, a_gridvals, z_gridvals, e_gridvals, ReturnFnParamsCell)
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 N_d=prod(n_d);
 N_a=prod(n_a);

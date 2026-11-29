@@ -59,7 +59,7 @@ L2a2_ford2=zeros(N_a,N_bothz,N_d2,'gpuArray');
 L2flag_ford2=2*ones(N_a,N_bothz,N_d2,'gpuArray');
 
 %% j=N_j
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
 
@@ -69,7 +69,7 @@ if ~isfield(vfoptions,'V_Jplus1')
         midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_bothz,'gpuArray');
 
         % Layer 1 sparse: midpoints at level1ii
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec, 1, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsCell, 1, 0);
         [~,maxindex1]=max(ReturnMatrix_ii,[],2);
         midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
 
@@ -80,7 +80,7 @@ if ~isfield(vfoptions,'V_Jplus1')
             if maxgap(ii)>0
                 loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                 a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec, 3, 0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsCell, 3, 0);
                 [~,maxindex]=max(ReturnMatrix_ii,[],2);
                 midpoints_jj(1,1,:,curraindex,:,:)=maxindex+(loweredge-1);
             else
@@ -92,7 +92,7 @@ if ~isfield(vfoptions,'V_Jplus1')
         % Layer 2 fine GI
         midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
         a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec, 2, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsCell, 2, 0);
         [Vtempii,maxindexL2]=max(ReturnMatrix_ii,[],1);
         maxindexL2a1=rem(maxindexL2-1,n2long)+1;
         maxindexL2a2=ceil(maxindexL2/n2long);
@@ -121,7 +121,7 @@ if ~isfield(vfoptions,'V_Jplus1')
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray');
 
             % Layer 1 sparse
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_valblock, ReturnFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_valblock, ReturnFnParamsCell, 1, 0);
             [~,maxindex1]=max(ReturnMatrix_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
 
@@ -131,7 +131,7 @@ if ~isfield(vfoptions,'V_Jplus1')
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_valblock, ReturnFnParamsVec, 3, 0);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_valblock, ReturnFnParamsCell, 3, 0);
                     [~,maxindex]=max(ReturnMatrix_ii,[],2);
                     midpoints_jj(1,1,:,curraindex,:,:)=maxindex+(loweredge-1);
                 else
@@ -143,7 +143,7 @@ if ~isfield(vfoptions,'V_Jplus1')
             % Layer 2 fine GI
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_valblock, ReturnFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_valblock, ReturnFnParamsCell, 2, 0);
             [Vtempii,maxindexL2]=max(ReturnMatrix_ii,[],1);
             maxindexL2a1=rem(maxindexL2-1,n2long)+1;
             maxindexL2a2=ceil(maxindexL2/n2long);
@@ -172,7 +172,7 @@ if ~isfield(vfoptions,'V_Jplus1')
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,'gpuArray');
 
             % Layer 1 sparse
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell, 1, 0);
             [~,maxindex1]=max(ReturnMatrix_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:)=maxindex1;
 
@@ -182,7 +182,7 @@ if ~isfield(vfoptions,'V_Jplus1')
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_val, ReturnFnParamsVec, 3, 0);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_val, ReturnFnParamsCell, 3, 0);
                     [~,maxindex]=max(ReturnMatrix_ii,[],2);
                     midpoints_jj(1,1,:,curraindex,:)=maxindex+(loweredge-1);
                 else
@@ -194,7 +194,7 @@ if ~isfield(vfoptions,'V_Jplus1')
             % Layer 2 fine GI
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsCell, 2, 0);
             [Vtempii,maxindexL2]=max(ReturnMatrix_ii,[],1);
             maxindexL2a1=rem(maxindexL2-1,n2long)+1;
             maxindexL2a2=ceil(maxindexL2/n2long);
@@ -247,7 +247,7 @@ else
         DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
 
         % Layer 1 sparse
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec, 1, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsCell, 1, 0);
         entireRHS_ii=ReturnMatrix_ii+shiftdim(DiscountedEV,-1);
         [~,maxindex1]=max(entireRHS_ii,[],2);
         midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
@@ -258,7 +258,7 @@ else
             if maxgap(ii)>0
                 loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                 a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec, 3, 1);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsCell, 3, 1);
                 aprime=a1primeindexes+N_a1*a2ind+N_a1*N_a2*zBind;
                 entireRHS_ii=ReturnMatrix_ii+DiscountedEV(reshape(aprime,[(maxgap(ii)+1)*1,N_a2,1,N_a2,N_bothz]));
                 [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -272,7 +272,7 @@ else
         % Layer 2 fine
         midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
         a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec, 2, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsCell, 2, 0);
         aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*zBind;
         entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEVinterp(aprime),[n2long*N_a2,N_a,N_bothz]);
         [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);
@@ -308,7 +308,7 @@ else
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray');
 
             % Layer 1 sparse
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_valblock, ReturnFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_valblock, ReturnFnParamsCell, 1, 0);
             entireRHS_ii=ReturnMatrix_ii+shiftdim(DiscountedEV_d2z,-1);
             [~,maxindex1]=max(entireRHS_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
@@ -319,7 +319,7 @@ else
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_valblock, ReturnFnParamsVec, 3, 1);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_valblock, ReturnFnParamsCell, 3, 1);
                     aprime=a1primeindexes+N_a1*a2ind+N_a1*N_a2*semizBind;
                     entireRHS_ii=ReturnMatrix_ii+DiscountedEV_d2z(reshape(aprime,[(maxgap(ii)+1)*1,N_a2,1,N_a2,N_semiz]));
                     [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -333,7 +333,7 @@ else
             % Layer 2 fine GI
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_valblock, ReturnFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_valblock, ReturnFnParamsCell, 2, 0);
             aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*semizBind;
             entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEV_d2zinterp(aprime),[n2long*N_a2,N_a,N_semiz]);
             [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);
@@ -366,7 +366,7 @@ else
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,'gpuArray');
 
             % Layer 1 sparse
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell, 1, 0);
             entireRHS_ii=ReturnMatrix_ii+shiftdim(DiscountedEV_d2z,-1);
             [~,maxindex1]=max(entireRHS_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:)=maxindex1;
@@ -377,7 +377,7 @@ else
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_val, ReturnFnParamsVec, 3, 1);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_val, ReturnFnParamsCell, 3, 1);
                     aprime=a1primeindexes+N_a1*a2ind;
                     entireRHS_ii=ReturnMatrix_ii+DiscountedEV_d2z(reshape(aprime,[(maxgap(ii)+1)*1,N_a2,1,N_a2]));
                     [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -391,7 +391,7 @@ else
             % Layer 2 fine GI
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsCell, 2, 0);
             aprime=a1primeindexes+N_a1fine*a2ind;
             entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEV_d2zinterp(aprime),[n2long*N_a2,N_a]);
             [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);
@@ -435,7 +435,7 @@ for reverse_j=1:N_j-1
         fprintf('Finite horizon: %i of %i (counting backwards to 1) \n',jj, N_j)
     end
 
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, jj);
     DiscountFactorParamsVec=prod(CreateVectorFromParams(Parameters, DiscountFactorParamNames, jj));
 
     V_next=V(:,:,jj+1);
@@ -457,7 +457,7 @@ for reverse_j=1:N_j-1
         DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
 
         % Layer 1 sparse
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsVec, 1, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsCell, 1, 0);
         entireRHS_ii=ReturnMatrix_ii+shiftdim(DiscountedEV,-1);
         [~,maxindex1]=max(entireRHS_ii,[],2);
         midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
@@ -468,7 +468,7 @@ for reverse_j=1:N_j-1
             if maxgap(ii)>0
                 loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                 a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsVec, 3, 1);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsCell, 3, 1);
                 aprime=a1primeindexes+N_a1*a2ind+N_a1*N_a2*zBind;
                 entireRHS_ii=ReturnMatrix_ii+DiscountedEV(reshape(aprime,[(maxgap(ii)+1)*1,N_a2,1,N_a2,N_bothz]));
                 [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -481,7 +481,7 @@ for reverse_j=1:N_j-1
 
         midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
         a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsVec, 2, 0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsCell, 2, 0);
         aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*zBind;
         entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEVinterp(aprime),[n2long*N_a2,N_a,N_bothz]);
         [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);
@@ -517,7 +517,7 @@ for reverse_j=1:N_j-1
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,N_semiz,'gpuArray');
 
             % Layer 1 sparse
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_valblock, ReturnFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_valblock, ReturnFnParamsCell, 1, 0);
             entireRHS_ii=ReturnMatrix_ii+shiftdim(DiscountedEV_d2z,-1);
             [~,maxindex1]=max(entireRHS_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:,:)=maxindex1;
@@ -528,7 +528,7 @@ for reverse_j=1:N_j-1
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_valblock, ReturnFnParamsVec, 3, 1);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_valblock, ReturnFnParamsCell, 3, 1);
                     aprime=a1primeindexes+N_a1*a2ind+N_a1*N_a2*semizBind;
                     entireRHS_ii=ReturnMatrix_ii+DiscountedEV_d2z(reshape(aprime,[(maxgap(ii)+1)*1,N_a2,1,N_a2,N_semiz]));
                     [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -542,7 +542,7 @@ for reverse_j=1:N_j-1
             % Layer 2 fine GI
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_valblock, ReturnFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, [n_semiz,special_n_z], d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_valblock, ReturnFnParamsCell, 2, 0);
             aprime=a1primeindexes+N_a1fine*a2ind+N_a1fine*N_a2*semizBind;
             entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEV_d2zinterp(aprime),[n2long*N_a2,N_a,N_semiz]);
             [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);
@@ -575,7 +575,7 @@ for reverse_j=1:N_j-1
             midpoints_jj=zeros(1,1,N_a2,N_a1,N_a2,'gpuArray');
 
             % Layer 1 sparse
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsVec, 1, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell, 1, 0);
             entireRHS_ii=ReturnMatrix_ii+shiftdim(DiscountedEV_d2z,-1);
             [~,maxindex1]=max(entireRHS_ii,[],2);
             midpoints_jj(1,1,:,level1ii,:)=maxindex1;
@@ -586,7 +586,7 @@ for reverse_j=1:N_j-1
                 if maxgap(ii)>0
                     loweredge=min(maxindex1(1,1,:,ii,:),N_a1-maxgap(ii));
                     a1primeindexes=loweredge+shiftdim((0:1:maxgap(ii))',-1);
-                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_val, ReturnFnParamsVec, 3, 1);
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1_grid(a1primeindexes), a2_grid, a1_grid(curraindex), a2_grid, z_val, ReturnFnParamsCell, 3, 1);
                     aprime=a1primeindexes+N_a1*a2ind;
                     entireRHS_ii=ReturnMatrix_ii+DiscountedEV_d2z(reshape(aprime,[(maxgap(ii)+1)*1,N_a2,1,N_a2]));
                     [~,maxindex]=max(entireRHS_ii,[],1); % max over a1prime
@@ -600,7 +600,7 @@ for reverse_j=1:N_j-1
             % Layer 2 fine GI
             midpoints_jj=max(min(midpoints_jj,n_a1-1),2);
             a1primeindexes=(midpoints_jj+(midpoints_jj-1)*n2short)+(-n2short-1:1:1+n2short);
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsVec, 2, 0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, special_n_d2, special_n_bothz, d2_val, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsCell, 2, 0);
             aprime=a1primeindexes+N_a1fine*a2ind;
             entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEV_d2zinterp(aprime),[n2long*N_a2,N_a]);
             [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);

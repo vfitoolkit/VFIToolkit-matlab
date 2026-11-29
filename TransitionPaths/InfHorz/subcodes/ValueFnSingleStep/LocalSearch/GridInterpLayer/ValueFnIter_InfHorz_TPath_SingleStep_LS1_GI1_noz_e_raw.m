@@ -28,7 +28,7 @@ aprime_grid=interp1(1:1:N_a,a_grid,linspace(1,N_a,N_a+(N_a-1)*n2short));
 Policy=zeros(4,N_a,N_e,'gpuArray'); % d (joint index), lower coarse point, L2, L2flag
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -44,7 +44,7 @@ loweredge=min(max(aprimeReferencePolicy-n,1),N_a-2*n); % [N_d,N_a,N_e], a coarse
 
 %% LAYER 1: the coarse max over the window, per d (e plays the role of z in the return fn matrix)
 coarseindexes=reshape(loweredge,[N_d,1,N_a,N_e])+(0:1:2*n); % [N_d,nC,N_a,N_e], coarse indices
-ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d, n_e, d_gridvals, a_grid(coarseindexes), a_grid, e_gridvals, ReturnFnParamsVec,3);
+ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d, n_e, d_gridvals, a_grid(coarseindexes), a_grid, e_gridvals, ReturnFnParamsCell,3);
 entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*EV(coarseindexes); % no e offset
 [~,offset1]=max(entireRHS1,[],2);                          % [N_d,1,N_a,N_e]
 coarseoffset=reshape(offset1,[N_d,N_a,N_e])-1;             % 0 to 2n, steps above loweredge, per d
@@ -55,7 +55,7 @@ aprimeReferencePolicyNew=loweredge+coarseoffset;
 %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint, per d
 midpoint=loweredge+min(max(coarseoffset,1),2*n-1);         % [N_d,N_a,N_e]
 aprimeindexes=reshape(midpoint+(midpoint-1)*n2short,[N_d,1,N_a,N_e])+(-n2short-1:1:1+n2short); % [N_d,n2long,N_a,N_e]
-ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d, n_e, d_gridvals, aprime_grid(aprimeindexes), a_grid, e_gridvals, ReturnFnParamsVec,3);
+ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d, n_e, d_gridvals, aprime_grid(aprimeindexes), a_grid, e_gridvals, ReturnFnParamsCell,3);
 % Discounting applied AFTER the gather, the same order the GI raws use
 entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*reshape(EVinterp(aprimeindexes(:)),[N_d,n2long,N_a,N_e]);
 [Vd,offsetL2]=max(entireRHS2,[],2);                        % [N_d,1,N_a,N_e]

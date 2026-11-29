@@ -19,7 +19,7 @@ n=vfoptions.nlocalsearch;
 aprimeReferencePolicy=reshape(aprimeReferencePolicy,[N_d,N_a,N_z,N_e]);
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -42,7 +42,7 @@ DiscountedEV=DiscountFactorParamsVec*EV;
 % the aprime grid as given (N_aprime from its SECOND dimension) and returns [N_d,N_aprime,N_a,N_z,N_e] without folding
 % d and aprime. That is what CreateReturnFnMatrix_Disc_DC1 (no e) calls Level 3, which the z version of this raw uses.
 % Level 3 of the e command reads N_aprime from the FIRST dimension, so it would take N_d as the window length.
-ReturnMatrix=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, n_d, n_z, n_e, d_gridvals, a_grid(aprimeindexes), a_grid, z_gridvals, e_gridvals, ReturnFnParamsVec,6);
+ReturnMatrix=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, n_d, n_z, n_e, d_gridvals, a_grid(aprimeindexes), a_grid, z_gridvals, e_gridvals, ReturnFnParamsCell,6);
 
 aprimez=aprimeindexes+N_a*shiftdim((0:1:N_z-1),-2); % linear index into DiscountedEV [N_a,1,N_z]; EV does not depend on e, so no e offset
 entireRHS=ReturnMatrix+DiscountedEV(aprimez);

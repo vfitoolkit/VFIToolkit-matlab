@@ -212,37 +212,37 @@ for reverse_j=0:N_j-1
     % (same conventions as the GP ExpAsset GI solver raws: Level=1 coarse twin, per-d argmax over
     % a1prime, midpoint clamped to [2,n_a1(1)-1], fine window via Level=2 creator, max over the
     % joint ((d1,)d2, fine a1prime window) first dim)
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters,TemptationFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters,TemptationFnParamNames,jj);
     if N_z==0 && N_e==0
-        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc_noz(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, TemptationFnParamsVec,1,0); % Level=1, Refine=0
+        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc_noz(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, TemptationFnParamsCell,1,0); % Level=1, Refine=0
         [~,maxindexT]=max(TemptationMatrix,[],2);
         midpointT=max(min(maxindexT,n_a1(1)-1),2);
         a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc_noz(TemptationFn, n_d1, n_d2, n2long, n_a1, n_a2, d_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, TemptationFnParamsVec,2,0); % [N_d*n2long,N_a1*N_a2]; Level=2, Refine=0
+        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc_noz(TemptationFn, n_d1, n_d2, n2long, n_a1, n_a2, d_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, TemptationFnParamsCell,2,0); % [N_d*n2long,N_a1*N_a2]; Level=2, Refine=0
         MostTempting=reshape(max(TemptationMatrix_Tii,[],1),[N_a,1]);
         MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
     elseif N_z==0 && N_e>0
-        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, vfoptions.n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,1,0); % Level=1, Refine=0; Because no z, can treat e like z
+        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, vfoptions.n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,1,0); % Level=1, Refine=0; Because no z, can treat e like z
         [~,maxindexT]=max(TemptationMatrix,[],2);
         midpointT=max(min(maxindexT,n_a1(1)-1),2);
         a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n2long, n_a1, n_a2, vfoptions.n_e, d_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,2,0); % [N_d*n2long,N_a1*N_a2,N_e]; Level=2, Refine=0
+        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n2long, n_a1, n_a2, vfoptions.n_e, d_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,2,0); % [N_d*n2long,N_a1*N_a2,N_e]; Level=2, Refine=0
         MostTempting=reshape(max(TemptationMatrix_Tii,[],1),[N_a,N_e]);
         MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
     elseif N_z>0 && N_e==0
-        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, n_z, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), TemptationFnParamsVec,1,0); % Level=1, Refine=0
+        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, n_z, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), TemptationFnParamsCell,1,0); % Level=1, Refine=0
         [~,maxindexT]=max(TemptationMatrix,[],2);
         midpointT=max(min(maxindexT,n_a1(1)-1),2);
         a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n2long, n_a1, n_a2, n_z, d_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), TemptationFnParamsVec,2,0); % [N_d*n2long,N_a1*N_a2,N_z]; Level=2, Refine=0
+        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n2long, n_a1, n_a2, n_z, d_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), TemptationFnParamsCell,2,0); % [N_d*n2long,N_a1*N_a2,N_z]; Level=2, Refine=0
         MostTempting=reshape(max(TemptationMatrix_Tii,[],1),[N_a,N_z]);
         MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
     else
-        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc_e(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, n_z, vfoptions.n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,1,0); % Level=1, Refine=0
+        TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc_e(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, n_z, vfoptions.n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,1,0); % Level=1, Refine=0
         [~,maxindexT]=max(TemptationMatrix,[],2);
         midpointT=max(min(maxindexT,n_a1(1)-1),2);
         a1primeindexesT=(midpointT+(midpointT-1)*n2short)+(-n2short-1:1:1+n2short);
-        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc_e(TemptationFn, n_d1, n_d2, n2long, n_a1, n_a2, n_z, vfoptions.n_e, d_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,2,0); % [N_d*n2long,N_a1*N_a2,N_z,N_e]; Level=2, Refine=0
+        TemptationMatrix_Tii=CreateReturnFnMatrix_ExpAsset_Disc_e(TemptationFn, n_d1, n_d2, n2long, n_a1, n_a2, n_z, vfoptions.n_e, d_gridvals, a1prime_grid(a1primeindexesT), a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,2,0); % [N_d*n2long,N_a1*N_a2,N_z,N_e]; Level=2, Refine=0
         MostTempting=reshape(max(TemptationMatrix_Tii,[],1),[N_a,N_z,N_e]);
         MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
     end

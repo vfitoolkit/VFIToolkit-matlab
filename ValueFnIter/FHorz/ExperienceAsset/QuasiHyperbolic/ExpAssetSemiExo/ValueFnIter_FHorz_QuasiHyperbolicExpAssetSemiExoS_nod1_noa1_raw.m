@@ -33,11 +33,11 @@ V_ford3_under=zeros(N_a,N_bothz,N_d3,'gpuArray');
 Policy_ford3_hat=zeros(N_a,N_bothz,N_d3,'gpuArray');
 
 %% j=N_j
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d23, n_a2, n_bothz, d23_gridvals, a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec);
+        ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d23, n_a2, n_bothz, d23_gridvals, a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsCell);
         [Vtemp,maxindex]=max(ReturnMatrix,[],1);
         Vhat(:,:,N_j)=Vtemp;
         d_ind=rem(maxindex-1,N_d23)+1;
@@ -48,7 +48,7 @@ if ~isfield(vfoptions,'V_Jplus1')
         for z_c=1:N_z
             zind=(1:1:N_semiz)+N_semiz*(z_c-1);
             z_val=bothz_gridvals_J(zind,:,N_j);
-            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d23, n_a2, special_n_semiz, d23_gridvals, a2_grid, z_val, ReturnFnParamsVec);
+            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d23, n_a2, special_n_semiz, d23_gridvals, a2_grid, z_val, ReturnFnParamsCell);
             [Vtemp,maxindex]=max(ReturnMatrix_z,[],1);
             Vhat(:,zind,N_j)=shiftdim(Vtemp,1);
             d_ind=rem(maxindex-1,N_d23)+1;
@@ -59,7 +59,7 @@ if ~isfield(vfoptions,'V_Jplus1')
         % joint: loop over bothz
         for z_c=1:N_bothz
             z_val=bothz_gridvals_J(z_c,:,N_j);
-            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d23, n_a2, special_n_bothz, d23_gridvals, a2_grid, z_val, ReturnFnParamsVec);
+            ReturnMatrix_z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d23, n_a2, special_n_bothz, d23_gridvals, a2_grid, z_val, ReturnFnParamsCell);
             [Vtemp,maxindex]=max(ReturnMatrix_z,[],1);
             Vhat(:,z_c,N_j)=Vtemp;
             d_ind=rem(maxindex-1,N_d23)+1;
@@ -85,7 +85,7 @@ else
             d23_gridvals_val=[d2_gridvals,repelem(d3_grid(d3_c),N_d2,1)];
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
 
-            ReturnMatrix_d3=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, n_bothz, d23_gridvals_val, a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsVec);
+            ReturnMatrix_d3=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, n_bothz, d23_gridvals_val, a2_grid, bothz_gridvals_J(:,:,N_j), ReturnFnParamsCell);
 
             EVinf=(V_Jplus1==-Inf);
             EV=V_Jplus1;
@@ -139,7 +139,7 @@ else
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
                 z_val=bothz_gridvals_J(zind,:,N_j);
                 entireEV_z=entireEV(:,:,zind);
-                ReturnMatrix_d3z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, special_n_semiz, d23_gridvals_val, a2_grid, z_val, ReturnFnParamsVec);
+                ReturnMatrix_d3z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, special_n_semiz, d23_gridvals_val, a2_grid, z_val, ReturnFnParamsCell);
                 % hat: argmax at beta0*beta; under: the beta-RHS gathered at that argmax
                 entireRHS_hat=ReturnMatrix_d3z+beta0beta*entireEV_z;
                 [Vtemp,maxindex]=max(entireRHS_hat,[],1);
@@ -157,7 +157,7 @@ else
             pi_bothz=kron(pi_z_J(:,:,N_j),pi_semiz_J(:,:,d3_c,N_j));
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
-                ReturnMatrix_d3z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, special_n_bothz, d23_gridvals_val, a2_grid, z_val, ReturnFnParamsVec);
+                ReturnMatrix_d3z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, special_n_bothz, d23_gridvals_val, a2_grid, z_val, ReturnFnParamsCell);
 
                 EV_z=V_Jplus1.*pi_bothz(z_c,:);
                 EV_z(isnan(EV_z))=0;
@@ -208,7 +208,7 @@ for reverse_j=1:N_j-1
         fprintf('Finite horizon: %i of %i \n',jj, N_j)
     end
 
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     beta=prod(DiscountFactorParamsVec);
     beta0beta=beta0*beta;
@@ -225,7 +225,7 @@ for reverse_j=1:N_j-1
             d23_gridvals_val=[d2_gridvals,repelem(d3_grid(d3_c),N_d2,1)];
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
 
-            ReturnMatrix_d3=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, n_bothz, d23_gridvals_val, a2_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsVec);
+            ReturnMatrix_d3=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, n_bothz, d23_gridvals_val, a2_grid, bothz_gridvals_J(:,:,jj), ReturnFnParamsCell);
 
             EVinf=(EVpre==-Inf);
             EV=EVpre;
@@ -279,7 +279,7 @@ for reverse_j=1:N_j-1
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
                 z_val=bothz_gridvals_J(zind,:,jj);
                 entireEV_z=entireEV(:,:,zind);
-                ReturnMatrix_d3z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, special_n_semiz, d23_gridvals_val, a2_grid, z_val, ReturnFnParamsVec);
+                ReturnMatrix_d3z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, special_n_semiz, d23_gridvals_val, a2_grid, z_val, ReturnFnParamsCell);
                 % hat: argmax at beta0*beta; under: the beta-RHS gathered at that argmax
                 entireRHS_hat=ReturnMatrix_d3z+beta0beta*entireEV_z;
                 [Vtemp,maxindex]=max(entireRHS_hat,[],1);
@@ -297,7 +297,7 @@ for reverse_j=1:N_j-1
             pi_bothz=kron(pi_z_J(:,:,jj),pi_semiz_J(:,:,d3_c,jj));
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
-                ReturnMatrix_d3z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, special_n_bothz, d23_gridvals_val, a2_grid, z_val, ReturnFnParamsVec);
+                ReturnMatrix_d3z=CreateReturnFnMatrix_Case2_Disc(ReturnFn, [n_d2,1], n_a2, special_n_bothz, d23_gridvals_val, a2_grid, z_val, ReturnFnParamsCell);
 
                 EV_z=EVpre.*pi_bothz(z_c,:);
                 EV_z(isnan(EV_z))=0;

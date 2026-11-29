@@ -1,7 +1,6 @@
-function Fmatrix=CreateReturnFnMatrix_Disc_CPU_noz(ReturnFn, n_d, n_a, d_grid, a_grid,Parallel,ReturnFnParamsVec,Refine)
+function Fmatrix=CreateReturnFnMatrix_Disc_CPU_noz(ReturnFn, n_d, n_a, d_grid, a_grid,Parallel,ReturnFnParamsCell,Refine)
 %If there is no d variable, just input n_d=0 and d_grid=0
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 N_d=prod(n_d);
 N_a=prod(n_a);

@@ -16,15 +16,15 @@ end
 
 %% j=N_j
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
-TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames, N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
+TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames, N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
     if vfoptions.lowmemory==0
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,0);
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,N_j), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,N_j), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
         entireRHS=ReturnMatrix+TemptationMatrix;
 
@@ -37,9 +37,9 @@ if ~isfield(vfoptions,'V_Jplus1')
 
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
-            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_z, 0, a_grid, z_val, ReturnFnParamsVec,0);
+            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_z, 0, a_grid, z_val, ReturnFnParamsCell,0);
 
-            TemptationMatrix_z=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_z, 0, a_grid, z_val, TemptationFnParamsVec,0);
+            TemptationMatrix_z=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_z, 0, a_grid, z_val, TemptationFnParamsCell,0);
             MostTempting_z=max(TemptationMatrix_z,[],1);
             entireRHS_z=ReturnMatrix_z+TemptationMatrix_z;
 
@@ -58,9 +58,9 @@ else
 
     if vfoptions.lowmemory==0
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,0);
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,N_j), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,N_j), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
 
         % Use sparse for a few lines until sum over zprime
@@ -82,9 +82,9 @@ else
     elseif vfoptions.lowmemory==1
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
-            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_z, 0, a_grid, z_val, ReturnFnParamsVec,0);
+            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_z, 0, a_grid, z_val, ReturnFnParamsCell,0);
 
-            TemptationMatrix_z=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_z, 0, a_grid, z_val, TemptationFnParamsVec,0);
+            TemptationMatrix_z=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_z, 0, a_grid, z_val, TemptationFnParamsCell,0);
             MostTempting_z=max(TemptationMatrix_z,[],1);
 
             %Calc the condl expectation term (except beta), which depends on z but
@@ -113,8 +113,8 @@ for reverse_j=1:N_j-1
     end
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -122,9 +122,9 @@ for reverse_j=1:N_j-1
 
     if vfoptions.lowmemory==0
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,jj), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,jj), ReturnFnParamsCell,0);
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,jj), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, n_z, 0, a_grid, z_gridvals_J(:,:,jj), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
 
         % Use sparse for a few lines until sum over zprime
@@ -145,9 +145,9 @@ for reverse_j=1:N_j-1
     elseif vfoptions.lowmemory==1
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
-            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_z, 0, a_grid, z_val, ReturnFnParamsVec,0);
+            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, 0, n_a, special_n_z, 0, a_grid, z_val, ReturnFnParamsCell,0);
 
-            TemptationMatrix_z=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_z, 0, a_grid, z_val, TemptationFnParamsVec,0);
+            TemptationMatrix_z=CreateReturnFnMatrix_Disc(TemptationFn, 0, n_a, special_n_z, 0, a_grid, z_val, TemptationFnParamsCell,0);
             MostTempting_z=max(TemptationMatrix_z,[],1);
 
             %Calc the condl expectation term (except beta), which depends on z but

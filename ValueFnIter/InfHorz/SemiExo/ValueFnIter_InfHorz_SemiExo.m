@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_InfHorz_SemiExo(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsVec,DiscountFactorParamsVec,vfoptions)
+function [V,Policy]=ValueFnIter_InfHorz_SemiExo(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsCell,DiscountFactorParamsVec,vfoptions)
 % Infinite horizon value function iteration with semi-exogenous states semiz.
 % The last vfoptions.l_dsemiz decision variables (d2) determine the transition probabilities of semiz:
 % vfoptions.pi_semiz(semiz,semizprime,d2). Any other decision variables are d1.
@@ -60,16 +60,16 @@ if N_e>0
         if vfoptions.lowmemory~=0
             warning('vfoptions.lowmemory is ignored by infinite horizon with semi-exogenous states and no d1 (lowmemory=0 is the only option implemented); solving as lowmemory=0')
         end
-        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d2, n_a, n_bothz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, ReturnFnParamsVec,0); % (d2,aprime) by a by (semiz,z) by e
+        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d2, n_a, n_bothz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, ReturnFnParamsCell,0); % (d2,aprime) by a by (semiz,z) by e
     elseif refine==0
         if vfoptions.lowmemory~=0
             warning('vfoptions.lowmemory is ignored by infinite horizon with semi-exogenous states and solnmethod=purediscretization (lowmemory=0 is the only option implemented); solving as lowmemory=0')
         end
-        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, [n_d1,n_d2], n_a, n_bothz, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, ReturnFnParamsVec,0); % (d1,d2,aprime) by a by (semiz,z) by e
+        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, [n_d1,n_d2], n_a, n_bothz, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, ReturnFnParamsCell,0); % (d1,d2,aprime) by a by (semiz,z) by e
     else % refine
         % Refinement: calculate ReturnMatrix and 'remove' the d1 dimension (d1 does not affect the transitions, d2 does so it stays)
         if vfoptions.lowmemory==0
-            ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, [n_d1,n_d2], n_a, n_bothz, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, ReturnFnParamsVec,0);
+            ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, [n_d1,n_d2], n_a, n_bothz, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, ReturnFnParamsCell,0);
             ReturnMatrix=reshape(ReturnMatrix,[N_d1,N_d2*N_a,N_a,N_bothz,N_e]);
             [ReturnMatrix,d1star]=max(ReturnMatrix,[],1);
             ReturnMatrix=shiftdim(ReturnMatrix,1); % (d2,aprime) by a by (semiz,z) by e
@@ -80,7 +80,7 @@ if N_e>0
             special_n_e=ones(1,length(n_e));
             for e_c=1:N_e
                 e_val=vfoptions.e_gridvals(e_c,:);
-                ReturnMatrix_e=CreateReturnFnMatrix_Disc_e(ReturnFn, [n_d1,n_d2], n_a, n_bothz, special_n_e, d_gridvals, a_grid, bothz_gridvals, e_val, ReturnFnParamsVec,0);
+                ReturnMatrix_e=CreateReturnFnMatrix_Disc_e(ReturnFn, [n_d1,n_d2], n_a, n_bothz, special_n_e, d_gridvals, a_grid, bothz_gridvals, e_val, ReturnFnParamsCell,0);
                 ReturnMatrix_e=reshape(ReturnMatrix_e,[N_d1,N_d2*N_a,N_a,N_bothz]);
                 [ReturnMatrix_e,d1star_e]=max(ReturnMatrix_e,[],1); % solve for d1star
                 ReturnMatrix(:,:,:,e_c)=shiftdim(ReturnMatrix_e,1);
@@ -92,16 +92,16 @@ elseif N_d1==0
     if vfoptions.lowmemory~=0
         warning('vfoptions.lowmemory is ignored by infinite horizon with semi-exogenous states and no d1 (lowmemory=0 is the only option implemented); solving as lowmemory=0')
     end
-    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d2, n_a, n_bothz, d2_gridvals, a_grid, bothz_gridvals, ReturnFnParamsVec,0); % (d2,aprime) by a by (semiz,z)
+    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d2, n_a, n_bothz, d2_gridvals, a_grid, bothz_gridvals, ReturnFnParamsCell,0); % (d2,aprime) by a by (semiz,z)
 elseif refine==0
     if vfoptions.lowmemory~=0
         warning('vfoptions.lowmemory is ignored by infinite horizon with semi-exogenous states and solnmethod=purediscretization (lowmemory=0 is the only option implemented); solving as lowmemory=0')
     end
-    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, [n_d1,n_d2], n_a, n_bothz, d_gridvals, a_grid, bothz_gridvals, ReturnFnParamsVec,0); % (d1,d2,aprime) by a by (semiz,z)
+    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, [n_d1,n_d2], n_a, n_bothz, d_gridvals, a_grid, bothz_gridvals, ReturnFnParamsCell,0); % (d1,d2,aprime) by a by (semiz,z)
 else % refine
     % Refinement: calculate ReturnMatrix and 'remove' the d1 dimension (d1 does not affect the transitions, d2 does so it stays)
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, [n_d1,n_d2], n_a, n_bothz, d_gridvals, a_grid, bothz_gridvals, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, [n_d1,n_d2], n_a, n_bothz, d_gridvals, a_grid, bothz_gridvals, ReturnFnParamsCell,0);
         ReturnMatrix=reshape(ReturnMatrix,[N_d1,N_d2*N_a,N_a,N_bothz]);
         [ReturnMatrix,d1star]=max(ReturnMatrix,[],1);
         ReturnMatrix=shiftdim(ReturnMatrix,1); % (d2,aprime) by a by (semiz,z)
@@ -112,7 +112,7 @@ else % refine
         special_n_bothz=ones(1,length(n_bothz));
         for z_c=1:N_bothz
             bothz_val=bothz_gridvals(z_c,:);
-            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, [n_d1,n_d2], n_a, special_n_bothz, d_gridvals, a_grid, bothz_val, ReturnFnParamsVec,0);
+            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, [n_d1,n_d2], n_a, special_n_bothz, d_gridvals, a_grid, bothz_val, ReturnFnParamsCell,0);
             ReturnMatrix_z=reshape(ReturnMatrix_z,[N_d1,N_d2*N_a,N_a]);
             [ReturnMatrix_z,d1star_z]=max(ReturnMatrix_z,[],1); % solve for d1star
             ReturnMatrix(:,:,z_c)=shiftdim(ReturnMatrix_z,1);
@@ -157,41 +157,41 @@ if N_e>0
             if N_z==0
                 if vfoptions.howardsgreedy==1
                     if vfoptions.relativevfi==0
-                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     else % endogenous VFI (relative VFI when there is no z)
-                        [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_HowardGreedy_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_HowardGreedy_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     end
                 elseif vfoptions.howardssparse==1
                     if vfoptions.relativevfi==0
-                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_sparse_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_sparse_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     else % endogenous VFI (relative VFI when there is no z)
-                        [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_sparse_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_sparse_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     end
                 else
                     if vfoptions.relativevfi==0
-                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     else % endogenous VFI (relative VFI when there is no z)
-                        [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_nod1_noz_e_raw(V0, n_d2, n_a, n_semiz, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     end
                 end
             else
                 if vfoptions.howardsgreedy==1
                     if vfoptions.relativevfi==0
-                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     else % endogenous VFI (relative VFI when there is no z)
-                        [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_HowardGreedy_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_HowardGreedy_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     end
                 elseif vfoptions.howardssparse==1
                     if vfoptions.relativevfi==0
-                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_sparse_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_sparse_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     else % endogenous VFI (relative VFI when there is no z)
-                        [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_sparse_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_sparse_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     end
                 else
                     if vfoptions.relativevfi==0
-                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     else % endogenous VFI (relative VFI when there is no z)
-                        [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                        [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_nod1_e_raw(V0, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                     end
                 end
             end
@@ -199,15 +199,15 @@ if N_e>0
         else
             if N_z==0
                 if vfoptions.relativevfi==0
-                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_noz_e_raw(V0, n_d1, n_d2, n_a, n_semiz, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_noz_e_raw(V0, n_d1, n_d2, n_a, n_semiz, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 else % endogenous VFI (relative VFI when there is no z)
-                    [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_Refine_postGI_noz_e_raw(V0, n_d1, n_d2, n_a, n_semiz, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_Refine_postGI_noz_e_raw(V0, n_d1, n_d2, n_a, n_semiz, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 end
             else
                 if vfoptions.relativevfi==0
-                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_e_raw(V0, n_d1, n_d2, n_a, n_semiz, n_z, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_e_raw(V0, n_d1, n_d2, n_a, n_semiz, n_z, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 else % endogenous VFI (relative VFI when there is no z)
-                    [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_Refine_postGI_e_raw(V0, n_d1, n_d2, n_a, n_semiz, n_z, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_Refine_postGI_e_raw(V0, n_d1, n_d2, n_a, n_semiz, n_z, n_e, d_gridvals, a_grid, bothz_gridvals, vfoptions.e_gridvals, pi_z, vfoptions.pi_semiz, vfoptions.pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 end
             end
             % Policy is [d1; d2; aprime lower; L2; L2flag]
@@ -338,41 +338,41 @@ if vfoptions.gridinterplayer==1
         if N_z==0
             if vfoptions.howardsgreedy==1
                 if vfoptions.relativevfi==0
-                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 else % endogenous VFI (relative VFI when there is no z)
-                    [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_HowardGreedy_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_HowardGreedy_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 end
             elseif vfoptions.howardssparse==1
                 if vfoptions.relativevfi==0
-                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_sparse_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_sparse_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 else % endogenous VFI (relative VFI when there is no z)
-                    [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_sparse_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_sparse_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 end
             else
                 if vfoptions.relativevfi==0
-                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 else % endogenous VFI (relative VFI when there is no z)
-                    [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_postGI_nod1_noz_raw(V0, n_d2, n_a, n_semiz, d2_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 end
             end
         else
             if vfoptions.howardsgreedy==1
                 if vfoptions.relativevfi==0
-                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 else % endogenous VFI (relative VFI when there is no z)
-                    [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_HowardGreedy_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_HowardGreedy_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 end
             elseif vfoptions.howardssparse==1
                 if vfoptions.relativevfi==0
-                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_sparse_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_sparse_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 else % endogenous VFI (relative VFI when there is no z)
-                    [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_sparse_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_sparse_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 end
             else
                 if vfoptions.relativevfi==0
-                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 else % endogenous VFI (relative VFI when there is no z)
-                    [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                    [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_postGI_nod1_raw(V0, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
                 end
             end
         end
@@ -380,15 +380,15 @@ if vfoptions.gridinterplayer==1
     else
         if N_z==0
             if vfoptions.relativevfi==0
-                [V,Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_noz_raw(V0, n_d1, n_d2, n_a, n_semiz, d_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                [V,Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_noz_raw(V0, n_d1, n_d2, n_a, n_semiz, d_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
             else % endogenous VFI (relative VFI when there is no z)
-                [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_Refine_postGI_noz_raw(V0, n_d1, n_d2, n_a, n_semiz, d_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_SemiExo_Refine_postGI_noz_raw(V0, n_d1, n_d2, n_a, n_semiz, d_gridvals, a_grid, bothz_gridvals, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
             end
         else
             if vfoptions.relativevfi==0
-                [V,Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_raw(V0, n_d1, n_d2, n_a, n_semiz, n_z, d_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                [V,Policy]=ValueFnIter_InfHorz_SemiExo_Refine_postGI_raw(V0, n_d1, n_d2, n_a, n_semiz, n_z, d_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
             else % endogenous VFI (relative VFI when there is no z)
-                [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_Refine_postGI_raw(V0, n_d1, n_d2, n_a, n_semiz, n_z, d_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions);
+                [V,Policy]=ValueFnIter_InfHorz_EndogenousVFI_SemiExo_Refine_postGI_raw(V0, n_d1, n_d2, n_a, n_semiz, n_z, d_gridvals, a_grid, bothz_gridvals, pi_z, vfoptions.pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions);
             end
         end
         % Policy is [d1; d2; aprime lower; L2; L2flag]

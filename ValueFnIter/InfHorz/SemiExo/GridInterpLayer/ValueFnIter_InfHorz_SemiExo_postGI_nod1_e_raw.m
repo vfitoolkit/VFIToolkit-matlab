@@ -1,4 +1,4 @@
-function [VKron, Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_e_raw(VKron, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, e_gridvals, pi_z, pi_semiz, pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions)
+function [VKron, Policy]=ValueFnIter_InfHorz_SemiExo_postGI_nod1_e_raw(VKron, n_d2, n_a, n_semiz, n_z, n_e, d2_gridvals, a_grid, bothz_gridvals, e_gridvals, pi_z, pi_semiz, pi_e, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions)
 % postGI (grid interpolation layer), with semi-exogenous state semiz, markov z and iid e. The only decision variable is d2,
 % which determines the transition probabilities of semiz: pi_semiz(semiz,semizprime,d2).
 % VKron is a-by-(semiz,z)-by-e, ReturnMatrix is the coarse (d2,aprime)-by-a-by-(semiz,z)-by-e [semiz varies first, then z, then e]
@@ -104,7 +104,7 @@ N_aprime=prod(n_aprime);
 aprime_grid=interp1((1:1:N_aprimediff)',aprime_grid,linspace(1,N_aprimediff,N_aprimediff+(N_aprimediff-1)*vfoptions.ngridinterp)');
 % Note: aprime_grid is N_aprime-by-N_a-by-N_bothz-by-N_e
 
-ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, n_d2, n_bothz, n_e, d2_gridvals, aprime_grid, a_grid, bothz_gridvals, e_gridvals, ReturnFnParamsVec,1); % d2-by-aprime(fine)-by-a-by-(semiz,z)-by-e
+ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, n_d2, n_bothz, n_e, d2_gridvals, aprime_grid, a_grid, bothz_gridvals, e_gridvals, ReturnFnParamsCell,1); % d2-by-aprime(fine)-by-a-by-(semiz,z)-by-e
 
 EVinterpindex1=(1:1:N_aprimediff)';
 EVinterpindex2=linspace(1,N_aprimediff,N_aprimediff+(N_aprimediff-1)*vfoptions.ngridinterp)';

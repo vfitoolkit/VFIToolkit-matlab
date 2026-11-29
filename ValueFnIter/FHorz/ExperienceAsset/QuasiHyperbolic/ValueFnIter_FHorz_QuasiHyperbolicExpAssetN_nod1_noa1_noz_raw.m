@@ -16,11 +16,11 @@ a2_grid=gpuArray(a2_grid);
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_grid, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_grid, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
     %Calc the max and it's index
     [Vtemp,maxindex]=max(ReturnMatrix,[],1);
     Valt(:,N_j)=Vtemp;
@@ -51,7 +51,7 @@ else
     EV(a2primeProbs==0)=Vupper(a2primeProbs==0); % includes the skipinterp positions; a zero weight against an infinite node gives 0*(-Inf)=NaN
     EV(a2primeProbs==1)=Vlower(a2primeProbs==1);
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_grid, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_grid, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
 
     entireRHS_alt=ReturnMatrix+beta*EV;
     [Vtemp_alt,maxindex_alt]=max(entireRHS_alt,[],1);
@@ -74,7 +74,7 @@ for reverse_j=1:N_j-1
 
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     beta=prod(DiscountFactorParamsVec);
     beta0beta=beta0*beta;
@@ -94,7 +94,7 @@ for reverse_j=1:N_j-1
     EV(a2primeProbs==0)=Vupper(a2primeProbs==0); % includes the skipinterp positions; a zero weight against an infinite node gives 0*(-Inf)=NaN
     EV(a2primeProbs==1)=Vlower(a2primeProbs==1);
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_grid, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_grid, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
 
     entireRHS_alt=ReturnMatrix+beta*EV;
     [Vtemp_alt,maxindex_alt]=max(entireRHS_alt,[],1);

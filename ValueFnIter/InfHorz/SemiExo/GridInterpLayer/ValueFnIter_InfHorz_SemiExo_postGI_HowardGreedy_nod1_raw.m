@@ -1,4 +1,4 @@
-function [VKron, Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_raw(VKron, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsVec, vfoptions)
+function [VKron, Policy]=ValueFnIter_InfHorz_SemiExo_postGI_HowardGreedy_nod1_raw(VKron, n_d2, n_a, n_semiz, n_z, d2_gridvals, a_grid, bothz_gridvals, pi_z, pi_semiz, DiscountFactorParamsVec, ReturnMatrix, ReturnFn, ReturnFnParamsCell, vfoptions)
 % Greedy Howards (a.k.a. Policy Function Iteration): Howards is done by solving the linear system for V given the
 % policy, using the sparse transition matrix from each state to next period's states, with probabilities
 % pi_semiz(semiz,semizprime,d2) at the optimal d2 times the z and e probabilities (and on the fine stage the two aprime
@@ -116,7 +116,7 @@ N_aprime=prod(n_aprime);
 aprime_grid=interp1((1:1:N_aprimediff)',aprime_grid,linspace(1,N_aprimediff,N_aprimediff+(N_aprimediff-1)*vfoptions.ngridinterp)');
 % Note: aprime_grid is N_aprime-by-N_a-by-N_bothz
 
-ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d2, n_bothz, d2_gridvals, aprime_grid, a_grid, bothz_gridvals, ReturnFnParamsVec,1); % d2-by-aprime(fine)-by-a-by-(semiz,z)
+ReturnMatrixfine=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d2, n_bothz, d2_gridvals, aprime_grid, a_grid, bothz_gridvals, ReturnFnParamsCell,1); % d2-by-aprime(fine)-by-a-by-(semiz,z)
 
 EVinterpindex1=(1:1:N_aprimediff)';
 EVinterpindex2=linspace(1,N_aprimediff,N_aprimediff+(N_aprimediff-1)*vfoptions.ngridinterp)';

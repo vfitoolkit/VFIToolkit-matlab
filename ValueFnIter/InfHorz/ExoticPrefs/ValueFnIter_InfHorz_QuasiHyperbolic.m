@@ -80,7 +80,7 @@ alreadyfinalform=0;
 %%
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 beta0=Parameters.(vfoptions.QHadditionaldiscount);
 if ~isscalar(beta0)
@@ -167,7 +167,7 @@ if vfoptions.gridinterplayer==1
     if N_d==0
         if isNaive
             % Step 1: the exponential solve, by the standard postGI path.
-            [Valt, Policyalt]=ValueFnIter_InfHorz_GridInterpLayer(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, prod(DiscountFactorParamsVec), ReturnFnParamsVec, vfoptions);
+            [Valt, Policyalt]=ValueFnIter_InfHorz_GridInterpLayer(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, prod(DiscountFactorParamsVec), ReturnFnParamsCell, vfoptions);
 
             % Step 2: the quasi-hyperbolic step is EXACTLY a one-period finite-horizon problem,
             % max over aprime of u + beta0*beta*E[Valt]. The FHorz backward loop is
@@ -192,12 +192,12 @@ if vfoptions.gridinterplayer==1
             Policy=reshape(Policy,[size(Policy,1),n_a,n_z]);
             alreadyfinalform=1; % Valt/Policyalt and V/Policy above are all already unkronned
         else
-            [V, Policy, Valt, Policyalt]=ValueFnIter_InfHorz_QuasiHyperbolicS_postGI_nod_raw(V0, n_a, n_z, a_grid, z_gridvals, pi_z, DiscountFactorParamsVec, beta0, ReturnFn, ReturnFnParamsVec, vfoptions);
+            [V, Policy, Valt, Policyalt]=ValueFnIter_InfHorz_QuasiHyperbolicS_postGI_nod_raw(V0, n_a, n_z, a_grid, z_gridvals, pi_z, DiscountFactorParamsVec, beta0, ReturnFn, ReturnFnParamsCell, vfoptions);
         end
     else
         if isNaive
             % Step 1: the exponential solve, by the standard postGI path.
-            [Valt, Policyalt]=ValueFnIter_InfHorz_GridInterpLayer(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, prod(DiscountFactorParamsVec), ReturnFnParamsVec, vfoptions);
+            [Valt, Policyalt]=ValueFnIter_InfHorz_GridInterpLayer(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, prod(DiscountFactorParamsVec), ReturnFnParamsCell, vfoptions);
 
             % Step 2: as in the N_d==0 arm above -- the quasi-hyperbolic step is exactly a
             % one-period finite-horizon problem, so solve it with the FHorz command at N_j=1 and
@@ -216,17 +216,17 @@ if vfoptions.gridinterplayer==1
             Policy=reshape(Policy,[size(Policy,1),n_a,n_z]);
             alreadyfinalform=1; % Valt/Policyalt and V/Policy above are all already unkronned
         else
-            [V, Policy, Valt, Policyalt]=ValueFnIter_InfHorz_QuasiHyperbolicS_Refine_postGI_raw(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, DiscountFactorParamsVec, beta0, ReturnFn, ReturnFnParamsVec, vfoptions);
+            [V, Policy, Valt, Policyalt]=ValueFnIter_InfHorz_QuasiHyperbolicS_Refine_postGI_raw(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, DiscountFactorParamsVec, beta0, ReturnFn, ReturnFnParamsCell, vfoptions);
         end
     end
 elseif N_d>0 && strcmp(vfoptions.solnmethod,'purediscretization_refinement')
     % Default GPU path for d-case: refine d out of the return function, then solve
     % the QH problem on the refined (nod-shaped) matrix. See subfn for the argument
     % that d-refinement is preference-independent.
-    [V, Policy, Valt, Policyalt]=ValueFnIter_InfHorz_QuasiHyperbolic_Refine(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, ReturnFnParamsVec, DiscountFactorParamsVec, beta0, vfoptions, isNaive);
+    [V, Policy, Valt, Policyalt]=ValueFnIter_InfHorz_QuasiHyperbolic_Refine(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, ReturnFnParamsCell, DiscountFactorParamsVec, beta0, vfoptions, isNaive);
 else
     % Use the same ReturnMatrix for both the continuation value, and the value fn
-    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals,ReturnFnParamsVec,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals,ReturnFnParamsCell,0);
 
     if isNaive % For Naive, just solve the standard value function problem, and then just one step following that.
         if N_d==0

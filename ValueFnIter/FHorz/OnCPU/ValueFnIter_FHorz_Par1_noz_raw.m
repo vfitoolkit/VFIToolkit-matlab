@@ -9,11 +9,11 @@ Policy=zeros(N_a,N_j); %first dim indexes the optimal choice for d and aprime re
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_CPU_noz(ReturnFn, n_d, n_a, d_grid, a_grid, vfoptions.parallel,ReturnFnParamsVec,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_CPU_noz(ReturnFn, n_d, n_a, d_grid, a_grid, vfoptions.parallel,ReturnFnParamsCell,0);
     % Calc the max and it's index
     [Vtemp,maxindex]=max(ReturnMatrix,[],1);
     V(:,N_j)=Vtemp;
@@ -26,7 +26,7 @@ else
 
     EV=reshape(vfoptions.V_Jplus1,[N_a,1]); % Using V_Jplus1
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_CPU_noz(ReturnFn, n_d, n_a, d_grid, a_grid, vfoptions.parallel, ReturnFnParamsVec,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_CPU_noz(ReturnFn, n_d, n_a, d_grid, a_grid, vfoptions.parallel, ReturnFnParamsCell,0);
 
     entireEV=repelem(EV,N_d,1);
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*entireEV; % autoexpand a into the 2nd-dim of entireEV
@@ -47,13 +47,13 @@ for reverse_j=1:N_j-1
 
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
     EV=V(:,jj+1);
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_CPU_noz(ReturnFn, n_d, n_a, d_grid, a_grid, vfoptions.parallel, ReturnFnParamsVec,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_CPU_noz(ReturnFn, n_d, n_a, d_grid, a_grid, vfoptions.parallel, ReturnFnParamsCell,0);
 
     entireEV=repelem(EV,N_d,1);
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*entireEV; % autoexpand a into the 2nd-dim of entireEV

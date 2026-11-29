@@ -20,10 +20,10 @@ V0=zeros([N_a,N_z], 'gpuArray');
 % end
 
 % % Create a vector containing all the return function parameters (in order)
-% ReturnFnParamsVec = struct2vec(Params, ReturnFnParamNames);
-% ParamCell=cell(length(ReturnFnParamsVec),1);
-% for ii=1:length(ReturnFnParamsVec)
-%     ParamCell(ii,1)={ReturnFnParamsVec(ii)};
+% ReturnFnParamsCell = struct2vec(Params, ReturnFnParamNames);
+% ParamCell=cell(length(ReturnFnParamsCell),1);
+% for ii=1:length(ReturnFnParamsCell)
+%     ParamCell(ii,1)={ReturnFnParamsCell(ii)};
 % end
 
 DiscountFactorParamsVec = Params.(DiscountFactorParamNames{1});
@@ -110,17 +110,17 @@ end
 % ReturnFnParamNames.R2
 % 
 % %% Create a vector containing all the return function parameters (in order)
-% ReturnFnParamsVec.R1=CreateVectorFromParams(Parameters, ReturnFnParamNames.R1);
-% ReturnFnParamsVec.R2=CreateVectorFromParams(Parameters, ReturnFnParamNames.R2);
+% ReturnFnParamsCell.R1=CreateVectorFromParams(Parameters, ReturnFnParamNames.R1);
+% ReturnFnParamsCell.R2=CreateVectorFromParams(Parameters, ReturnFnParamNames.R2);
 % 
-% ParamCell.R1=cell(length(ReturnFnParamsVec.R1),1);
-% for ii=1:length(ReturnFnParamsVec.R1)
-%     ParamCell.R1(ii,1)={ReturnFnParamsVec.R1(ii)};
+% ParamCell.R1=cell(length(ReturnFnParamsCell.R1),1);
+% for ii=1:length(ReturnFnParamsCell.R1)
+%     ParamCell.R1(ii,1)={ReturnFnParamsCell.R1(ii)};
 % end
 % 
-% ParamCell.R2=cell(length(ReturnFnParamsVec.R2),1);
-% for ii=1:length(ReturnFnParamsVec.R2)
-%     ParamCell.R2(ii,1)={ReturnFnParamsVec.R2(ii)};
+% ParamCell.R2=cell(length(ReturnFnParamsCell.R2),1);
+% for ii=1:length(ReturnFnParamsCell.R2)
+%     ParamCell.R2(ii,1)={ReturnFnParamsCell.R2(ii)};
 % end
 % 
 % DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
@@ -186,7 +186,7 @@ end
 % if n_d(1)==0
 %     [VKron,Policy]=ValueFnIter_Case1_nod_Par2_raw(V0,n_a,n_z,pi_z,DiscountFactorParamsVec,ReturnMatrix,vfoptions.howards,vfoptions.maxhowards,vfoptions.tolerance,vfoptions.maxiter); 
 % else
-%     [VKron,Policy]=ValueFnIter_Case1_Refine(V0,n_d,n_a,n_z,d_grid,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsVec,DiscountFactorParamsVec,vfoptions);
+%     [VKron,Policy]=ValueFnIter_Case1_Refine(V0,n_d,n_a,n_z,d_grid,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsCell,DiscountFactorParamsVec,vfoptions);
 % end
 % 
 % V      = reshape(VKron,[n_a,n_z]);

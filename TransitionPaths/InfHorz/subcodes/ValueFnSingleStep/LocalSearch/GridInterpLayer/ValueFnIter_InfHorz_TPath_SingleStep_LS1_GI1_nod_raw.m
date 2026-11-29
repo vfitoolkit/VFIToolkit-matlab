@@ -60,7 +60,7 @@ nC=2*n+1; % the coarse window
 Policy=zeros(3,N_a,N_z,'gpuArray'); % lower coarse point, L2, L2flag
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -81,7 +81,7 @@ loweredge=min(max(aprimeReferencePolicy-n,1),N_a-2*n); % [N_a,N_z], a coarse ind
 % On the COARSE EV, not EVinterp: layer 1 never needs the fine grid, so it gathers from an
 % N_a-length array rather than the N_a+(N_a-1)*ngridinterp-length one.
 coarseindexes=shiftdim(loweredge,-1)+(0:1:2*n)'; % [nC,N_a,N_z], coarse indices
-ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_z,a_grid(coarseindexes),a_grid,z_gridvals,ReturnFnParamsVec,2);
+ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_z,a_grid(coarseindexes),a_grid,z_gridvals,ReturnFnParamsCell,2);
 coarsez=coarseindexes+N_a*shiftdim((0:1:N_z-1),-1);
 entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*reshape(EV(coarsez(:)),[nC,N_a,N_z]);
 [~,maxindex1]=max(entireRHS1,[],1);
@@ -106,7 +106,7 @@ aprimeReferencePolicyNew=reshape(loweredge+coarseoffset,[1,N_a,N_z]);
 % midpoint<=loweredge+2n-1<=N_a-1 puts the highest at (1+n2short)*midpoint+1<=n2aprime.
 midpoint=loweredge+min(max(coarseoffset,1),2*n-1); % [N_a,N_z]
 aprimeindexes=shiftdim(midpoint+(midpoint-1)*n2short,-1)+(-n2short-1:1:1+n2short)'; % [n2long,N_a,N_z]
-ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_z,aprime_grid(aprimeindexes),a_grid,z_gridvals,ReturnFnParamsVec,2);
+ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_z,aprime_grid(aprimeindexes),a_grid,z_gridvals,ReturnFnParamsCell,2);
 aprimez=aprimeindexes+n2aprime*shiftdim((0:1:N_z-1),-1);
 entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*reshape(EVinterp(aprimez(:)),[n2long,N_a,N_z]);
 [V,maxindexL2]=max(entireRHS2,[],1);

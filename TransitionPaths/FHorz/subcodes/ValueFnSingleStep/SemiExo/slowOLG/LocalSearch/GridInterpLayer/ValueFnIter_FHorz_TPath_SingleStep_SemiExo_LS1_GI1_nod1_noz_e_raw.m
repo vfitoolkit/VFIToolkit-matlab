@@ -57,7 +57,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         DiscountFactorParamsVec=0;
@@ -94,7 +94,7 @@ for reverse_j=0:N_j-1
         coarseindexes=reshape(loweredge_jd2,[1,1,N_a,N_semiz,N_e])+(0:1:2*n); % [1,nC,N_a,N_semiz,N_e], coarse indices, a singleton (d) first
         % Level 6 takes the aprime array as given (aprime in dim 2) and returns [1,N_aprime,N_a,N_semiz,N_e]
         % (the single point d2_val in dim 1)
-        ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a_grid(coarseindexes), a_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec,6);
+        ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, a_grid(coarseindexes), a_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,6);
         coarsez=coarseindexes+N_a*shiftdim((0:1:N_semiz-1),-2); % EV does not depend on e
         entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*EV_d2(coarsez);
         [~,offset1]=max(entireRHS1,[],2);                              % [1,1,N_a,N_semiz,N_e]
@@ -107,7 +107,7 @@ for reverse_j=0:N_j-1
         %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint
         midpoint=loweredge_jd2+min(max(coarseoffset,1),2*n-1);         % [N_a,N_semiz,N_e]
         aprimeindexes=reshape(midpoint+(midpoint-1)*n2short,[1,1,N_a,N_semiz,N_e])+(-n2short-1:1:1+n2short); % [1,n2long,N_a,N_semiz,N_e]
-        ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, aprime_grid(aprimeindexes), a_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsVec,6);
+        ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, aprime_grid(aprimeindexes), a_grid, semiz_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,6);
         aprimez=aprimeindexes+n2aprime*shiftdim((0:1:N_semiz-1),-2); % EVinterp does not depend on e
         % Discounting applied AFTER the gather, the same order the GI raw uses
         entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*EVinterp_d2(aprimez);

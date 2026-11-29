@@ -45,7 +45,7 @@ end
 %%
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 % The 'return to exit function' parameters (in order)
 % The 'return to exit function' parameters (in order)
 temp=getAnonymousFnInputNames(vfoptions.ReturnToExitFn);
@@ -58,7 +58,7 @@ end
 % ReturnToExitFn takes (d,aprime,a,z) -- the firm still makes a decision in the period it exits.
 % That is NOT the endogenousexit=1 signature, which is (a,z) via
 % CreateReturnToExitFnMatrix_Case1_Disc_Par2.
-ReturnToExitFnParamsVec=CreateVectorFromParams(Parameters, ReturnToExitFnParamNames);
+ReturnToExitFnParamsCell=CreateCellFromParams(Parameters, ReturnToExitFnParamNames);
 % Parameters relating to 'mixed' exit.
 exitprobabilities=CreateVectorFromParams(Parameters, vfoptions.exitprobabilities);
 exitprobabilities=[1-sum(exitprobabilities),exitprobabilities];
@@ -74,8 +74,8 @@ if vfoptions.lowmemory==0
     % lot of memory.
 
     % Because exit is not until the end of period the return to exit is allowed to depend on aprime, and d.
-    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_grid, ReturnFnParamsVec,0);
-    ReturnToExitMatrix=CreateReturnFnMatrix_Disc(vfoptions.ReturnToExitFn, n_d, n_a, n_z, d_gridvals, a_grid, z_grid, ReturnToExitFnParamsVec,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_grid, ReturnFnParamsCell,0);
+    ReturnToExitMatrix=CreateReturnFnMatrix_Disc(vfoptions.ReturnToExitFn, n_d, n_a, n_z, d_gridvals, a_grid, z_grid, ReturnToExitFnParamsCell,0);
 
     %%
     V0Kron=reshape(V0,[N_a,N_z]);

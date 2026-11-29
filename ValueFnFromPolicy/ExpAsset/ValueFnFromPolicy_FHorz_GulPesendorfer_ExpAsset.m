@@ -196,42 +196,42 @@ for reverse_j=0:N_j-1
     end
 
     % Most-tempting term: max of v over the full joint ((d1,)d2(,a1prime)) choice set
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters,TemptationFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters,TemptationFnParamNames,jj);
     if N_a1==0
         % With only the experience asset, can just use the Case2 creators (as the GP noa1 solver raws)
         if N_z==0 && N_e==0
-            TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_noz(TemptationFn, n_d, n_a2, d_gridvals, a2_gridvals, TemptationFnParamsVec);
+            TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_noz(TemptationFn, n_d, n_a2, d_gridvals, a2_gridvals, TemptationFnParamsCell);
             MostTempting=reshape(max(TemptationMatrix,[],1),[N_a,1]);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
         elseif N_z==0 && N_e>0
-            TemptationMatrix=CreateReturnFnMatrix_Case2_Disc(TemptationFn, n_d, n_a2, vfoptions.n_e, d_gridvals, a2_gridvals, vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec); % Because no z, can treat e like z
+            TemptationMatrix=CreateReturnFnMatrix_Case2_Disc(TemptationFn, n_d, n_a2, vfoptions.n_e, d_gridvals, a2_gridvals, vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell); % Because no z, can treat e like z
             MostTempting=reshape(max(TemptationMatrix,[],1),[N_a,N_e]);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
         elseif N_z>0 && N_e==0
-            TemptationMatrix=CreateReturnFnMatrix_Case2_Disc(TemptationFn, n_d, n_a2, n_z, d_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), TemptationFnParamsVec);
+            TemptationMatrix=CreateReturnFnMatrix_Case2_Disc(TemptationFn, n_d, n_a2, n_z, d_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), TemptationFnParamsCell);
             MostTempting=reshape(max(TemptationMatrix,[],1),[N_a,N_z]);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
         else
-            TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_e(TemptationFn, n_d, n_a2, n_z, vfoptions.n_e, d_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec);
+            TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_e(TemptationFn, n_d, n_a2, n_z, vfoptions.n_e, d_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell);
             MostTempting=reshape(max(TemptationMatrix,[],1),[N_a,N_z,N_e]);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
         end
     else
         % Level=0 creators put the joint (d,a1prime) choice set in the first dim (as the GP solver raws)
         if N_z==0 && N_e==0
-            TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc_noz(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, TemptationFnParamsVec,0,0); % Level=0, Refine=0
+            TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc_noz(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, TemptationFnParamsCell,0,0); % Level=0, Refine=0
             MostTempting=reshape(max(TemptationMatrix,[],1),[N_a,1]);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
         elseif N_z==0 && N_e>0
-            TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, vfoptions.n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,0,0); % Level=0, Refine=0; Because no z, can treat e like z
+            TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, vfoptions.n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,0,0); % Level=0, Refine=0; Because no z, can treat e like z
             MostTempting=reshape(max(TemptationMatrix,[],1),[N_a,N_e]);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
         elseif N_z>0 && N_e==0
-            TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, n_z, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), TemptationFnParamsVec,0,0); % Level=0, Refine=0
+            TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, n_z, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), TemptationFnParamsCell,0,0); % Level=0, Refine=0
             MostTempting=reshape(max(TemptationMatrix,[],1),[N_a,N_z]);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
         else
-            TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc_e(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, n_z, vfoptions.n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsVec,0,0); % Level=0, Refine=0
+            TemptationMatrix=CreateReturnFnMatrix_ExpAsset_Disc_e(TemptationFn, n_d1, n_d2, n_a1, n_a1, n_a2, n_z, vfoptions.n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), vfoptions.e_gridvals_J(:,:,jj), TemptationFnParamsCell,0,0); % Level=0, Refine=0
             MostTempting=reshape(max(TemptationMatrix,[],1),[N_a,N_z,N_e]);
             MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
         end

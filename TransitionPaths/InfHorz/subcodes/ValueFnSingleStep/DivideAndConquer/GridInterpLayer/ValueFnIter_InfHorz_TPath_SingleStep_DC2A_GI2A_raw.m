@@ -44,7 +44,7 @@ Policy=zeros(5,N_a,N_z,'gpuArray'); % first dim: d,a1,a2,a1L2,L2flag (pilot)
 
 %%
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -60,7 +60,7 @@ if vfoptions.lowmemory==0
     DiscountedEVinterp=DiscountFactorParamsVec*reshape(shiftdim(EVinterp,-1),[1,N_a1prime,N_a2,1,1,N_z]); % [1,a1p,a2p,1,1,z] — pre-discounted
 
     % n-Monotonicity
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals, ReturnFnParamsVec,1,0);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals, ReturnFnParamsCell,1,0);
 
     entireRHS_ii=ReturnMatrix_ii+DiscountedEV; % d, level1 (a1), a2state all broadcast
 
@@ -77,7 +77,7 @@ if vfoptions.lowmemory==0
             % loweredge is n_d-by-1-by-n_a2-by-1-by-n_a2-by-n_z
             a1primeindexes=loweredge+(0:1:maxgap(ii));
             % aprime possibilities are n_d-by-maxgap(ii)+1-by-n_a2-by-1-by-n_a2-by-n_z
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid(a1primeindexes), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_gridvals, ReturnFnParamsVec,3,0);
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1_grid(a1primeindexes), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_gridvals, ReturnFnParamsCell,3,0);
             aprimez=a1primeindexes+N_a1*shiftdim((0:1:N_a2-1),-1)+N_a*shiftdim((0:1:N_z-1),-4); % the current aprimeii(ii):aprimeii(ii+1)
             % ReturnMatrix_ii (Level=3) is 6-D with level1iidiff as dim 4; EV-indexed has singleton dim 4 -> broadcast.
             entireRHS_ii=ReturnMatrix_ii+DiscountedEV(aprimez);
@@ -96,7 +96,7 @@ if vfoptions.lowmemory==0
     % midpoint is n_d-by-1-by-n_a2-by-n_a1-by-n_a2-by-n_z
     a1primeindexes=(midpoints+(midpoints-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
     % a1prime possibilities are n_d-by-n2long-by-n_a2-by-n_a1-by-n_a2-by-n_z
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_gridvals, ReturnFnParamsVec,2,0);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, n_z, d_gridvals, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_gridvals, ReturnFnParamsCell,2,0);
     aprimez=a1primeindexes+N_a1prime*shiftdim((0:1:N_a2-1),-1)+N_a1prime*N_a2*shiftdim((0:1:N_z-1),-4);
     entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEVinterp(aprimez(:)),[N_d*n2long*N_a2,N_a,N_z]);
     [V,maxindex2]=max(entireRHS_ii,[],1);
@@ -139,7 +139,7 @@ elseif vfoptions.lowmemory==1
         DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,1,1,z_c); % [1,a1p,a2p]
 
         % n-Monotonicity
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, special_n_z, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsVec,1,0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, special_n_z, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell,1,0);
 
         entireRHS_ii=ReturnMatrix_ii+DiscountedEV_z; % d, level1 (a1), a2state all broadcast
 
@@ -156,7 +156,7 @@ elseif vfoptions.lowmemory==1
                 % loweredge is n_d-by-1-by-n_a2-by-1-by-n_a2
                 a1primeindexes=loweredge+(0:1:maxgap(ii));
                 % aprime possibilities are n_d-by-maxgap(ii)+1-by-n_a2-by-1-by-n_a2
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, special_n_z, d_gridvals, a1_grid(a1primeindexes), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_val, ReturnFnParamsVec,3,0);
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, special_n_z, d_gridvals, a1_grid(a1primeindexes), a2_grid, a1_grid(level1ii(ii)+1:level1ii(ii+1)-1), a2_grid, z_val, ReturnFnParamsCell,3,0);
                 aprimez=a1primeindexes+N_a1*shiftdim((0:1:N_a2-1),-1); % the current aprimeii(ii):aprimeii(ii+1)
                 % ReturnMatrix_ii (Level=3) has level1iidiff as dim 4; EV-indexed has singleton dim 4 -> broadcast.
                 entireRHS_ii=ReturnMatrix_ii+DiscountedEV_z(aprimez);
@@ -173,7 +173,7 @@ elseif vfoptions.lowmemory==1
         % midpoint is n_d-by-1-by-n_a2-by-n_a1-by-n_a2
         a1primeindexes=(midpoints+(midpoints-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
         % a1prime possibilities are n_d-by-n2long-by-n_a2-by-n_a1-by-n_a2
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, special_n_z, d_gridvals, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsVec,2,0);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A(ReturnFn, n_d, special_n_z, d_gridvals, a1prime_grid(a1primeindexes), a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsCell,2,0);
         aprimez=a1primeindexes+N_a1prime*shiftdim((0:1:N_a2-1),-1);
         entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEVinterp_z(aprimez(:)),[N_d*n2long*N_a2,N_a]);
         [Vtempii,maxindex2]=max(entireRHS_ii,[],1);

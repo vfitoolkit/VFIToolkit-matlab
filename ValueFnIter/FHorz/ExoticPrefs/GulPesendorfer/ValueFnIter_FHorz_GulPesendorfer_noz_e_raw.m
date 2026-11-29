@@ -17,14 +17,14 @@ pi_e_J=shiftdim(pi_e_J,-1); % Move to second dimension (normally -2, but no z so
 
 %% j=N_j
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
-TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames, N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
+TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames, N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,0); % Because no z, can treat e like z
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,0); % Because no z, can treat e like z
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
         entireRHS=ReturnMatrix+TemptationMatrix;
 
@@ -36,9 +36,9 @@ if ~isfield(vfoptions,'V_Jplus1')
     elseif vfoptions.lowmemory==1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, ReturnFnParamsVec,0);
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, ReturnFnParamsCell,0);
 
-            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, TemptationFnParamsVec,0);
+            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, TemptationFnParamsCell,0);
             MostTempting_e=max(TemptationMatrix_e,[],1);
             entireRHS_e=ReturnMatrix_e+TemptationMatrix_e;
 
@@ -60,9 +60,9 @@ else
     entireEV=kron(V_Jplus1,ones(N_d,1)); % expand to the joint (d,aprime) rows
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,0);
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,N_j), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,N_j), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
         entireRHS=ReturnMatrix+TemptationMatrix+DiscountFactorParamsVec*entireEV;
 
@@ -75,9 +75,9 @@ else
     elseif vfoptions.lowmemory==1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, ReturnFnParamsVec,0);
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, ReturnFnParamsCell,0);
 
-            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, TemptationFnParamsVec,0);
+            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, TemptationFnParamsCell,0);
             MostTempting_e=max(TemptationMatrix_e,[],1);
             entireRHS_e=ReturnMatrix_e+TemptationMatrix_e+DiscountFactorParamsVec*entireEV;
 
@@ -99,8 +99,8 @@ for reverse_j=1:N_j-1
     end
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -111,9 +111,9 @@ for reverse_j=1:N_j-1
     entireEV=kron(EV,ones(N_d,1)); % expand to the joint (d,aprime) rows
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,jj), ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,jj), ReturnFnParamsCell,0);
 
-        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,jj), TemptationFnParamsVec,0);
+        TemptationMatrix=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, n_e, d_gridvals, a_grid, e_gridvals_J(:,:,jj), TemptationFnParamsCell,0);
         MostTempting=max(TemptationMatrix,[],1);
         entireRHS=ReturnMatrix+TemptationMatrix+DiscountFactorParamsVec*entireEV;
 
@@ -126,9 +126,9 @@ for reverse_j=1:N_j-1
     elseif vfoptions.lowmemory==1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, ReturnFnParamsVec,0);
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, ReturnFnParamsCell,0);
 
-            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, TemptationFnParamsVec,0);
+            TemptationMatrix_e=CreateReturnFnMatrix_Disc(TemptationFn, n_d, n_a, special_n_e, d_gridvals, a_grid, e_val, TemptationFnParamsCell,0);
             MostTempting_e=max(TemptationMatrix_e,[],1);
             entireRHS_e=ReturnMatrix_e+TemptationMatrix_e+DiscountFactorParamsVec*entireEV;
 

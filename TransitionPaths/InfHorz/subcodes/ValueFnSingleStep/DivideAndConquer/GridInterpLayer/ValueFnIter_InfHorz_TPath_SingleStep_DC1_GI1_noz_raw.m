@@ -30,7 +30,7 @@ Policy=zeros(4,N_a,'gpuArray'); %first dim indexes the optimal choice for d and 
 
 %%
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -42,7 +42,7 @@ EVinterp=interp1(a_grid,EV,aprime_grid);
 DiscountedEVinterp=DiscountFactorParamsVec*shiftdim(EVinterp,-1); % pre-discounted, only ever linear-indexed
 
 % n-Monotonicity
-ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn, n_d, d_gridvals, a_grid, a_grid(level1ii), ReturnFnParamsVec,1);
+ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn, n_d, d_gridvals, a_grid, a_grid(level1ii), ReturnFnParamsCell,1);
 % (d,aprime,level1 a)
 
 entireRHS_ii=ReturnMatrix_ii+DiscountedEV;
@@ -63,7 +63,7 @@ for ii=1:(vfoptions.level1n-1)
         aprimeindexes=loweredge+(0:1:maxgap(ii));
         % aprime possibilities are n_d-by-maxgap(ii)+1
         % (reshape keeps a_grid(aprimeindexes) n_d-by-maxgap(ii)+1 when n_d=1, where indexing the column a_grid with a row would return a column)
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn, n_d, d_gridvals, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsVec,3);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn, n_d, d_gridvals, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsCell,3);
         % ReturnMatrix_ii is n_d-by-maxgap(ii)+1-by-length(curraindex)
         entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEV(aprimeindexes(:)),[N_d,(maxgap(ii)+1)]); % autoexpands over curraindex in 3rd dim
         [~,maxindex]=max(entireRHS_ii,[],2);
@@ -81,7 +81,7 @@ midpoints=max(min(midpoints,n_a-1),2); % avoid the top end (inner), and avoid th
 aprimeReferencePolicyNew=reshape(midpoints,[N_d,N_a]);
 aprimeindexes=(midpoints+(midpoints-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint
 % aprime possibilities are n_d-by-n2long-by-n_a
-ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn,n_d,d_gridvals,aprime_grid(aprimeindexes),a_grid,ReturnFnParamsVec,2);
+ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_noz(ReturnFn,n_d,d_gridvals,aprime_grid(aprimeindexes),a_grid,ReturnFnParamsCell,2);
 % ReturnMatrix_ii is (n_d*n2long)-by-n_a
 entireRHS_ii=ReturnMatrix_ii+reshape(DiscountedEVinterp(aprimeindexes(:)),[N_d*n2long,N_a]);
 [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);

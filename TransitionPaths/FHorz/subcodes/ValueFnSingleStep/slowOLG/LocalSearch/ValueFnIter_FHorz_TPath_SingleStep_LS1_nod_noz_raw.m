@@ -30,7 +30,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         % terminal age has no continuation in TPath
@@ -49,7 +49,7 @@ for reverse_j=0:N_j-1
     aprimeindexes=loweredge_j'+(0:1:2*n)';          % [2n+1,N_a]
 
     %% Return matrix on the window only
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(aprimeindexes), a_grid, ReturnFnParamsVec); % [2n+1,N_a]
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(aprimeindexes), a_grid, ReturnFnParamsCell); % [2n+1,N_a]
 
     entireRHS=ReturnMatrix+DiscountedEV(aprimeindexes);
 

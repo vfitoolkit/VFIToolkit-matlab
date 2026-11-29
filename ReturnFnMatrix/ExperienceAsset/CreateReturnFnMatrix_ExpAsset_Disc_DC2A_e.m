@@ -1,4 +1,4 @@
-function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, n_d1, n_d2, n_a2, n_a3, n_z, n_e, d_gridvals, a1prime_grid, a2prime_gridvals, a1_grid, a2_gridvals, a3_gridvals, z_gridvals, e_gridvals, ReturnFnParamsVec, Level)
+function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, n_d1, n_d2, n_a2, n_a3, n_z, n_e, d_gridvals, a1prime_grid, a2prime_gridvals, a1_grid, a2_gridvals, a3_gridvals, z_gridvals, e_gridvals, ReturnFnParamsCell, Level)
 % _e variant of CreateReturnFnMatrix_ExpAsset_Disc_DC2A: with both Markov z and i.i.d. e.
 % Output dim ordering: 1=d, 2=a1prime, 3=a2prime, 4=a1, 5=a2, 6=a3, 7=z, 8=e.
 %
@@ -12,7 +12,6 @@ function Fmatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, n_d1, n_d2,
 % Level==3: multi-D a1prime → output [N_d, N_a1prime, N_a2prime, N_a1, N_a2, N_a3, N_z, N_e].
 % Supports l_d<=4, l_a2<=3, l_a3<=2, l_z<=4, l_e<=4.
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 if n_d1(1)==0
     n_d=n_d2;

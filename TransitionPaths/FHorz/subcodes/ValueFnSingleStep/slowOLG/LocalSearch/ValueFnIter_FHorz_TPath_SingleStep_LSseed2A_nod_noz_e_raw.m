@@ -36,11 +36,11 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     % DC2A_nod level 1 keeps a1prime and a2prime in separate dimensions, (a1prime,a2prime,a1,a2,e), which is
     % what the per-a2prime max below needs. No z, so e is passed in z's place (as GI2A_nod_noz_e does).
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn,n_e,a1_grid,a2_grid,a1_grid,a2_grid,e_gridvals_J(:,:,jj),ReturnFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn,n_e,a1_grid,a2_grid,a1_grid,a2_grid,e_gridvals_J(:,:,jj),ReturnFnParamsCell,1);
     if jj==N_j
         % terminal age has no continuation in TPath
         entireRHS=ReturnMatrix;

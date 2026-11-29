@@ -31,7 +31,7 @@ n=vfoptions.nlocalsearch;
 aprimeReferencePolicy=reshape(aprimeReferencePolicy,[N_a,N_z]);
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -58,7 +58,7 @@ DiscountedEV=DiscountFactorParamsVec*EV;
 %% Return matrix on the window only
 % CreateReturnFnMatrix_Disc_DC1_nod needs no change: its arrayfun relies on singleton
 % expansion, so a [2n+1,N_a,N_z] aprime_grid broadcasts against [1,N_a] and [1,1,N_z].
-ReturnMatrix=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid(aprimeindexes), a_grid, z_gridvals, ReturnFnParamsVec,2);
+ReturnMatrix=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid(aprimeindexes), a_grid, z_gridvals, ReturnFnParamsCell,2);
 
 aprimez=aprimeindexes+N_a*shiftdim((0:1:N_z-1),-1); % linear index into DiscountedEV
 entireRHS=ReturnMatrix+DiscountedEV(aprimez);

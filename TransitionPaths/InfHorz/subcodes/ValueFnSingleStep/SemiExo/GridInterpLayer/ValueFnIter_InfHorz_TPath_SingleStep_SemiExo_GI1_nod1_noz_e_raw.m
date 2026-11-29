@@ -45,7 +45,7 @@ n2aprime=length(aprime_grid);
 
 %%
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -67,7 +67,7 @@ if vfoptions.lowmemory==0
         d2_val=d2_gridvals(d2_c,:);
         EVinterp_d2=EVinterp(:,:,d2_c); % [n2aprime,N_semiz]
 
-        ReturnMatrix_d2=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d2, n_a, n_semiz, n_e, d2_val, a_grid, semiz_gridvals, e_gridvals, ReturnFnParamsVec,0); % [N_a,N_a,N_semiz,N_e]
+        ReturnMatrix_d2=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d2, n_a, n_semiz, n_e, d2_val, a_grid, semiz_gridvals, e_gridvals, ReturnFnParamsCell,0); % [N_a,N_a,N_semiz,N_e]
         entireRHS=ReturnMatrix_d2+DiscountFactorParamsVec*reshape(EV(:,:,d2_c),[N_a,1,N_semiz]); % autoexpands over a and e
         % Treat standard problem as just being the first layer
         [~,maxindex]=max(entireRHS,[],1); % no d1, loop over d2
@@ -77,7 +77,7 @@ if vfoptions.lowmemory==0
         % midpoint is 1-by-n_a-by-n_semiz-by-n_e
         aprimeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
         % aprime possibilities are n2long-by-n_a-by-n_semiz-by-n_e
-        ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, reshape(aprime_grid(aprimeindexes),size(aprimeindexes)), a_grid, semiz_gridvals, e_gridvals, ReturnFnParamsVec,5); % [n2long,N_a,N_semiz,N_e]
+        ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz, n_e, d2_val, reshape(aprime_grid(aprimeindexes),size(aprimeindexes)), a_grid, semiz_gridvals, e_gridvals, ReturnFnParamsCell,5); % [n2long,N_a,N_semiz,N_e]
         aprimez=aprimeindexes+n2aprime*semizind; % index into EVinterp_d2 [n2aprime,N_semiz]; EV does not depend on e, so no e offset
         entireRHS_ii=ReturnMatrix_d2ii+DiscountFactorParamsVec*reshape(EVinterp_d2(aprimez),[n2long,N_a,N_semiz,N_e]);
         [Vtemp,maxindex]=max(entireRHS_ii,[],1);
@@ -102,7 +102,7 @@ elseif vfoptions.lowmemory==1
         for e_c=1:N_e
             e_val=e_gridvals(e_c,:);
 
-            ReturnMatrix_d2e=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d2, n_a, n_semiz, special_n_e, d2_val, a_grid, semiz_gridvals, e_val, ReturnFnParamsVec,0); % [N_a,N_a,N_semiz]
+            ReturnMatrix_d2e=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d2, n_a, n_semiz, special_n_e, d2_val, a_grid, semiz_gridvals, e_val, ReturnFnParamsCell,0); % [N_a,N_a,N_semiz]
             entireRHS_e=ReturnMatrix_d2e+DiscountFactorParamsVec*reshape(EV(:,:,d2_c),[N_a,1,N_semiz]); % autoexpands over a
             % Treat standard problem as just being the first layer
             [~,maxindex]=max(entireRHS_e,[],1); % no d1, loop over d2
@@ -112,7 +112,7 @@ elseif vfoptions.lowmemory==1
             % midpoint is 1-by-n_a-by-n_semiz
             aprimeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short)'; % aprime points either side of midpoint
             % aprime possibilities are n2long-by-n_a-by-n_semiz
-            ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, reshape(aprime_grid(aprimeindexes),size(aprimeindexes)), a_grid, semiz_gridvals, e_val, ReturnFnParamsVec,5); % [n2long,N_a,N_semiz]
+            ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1_e(ReturnFn, special_n_d2, n_semiz, special_n_e, d2_val, reshape(aprime_grid(aprimeindexes),size(aprimeindexes)), a_grid, semiz_gridvals, e_val, ReturnFnParamsCell,5); % [n2long,N_a,N_semiz]
             aprimez=aprimeindexes+n2aprime*semizind; % index into EVinterp_d2 [n2aprime,N_semiz]
             entireRHS_ii=ReturnMatrix_d2ii+DiscountFactorParamsVec*reshape(EVinterp_d2(aprimez),[n2long,N_a,N_semiz]);
             [Vtemp,maxindex]=max(entireRHS_ii,[],1);

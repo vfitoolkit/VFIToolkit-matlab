@@ -1,6 +1,5 @@
-function Fmatrix=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, aprime_grid, a_grid, z_gridvals, ReturnFnParamsVec,Level)
+function Fmatrix=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, aprime_grid, a_grid, z_gridvals, ReturnFnParamsCell,Level)
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 N_a=length(a_grid); % Because l_a=1
 N_z=prod(n_z);

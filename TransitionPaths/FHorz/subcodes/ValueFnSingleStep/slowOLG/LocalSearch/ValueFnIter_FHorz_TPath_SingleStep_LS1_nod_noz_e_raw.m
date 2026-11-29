@@ -33,7 +33,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         % terminal age has no continuation in TPath
@@ -51,7 +51,7 @@ for reverse_j=0:N_j-1
 
     %% Return matrix on the window only
     % No z, so e is passed in the place of z, as the unrestricted raw does
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_e, a_grid(aprimeindexes), a_grid, e_gridvals_J(:,:,jj), ReturnFnParamsVec,2);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_e, a_grid(aprimeindexes), a_grid, e_gridvals_J(:,:,jj), ReturnFnParamsCell,2);
 
     % EV does not depend on e, so the aprime index is the linear index into DiscountedEV, [N_a,1]
     entireRHS=ReturnMatrix+reshape(DiscountedEV(aprimeindexes(:)),[2*n+1,N_a,N_e]);

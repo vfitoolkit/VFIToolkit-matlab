@@ -83,6 +83,14 @@ end
 if isempty(ReturnFnParamNames)
     ReturnFnParamNames=ReturnFnParamNamesFn(ReturnFn,n_d,n_a,n_z,0,vfoptions,Parameters);
 end
+% The ReturnFn parameters are passed as a cell (CreateCellFromParams), which leaves each value on
+% whatever device it is on; this is the CPU, so gather them (a missing name is left for
+% CreateCellFromParams to report).
+for pp=1:length(ReturnFnParamNames)
+    if isfield(Parameters,ReturnFnParamNames{pp})
+        Parameters.(ReturnFnParamNames{pp})=gather(Parameters.(ReturnFnParamNames{pp}));
+    end
+end
 % Basic setup: the first inputs of ReturnFn will be (d,aprime,a,z,..) and everything after this is a parameter, so we get the names of all these parameters.
 % But this changes if you have e, semiz, or just multiple d, and if you use riskyasset, expasset, etc.
 % So figure out which setup we have, and get the relevant ReturnFnParamNames
@@ -104,7 +112,7 @@ elseif vfoptions.endogenousexit==2 % Mixture of endogenous and exogenous exit.
 end
 
 %% Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec); % Infinite horizon, so just do this once.
 
@@ -130,7 +138,7 @@ if strcmp(vfoptions.solnmethod,'purediscretization')
             disp('Creating return fn matrix')
         end
 
-        ReturnMatrix=CreateReturnFnMatrix_Disc_CPU(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsVec,0);
+        ReturnMatrix=CreateReturnFnMatrix_Disc_CPU(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsCell,0);
 
         if vfoptions.verbose==1
             fprintf('Starting Value Function \n')

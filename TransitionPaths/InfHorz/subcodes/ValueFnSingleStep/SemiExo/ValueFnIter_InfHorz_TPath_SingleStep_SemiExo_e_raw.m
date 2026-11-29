@@ -37,7 +37,7 @@ V_ford2=zeros(N_a,N_bothz,N_e,N_d2,'gpuArray');
 Policy_ford2=zeros(N_a,N_bothz,N_e,N_d2,'gpuArray');
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -59,7 +59,7 @@ if vfoptions.lowmemory==0
     for d2_c=1:N_d2
         d12c_gridvals=d12_gridvals(:,:,d2_c);
 
-        ReturnMatrix_d2=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d, n_a, n_bothz, n_e, d12c_gridvals, a_grid, bothz_gridvals, e_gridvals, ReturnFnParamsVec,0); % [N_d1*N_a,N_a,N_bothz,N_e], (d1,aprime)-by-a-by-(semiz,z)-by-e
+        ReturnMatrix_d2=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d, n_a, n_bothz, n_e, d12c_gridvals, a_grid, bothz_gridvals, e_gridvals, ReturnFnParamsCell,0); % [N_d1*N_a,N_a,N_bothz,N_e], (d1,aprime)-by-a-by-(semiz,z)-by-e
 
         entireRHS=ReturnMatrix_d2+repelem(reshape(DiscountedEV(:,:,d2_c),[N_a,1,N_bothz]),N_d1,1,1); % autoexpands over a and e
 
@@ -77,7 +77,7 @@ elseif vfoptions.lowmemory==1
 
         for e_c=1:N_e
             e_val=e_gridvals(e_c,:);
-            ReturnMatrix_d2e=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d, n_a, n_bothz, special_n_e, d12c_gridvals, a_grid, bothz_gridvals, e_val, ReturnFnParamsVec,0); % [N_d1*N_a,N_a,N_bothz], (d1,aprime)-by-a-by-(semiz,z)
+            ReturnMatrix_d2e=CreateReturnFnMatrix_Disc_e(ReturnFn, special_n_d, n_a, n_bothz, special_n_e, d12c_gridvals, a_grid, bothz_gridvals, e_val, ReturnFnParamsCell,0); % [N_d1*N_a,N_a,N_bothz], (d1,aprime)-by-a-by-(semiz,z)
 
             entireRHS_e=ReturnMatrix_d2e+entireEV; % autoexpands over a
 

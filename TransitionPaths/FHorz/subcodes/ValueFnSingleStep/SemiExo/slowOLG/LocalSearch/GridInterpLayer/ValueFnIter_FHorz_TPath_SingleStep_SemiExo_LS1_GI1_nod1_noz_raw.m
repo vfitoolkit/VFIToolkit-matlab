@@ -52,7 +52,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         DiscountFactorParamsVec=0;
@@ -89,7 +89,7 @@ for reverse_j=0:N_j-1
         %% LAYER 1: the coarse max over the window, on the COARSE EV
         coarseindexes=reshape(loweredge_jd2,[1,1,N_a,N_semiz])+(0:1:2*n); % [1,nC,N_a,N_semiz], coarse indices, a singleton (d) first
         % Level 3 returns [1,N_aprime,N_a,N_semiz] (the single point d2_val in dim 1)
-        ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, a_grid(coarseindexes), a_grid, semiz_gridvals_J(:,:,jj), ReturnFnParamsVec,3);
+        ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, a_grid(coarseindexes), a_grid, semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,3);
         coarsez=coarseindexes+N_a*shiftdim((0:1:N_semiz-1),-2);
         entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*EV_d2(coarsez);
         [~,offset1]=max(entireRHS1,[],2);                              % [1,1,N_a,N_semiz]
@@ -102,7 +102,7 @@ for reverse_j=0:N_j-1
         %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint
         midpoint=loweredge_jd2+min(max(coarseoffset,1),2*n-1);         % [N_a,N_semiz]
         aprimeindexes=reshape(midpoint+(midpoint-1)*n2short,[1,1,N_a,N_semiz])+(-n2short-1:1:1+n2short); % [1,n2long,N_a,N_semiz]
-        ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, aprime_grid(aprimeindexes), a_grid, semiz_gridvals_J(:,:,jj), ReturnFnParamsVec,3);
+        ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, aprime_grid(aprimeindexes), a_grid, semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,3);
         aprimez=aprimeindexes+n2aprime*shiftdim((0:1:N_semiz-1),-2);
         % Discounting applied AFTER the gather, the same order the GI raw uses
         entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*EVinterp_d2(aprimez);

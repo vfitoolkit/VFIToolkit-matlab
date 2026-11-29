@@ -39,7 +39,7 @@ while currdist>vfoptions.tolerance
             jj=N_j-reverse_j;
 
             % Create a vector containing all the return function parameters (in order)
-            ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+            ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
             DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
 
             if fieldexists_pi_z_J==1
@@ -68,7 +68,7 @@ while currdist>vfoptions.tolerance
 
             if vfoptions.lowmemory==0
 
-                ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_grid, ReturnFnParamsVec,0);
+                ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_grid, ReturnFnParamsCell,0);
                 %        FmatrixKron_j=reshape(FmatrixFn_j(j),[N_d,N_a,N_z]);
                 %        Phi_aprimeKron=Phi_aprimeKronFn_j(j);
                 for z_c=1:N_z
@@ -295,7 +295,7 @@ while currdist>vfoptions.tolerance
                 EVpre=V(:,:,jj+1);
             end
 
-            ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d, n_a, n_z, d_grid, a_grid, z_grid,ReturnFnParamsVec);
+            ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d, n_a, n_z, d_grid, a_grid, z_grid,ReturnFnParamsCell);
             EV=zeros(N_d*N_z,N_z,'gpuArray');
             for zprime_c=1:N_z
                 EV(:,zprime_c)=EVpre(Phi_aprimeMatrix(:,zprime_c)*ones(1,N_z),zprime_c); %(d,z')
@@ -373,7 +373,7 @@ while currdist>vfoptions.tolerance
             end
 
             if vfoptions.lowmemory==0
-                ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d, n_a, n_z, d_grid, a_grid, z_grid,ReturnFnParamsVec);
+                ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_d, n_a, n_z, d_grid, a_grid, z_grid,ReturnFnParamsCell);
                 EV=zeros(N_d*N_z,N_z,'gpuArray');
                 for zprime_c=1:N_z % This can likely be improved
                     EV(:,zprime_c)=EVpre(Phi_aprimeMatrix(:)*ones(1,N_z),zprime_c); %(d,z')
@@ -402,7 +402,7 @@ while currdist>vfoptions.tolerance
 
                 for z_c=1:N_z % Can probably eliminate this loop and replace with a matrix multiplication operation thereby making it faster
                     z_val=z_gridvals(z_c,:);
-                    ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_z, d_gridvals, a_grid, z_val, ReturnFnParamsVec,0);
+                    ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_z, d_gridvals, a_grid, z_val, ReturnFnParamsCell,0);
 
                     entireRHS=ReturnMatrix_z+beta*EV(:,z_c)*ones(1,N_a,1,'gpuArray');
 

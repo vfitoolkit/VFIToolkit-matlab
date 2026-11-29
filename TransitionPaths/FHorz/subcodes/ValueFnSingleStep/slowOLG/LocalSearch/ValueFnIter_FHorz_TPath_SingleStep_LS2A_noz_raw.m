@@ -48,7 +48,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         % terminal age has no continuation in TPath
@@ -69,7 +69,7 @@ for reverse_j=0:N_j-1
     %% Return matrix on the window only
     % DC2A_noz level 2, as GI2A_noz's second layer: a1prime values per (d,a2prime,a1,a2), a2prime the full
     % a2_grid; returns [N_d*(2n+1)*N_a2,N_a]
-    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_noz(ReturnFn,n_d,d_gridvals,a1_grid(a1primeindexes),a2_grid,a1_grid,a2_grid,ReturnFnParamsVec,2,0);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_noz(ReturnFn,n_d,d_gridvals,a1_grid(a1primeindexes),a2_grid,a1_grid,a2_grid,ReturnFnParamsCell,2,0);
 
     aprimez=a1primeindexes+N_a1*a2ind; % linear index into DiscountedEV, which is [N_a1,N_a2]
     entireRHS=reshape(ReturnMatrix,[N_d,2*n+1,N_a2,N_a])+reshape(DiscountedEV(aprimez),[N_d,2*n+1,N_a2,N_a]);

@@ -51,7 +51,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         % terminal age has no continuation in TPath
@@ -76,7 +76,7 @@ for reverse_j=0:N_j-1
     %% LAYER 1: the coarse max over the window, on the COARSE EV
     coarseindexes=shiftdim(loweredge_j,-1)+(0:1:2*n)'; % [nC,N_a,N_e], coarse indices
     % No z, so e is passed in the place of z, as the unrestricted GI raw does
-    ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_e,a_grid(coarseindexes),a_grid,e_gridvals_J(:,:,jj),ReturnFnParamsVec,2);
+    ReturnMatrix1=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_e,a_grid(coarseindexes),a_grid,e_gridvals_J(:,:,jj),ReturnFnParamsCell,2);
     % EV does not depend on e, so the coarse index is the linear index into EV, [N_a,1]
     entireRHS1=ReturnMatrix1+DiscountFactorParamsVec*reshape(EV(coarseindexes(:)),[nC,N_a,N_e]);
     [~,maxindex1]=max(entireRHS1,[],1);
@@ -89,7 +89,7 @@ for reverse_j=0:N_j-1
     %% LAYER 2: the interpolation layer, one coarse cell either side of the clamped midpoint
     midpoint=loweredge_j+min(max(coarseoffset,1),2*n-1); % [N_a,N_e]
     aprimeindexes=shiftdim(midpoint+(midpoint-1)*n2short,-1)+(-n2short-1:1:1+n2short)'; % [n2long,N_a,N_e]
-    ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_e,aprime_grid(aprimeindexes),a_grid,e_gridvals_J(:,:,jj),ReturnFnParamsVec,2);
+    ReturnMatrix2=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn,n_e,aprime_grid(aprimeindexes),a_grid,e_gridvals_J(:,:,jj),ReturnFnParamsCell,2);
     % Discounting applied AFTER the gather, the same order the GI raw uses
     entireRHS2=ReturnMatrix2+DiscountFactorParamsVec*reshape(EVinterp(aprimeindexes(:)),[n2long,N_a,N_e]);
     [Vtemp,maxindexL2]=max(entireRHS2,[],1);

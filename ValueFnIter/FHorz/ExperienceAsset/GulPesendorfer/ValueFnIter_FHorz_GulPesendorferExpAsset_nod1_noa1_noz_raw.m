@@ -21,13 +21,13 @@ a2_gridvals=CreateGridvals(n_a2,a2_grid,1); % the CreateReturnFnMatrix_Case2_Dis
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,N_j);
-TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
+TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_gridvals, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
-    TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_noz(TemptationFn,n_d2, n_a2, d2_gridvals, a2_gridvals, TemptationFnParamsVec); % with only the experience asset, can just use Case2 command
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_gridvals, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
+    TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_noz(TemptationFn,n_d2, n_a2, d2_gridvals, a2_gridvals, TemptationFnParamsCell); % with only the experience asset, can just use Case2 command
     MostTempting=max(TemptationMatrix,[],1);
     MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
     entireRHS=ReturnMatrix+TemptationMatrix;
@@ -93,8 +93,8 @@ else
     end
     EV(isnan(EV))=0; % NaN from 0*(-Inf) at skipinterp positions; treat as zero contribution
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_gridvals, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
-    TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_noz(TemptationFn,n_d2, n_a2, d2_gridvals, a2_gridvals, TemptationFnParamsVec); % with only the experience asset, can just use Case2 command
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_gridvals, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
+    TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_noz(TemptationFn,n_d2, n_a2, d2_gridvals, a2_gridvals, TemptationFnParamsCell); % with only the experience asset, can just use Case2 command
     MostTempting=max(TemptationMatrix,[],1);
     MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
 
@@ -118,8 +118,8 @@ for reverse_j=1:N_j-1
 
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
@@ -174,8 +174,8 @@ for reverse_j=1:N_j-1
     end
     EV(isnan(EV))=0; % NaN from 0*(-Inf) at skipinterp positions; treat as zero contribution
 
-    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_gridvals, ReturnFnParamsVec); % with only the experience asset, can just use Case2 command
-    TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_noz(TemptationFn,n_d2, n_a2, d2_gridvals, a2_gridvals, TemptationFnParamsVec); % with only the experience asset, can just use Case2 command
+    ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_noz(ReturnFn,n_d2, n_a2, d2_gridvals, a2_gridvals, ReturnFnParamsCell); % with only the experience asset, can just use Case2 command
+    TemptationMatrix=CreateReturnFnMatrix_Case2_Disc_noz(TemptationFn,n_d2, n_a2, d2_gridvals, a2_gridvals, TemptationFnParamsCell); % with only the experience asset, can just use Case2 command
     MostTempting=max(TemptationMatrix,[],1);
     MostTempting(MostTempting==-Inf)=0; % a state where EVERY choice is infeasible leaves this -Inf: V there must be -Inf (as in the standard solver), not -Inf-(-Inf)=NaN
 

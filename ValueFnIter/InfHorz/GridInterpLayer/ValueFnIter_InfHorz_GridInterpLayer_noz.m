@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_InfHorz_GridInterpLayer_noz(V0, n_d, n_a, d_gridvals, a_grid, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions)
+function [V,Policy]=ValueFnIter_InfHorz_GridInterpLayer_noz(V0, n_d, n_a, d_gridvals, a_grid, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions)
 
 N_d=prod(n_d);
 
@@ -15,23 +15,23 @@ if vfoptions.preGI==0 % solve of rough grid, and then only consider +- a few apr
     if isscalar(n_a)
         if N_d==0
             if vfoptions.relativevfi==0
-                [V,Policy]=ValueFnIter_InfHorz_postGI_nod_noz_raw(V0, n_a,  a_grid, DiscountFactorParamsVec, ReturnFn, ReturnFnParamsVec, vfoptions);
+                [V,Policy]=ValueFnIter_InfHorz_postGI_nod_noz_raw(V0, n_a,  a_grid, DiscountFactorParamsVec, ReturnFn, ReturnFnParamsCell, vfoptions);
             else % endogenous VFI (relative VFI when there is no z)
-                [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_postGI_nod_noz_raw(V0, n_a,  a_grid, DiscountFactorParamsVec, ReturnFn, ReturnFnParamsVec, vfoptions);
+                [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_postGI_nod_noz_raw(V0, n_a,  a_grid, DiscountFactorParamsVec, ReturnFn, ReturnFnParamsCell, vfoptions);
             end
         else % N_d
             if vfoptions.relativevfi==0
-                [V,Policy]=ValueFnIter_InfHorz_Refine_postGI_noz_raw(V0, n_d, n_a, d_gridvals, a_grid, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions);
+                [V,Policy]=ValueFnIter_InfHorz_Refine_postGI_noz_raw(V0, n_d, n_a, d_gridvals, a_grid, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions);
             else % endogenous VFI (relative VFI when there is no z)
-                [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_Refine_postGI_noz_raw(V0, n_d, n_a, d_gridvals, a_grid, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions);
+                [V,Policy]=ValueFnIter_InfHorz_RelativeVFI_Refine_postGI_noz_raw(V0, n_d, n_a, d_gridvals, a_grid, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions);
             end
         end
     else
         error('NOT YET implemented')
         % if N_d==0
-        %     [V,Policy]=ValueFnIter_InfHorz_postGI2A_nod_noz_raw(V0, n_a, n_z,  a_grid, z_gridvals, pi_z, DiscountFactorParamsVec, ReturnFn, ReturnFnParamsVec, vfoptions);
+        %     [V,Policy]=ValueFnIter_InfHorz_postGI2A_nod_noz_raw(V0, n_a, n_z,  a_grid, z_gridvals, pi_z, DiscountFactorParamsVec, ReturnFn, ReturnFnParamsCell, vfoptions);
         % else % N_d
-        %     [V,Policy]=ValueFnIter_InfHorz_Refine_postGI2A_noz_raw(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsVec, vfoptions);
+        %     [V,Policy]=ValueFnIter_InfHorz_Refine_postGI2A_noz_raw(V0, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions);
         % end
     end
 end

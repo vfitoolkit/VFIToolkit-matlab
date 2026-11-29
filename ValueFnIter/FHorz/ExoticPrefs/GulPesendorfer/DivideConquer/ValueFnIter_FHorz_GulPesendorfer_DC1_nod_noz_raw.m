@@ -19,15 +19,15 @@ level1ii=round(linspace(1,n_a,vfoptions.level1n));
 %% j=N_j
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames, N_j);
-TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames, N_j);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames, N_j);
+TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames, N_j);
 
 if ~isfield(vfoptions,'V_Jplus1')
 
     % n-Monotonicity
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsVec);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsCell);
 
-    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(level1ii), TemptationFnParamsVec);
+    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(level1ii), TemptationFnParamsCell);
     MostTempting1=max(TemptationMatrix_ii,[],1); % full aprime grid at the level-1 stations
 
     entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii;
@@ -41,10 +41,10 @@ if ~isfield(vfoptions,'V_Jplus1')
     for ii=1:(vfoptions.level1n-1)
         curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
         % Most-tempting term over the FULL aprime grid for these a (never just the window)
-        TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(curraindex), TemptationFnParamsVec);
+        TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(curraindex), TemptationFnParamsCell);
         MostTempting_ii=max(TemptationMatrix_full,[],1);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsVec);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), TemptationFnParamsVec);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsCell);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), TemptationFnParamsCell);
         entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii;
         [Vtempii,maxindex]=max(entireRHS_ii,[],1);
         V(curraindex,N_j)=shiftdim(Vtempii-MostTempting_ii,1);
@@ -58,8 +58,8 @@ else
     EV=reshape(vfoptions.V_Jplus1,[N_a,1]); % Using V_Jplus1
 
     % n-Monotonicity
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsVec);
-    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(level1ii), TemptationFnParamsVec);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsCell);
+    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(level1ii), TemptationFnParamsCell);
     MostTempting1=max(TemptationMatrix_ii,[],1); % full aprime grid at the level-1 stations
 
     entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountFactorParamsVec*EV;
@@ -72,10 +72,10 @@ else
     for ii=1:(vfoptions.level1n-1)
         curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
         % Most-tempting term over the FULL aprime grid for these a (never just the window)
-        TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(curraindex), TemptationFnParamsVec);
+        TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(curraindex), TemptationFnParamsCell);
         MostTempting_ii=max(TemptationMatrix_full,[],1);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsVec);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), TemptationFnParamsVec);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsCell);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), TemptationFnParamsCell);
         entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountFactorParamsVec*EV(maxindex1(ii):maxindex1(ii+1));
         [Vtempii,maxindex]=max(entireRHS_ii,[],1);
         V(curraindex,N_j)=shiftdim(Vtempii-MostTempting_ii,1);
@@ -94,16 +94,16 @@ for reverse_j=1:N_j-1
     end
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
-    TemptationFnParamsVec=CreateVectorFromParams(Parameters, TemptationFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+    TemptationFnParamsCell=CreateCellFromParams(Parameters, TemptationFnParamNames,jj);
     DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
     DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 
     EV=V(:,jj+1);
 
     % n-Monotonicity
-    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsVec);
-    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(level1ii), TemptationFnParamsVec);
+    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid, a_grid(level1ii), ReturnFnParamsCell);
+    TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(level1ii), TemptationFnParamsCell);
     MostTempting1=max(TemptationMatrix_ii,[],1); % full aprime grid at the level-1 stations
 
     entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountFactorParamsVec*EV;
@@ -117,10 +117,10 @@ for reverse_j=1:N_j-1
     for ii=1:(vfoptions.level1n-1)
         curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
         % Most-tempting term over the FULL aprime grid for these a (never just the window)
-        TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(curraindex), TemptationFnParamsVec);
+        TemptationMatrix_full=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid, a_grid(curraindex), TemptationFnParamsCell);
         MostTempting_ii=max(TemptationMatrix_full,[],1);
-        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsVec);
-        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), TemptationFnParamsVec);
+        ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), ReturnFnParamsCell);
+        TemptationMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_noz(TemptationFn, a_grid(maxindex1(ii):maxindex1(ii+1)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), TemptationFnParamsCell);
         entireRHS_ii=ReturnMatrix_ii+TemptationMatrix_ii+DiscountFactorParamsVec*EV(maxindex1(ii):maxindex1(ii+1));
         [Vtempii,maxindex]=max(entireRHS_ii,[],1);
         V(curraindex,jj)=shiftdim(Vtempii-MostTempting_ii,1);

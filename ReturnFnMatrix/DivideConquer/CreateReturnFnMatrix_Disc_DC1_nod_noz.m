@@ -1,7 +1,6 @@
-function Fmatrix=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, aprime_grid, a_grid, ReturnFnParamsVec)
+function Fmatrix=CreateReturnFnMatrix_Disc_DC1_nod_noz(ReturnFn, aprime_grid, a_grid, ReturnFnParamsCell)
 % For divide and conquer, with l_a=1 and no d var and no z var
 
-ReturnFnParamsCell=num2cell(ReturnFnParamsVec)';
 
 % l_a=1; % (or else won't get here)
 

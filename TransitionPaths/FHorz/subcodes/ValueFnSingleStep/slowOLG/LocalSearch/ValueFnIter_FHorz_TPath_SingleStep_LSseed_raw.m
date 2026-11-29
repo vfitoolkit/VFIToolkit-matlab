@@ -35,7 +35,7 @@ for reverse_j=0:N_j-1
     jj=N_j-reverse_j;
 
     % Create a vector containing all the return function parameters (in order)
-    ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames,jj);
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
 
     if jj==N_j
         % terminal age has no continuation in TPath
@@ -58,7 +58,7 @@ for reverse_j=0:N_j-1
 
     % Level 1 keeps d and aprime in separate dimensions, (d,aprime,a,z), which is what the per-d max
     % below needs. EV depends on aprime, dimension 2, so it broadcasts as shiftdim(EV,-1).
-    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals_J(:,:,jj), ReturnFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals_J(:,:,jj), ReturnFnParamsCell,1);
     entireRHS=ReturnMatrix+shiftdim(DiscountedEV,-1);
 
     % Two maxima. The first is over aprime FOR EACH d and is the whole point of this raw.

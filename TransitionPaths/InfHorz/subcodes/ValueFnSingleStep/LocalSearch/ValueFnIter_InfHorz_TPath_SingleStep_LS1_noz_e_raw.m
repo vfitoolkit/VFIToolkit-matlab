@@ -17,7 +17,7 @@ n=vfoptions.nlocalsearch;
 aprimeReferencePolicy=reshape(aprimeReferencePolicy,[N_d,N_a,N_e]);
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -35,7 +35,7 @@ DiscountedEV=DiscountFactorParamsVec*EV;
 %% Return matrix on the window only
 % e plays the role of z: Level 3 of CreateReturnFnMatrix_Disc_DC1 is what LS1_raw uses, 'Level 2 inputs with Level 1
 % outputs', [N_d,N_aprime,N_a,N_e] with N_aprime from the second dimension and d and aprime not folded
-ReturnMatrix=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d, n_e, d_gridvals, a_grid(aprimeindexes), a_grid, e_gridvals, ReturnFnParamsVec,3);
+ReturnMatrix=CreateReturnFnMatrix_Disc_DC1(ReturnFn, n_d, n_e, d_gridvals, a_grid(aprimeindexes), a_grid, e_gridvals, ReturnFnParamsCell,3);
 
 entireRHS=ReturnMatrix+DiscountedEV(aprimeindexes); % EV does not depend on e, so no e offset
 

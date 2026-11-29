@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_InfHorz_Refine(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsVec,DiscountFactorParamsVec,vfoptions)
+function [V,Policy]=ValueFnIter_InfHorz_Refine(V0,n_d,n_a,n_z,d_gridvals,a_grid,z_gridvals,pi_z,ReturnFn,ReturnFnParamsCell,DiscountFactorParamsVec,vfoptions)
 % When using refinement, lowmemory is implemented in the first state (return fn) but not the second (the actual iteration).
 
 N_a=prod(n_a);
@@ -11,7 +11,7 @@ if N_z==0 && N_e==0
     % Since the return function is independent of time creating it once and
     % then using it every iteration is good for speed, but it does use a lot of memory.
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsVec,1);
+    ReturnMatrix=CreateReturnFnMatrix_Disc_noz(ReturnFn, n_d, n_a, d_gridvals, a_grid, ReturnFnParamsCell,1);
 
     % For refinement, now we solve for d*(aprime,a,z) that maximizes the ReturnFn
     if n_d(1)>0
@@ -69,7 +69,7 @@ elseif N_z>0 && N_e==0
     % lot of memory.
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsVec,1);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsCell,1);
 
         % For refinement, now we solve for d*(aprime,a,z) that maximizes the ReturnFn
         if n_d(1)>0
@@ -84,7 +84,7 @@ elseif N_z>0 && N_e==0
         special_n_z=ones(1,l_z,'gpuArray');
         for z_c=1:N_z
             zvals=z_gridvals(z_c,:);
-            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn,n_d, n_a, special_n_z,d_gridvals, a_grid, zvals,ReturnFnParamsVec,1); % the 1 at the end is to output for refine
+            ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn,n_d, n_a, special_n_z,d_gridvals, a_grid, zvals,ReturnFnParamsCell,1); % the 1 at the end is to output for refine
             [ReturnMatrix_z,dstar_z]=max(ReturnMatrix_z,[],1); % solve for dstar
             ReturnMatrix(:,:,z_c)=shiftdim(ReturnMatrix_z,1);
             dstar(:,:,z_c)=shiftdim(dstar_z,1);
@@ -142,7 +142,7 @@ elseif N_z==0 && N_e>0
     % Because no z, can treat e like z for creating the return fn matrix
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, vfoptions.n_e, d_gridvals, a_grid, vfoptions.e_gridvals, ReturnFnParamsVec,1);
+        ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, vfoptions.n_e, d_gridvals, a_grid, vfoptions.e_gridvals, ReturnFnParamsCell,1);
 
         % For refinement, now we solve for d*(aprime,a,e) that maximizes the ReturnFn
         if n_d(1)>0
@@ -157,7 +157,7 @@ elseif N_z==0 && N_e>0
         special_n_e=ones(1,l_e);
         for e_c=1:N_e
             evals=vfoptions.e_gridvals(e_c,:);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn,n_d, n_a, special_n_e,d_gridvals, a_grid, evals,ReturnFnParamsVec,1); % the 1 at the end is to output for refine
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc(ReturnFn,n_d, n_a, special_n_e,d_gridvals, a_grid, evals,ReturnFnParamsCell,1); % the 1 at the end is to output for refine
             [ReturnMatrix_e,dstar_e]=max(ReturnMatrix_e,[],1); % solve for dstar
             ReturnMatrix(:,:,e_c)=shiftdim(ReturnMatrix_e,1);
             dstar(:,:,e_c)=shiftdim(dstar_e,1);
@@ -214,7 +214,7 @@ elseif N_z>0 && N_e>0
     % lot of memory.
 
     if vfoptions.lowmemory==0
-        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, vfoptions.n_e, d_gridvals, a_grid, z_gridvals, vfoptions.e_gridvals, ReturnFnParamsVec,1);
+        ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, vfoptions.n_e, d_gridvals, a_grid, z_gridvals, vfoptions.e_gridvals, ReturnFnParamsCell,1);
 
         % For refinement, now we solve for d*(aprime,a,z,e) that maximizes the ReturnFn
         if n_d(1)>0
@@ -229,7 +229,7 @@ elseif N_z>0 && N_e>0
         special_n_e=ones(1,l_e);
         for e_c=1:N_e
             evals=vfoptions.e_gridvals(e_c,:);
-            ReturnMatrix_e=CreateReturnFnMatrix_Disc_e(ReturnFn,n_d, n_a, n_z, special_n_e,d_gridvals, a_grid, z_gridvals, evals,ReturnFnParamsVec,1); % the 1 at the end is to output for refine
+            ReturnMatrix_e=CreateReturnFnMatrix_Disc_e(ReturnFn,n_d, n_a, n_z, special_n_e,d_gridvals, a_grid, z_gridvals, evals,ReturnFnParamsCell,1); % the 1 at the end is to output for refine
             [ReturnMatrix_e,dstar_e]=max(ReturnMatrix_e,[],1); % solve for dstar
             ReturnMatrix(:,:,:,e_c)=shiftdim(ReturnMatrix_e,1);
             dstar(:,:,:,e_c)=shiftdim(dstar_e,1);
@@ -246,7 +246,7 @@ elseif N_z>0 && N_e>0
             zvals=z_gridvals(z_c,:);
             for e_c=1:N_e
                 evals=vfoptions.e_gridvals(e_c,:);
-                ReturnMatrix_ze=CreateReturnFnMatrix_Disc_e(ReturnFn,n_d, n_a, special_n_z, special_n_e,d_gridvals, a_grid, zvals, evals,ReturnFnParamsVec,1); % the 1 at the end is to output for refine
+                ReturnMatrix_ze=CreateReturnFnMatrix_Disc_e(ReturnFn,n_d, n_a, special_n_z, special_n_e,d_gridvals, a_grid, zvals, evals,ReturnFnParamsCell,1); % the 1 at the end is to output for refine
                 [ReturnMatrix_ze,dstar_ze]=max(ReturnMatrix_ze,[],1); % solve for dstar
                 ReturnMatrix(:,:,z_c,e_c)=shiftdim(ReturnMatrix_ze,1);
                 dstar(:,:,z_c,e_c)=shiftdim(dstar_ze,1);

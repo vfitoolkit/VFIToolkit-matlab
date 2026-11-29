@@ -19,7 +19,7 @@ if vfoptions.lowmemory>1
 end
 
 % Create a vector containing all the return function parameters (in order)
-ReturnFnParamsVec=CreateVectorFromParams(Parameters, ReturnFnParamNames);
+ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames);
 
 DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames);
 DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
@@ -36,7 +36,7 @@ DiscountedEV=DiscountFactorParamsVec*EV; % [N_a,1,N_z]
 
 if vfoptions.lowmemory==0
 
-    ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, 0, n_a, n_z, n_e, [], a_grid, z_gridvals, e_gridvals, ReturnFnParamsVec,0); % [N_a,N_a,N_z,N_e], aprime-by-a-by-z-by-e
+    ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, 0, n_a, n_z, n_e, [], a_grid, z_gridvals, e_gridvals, ReturnFnParamsCell,0); % [N_a,N_a,N_z,N_e], aprime-by-a-by-z-by-e
 
     entireRHS=ReturnMatrix+DiscountedEV; % aprime-by-a-by-z-by-e (DiscountedEV autoexpands over a and e)
 
@@ -48,7 +48,7 @@ if vfoptions.lowmemory==0
 elseif vfoptions.lowmemory==1
     for e_c=1:N_e
         e_val=e_gridvals(e_c,:);
-        ReturnMatrix_e=CreateReturnFnMatrix_Disc_e(ReturnFn, 0, n_a, n_z, special_n_e, [], a_grid, z_gridvals, e_val, ReturnFnParamsVec,0); % [N_a,N_a,N_z], aprime-by-a-by-z
+        ReturnMatrix_e=CreateReturnFnMatrix_Disc_e(ReturnFn, 0, n_a, n_z, special_n_e, [], a_grid, z_gridvals, e_val, ReturnFnParamsCell,0); % [N_a,N_a,N_z], aprime-by-a-by-z
 
         entireRHS_e=ReturnMatrix_e+DiscountedEV; % aprime-by-a-by-z (DiscountedEV autoexpands over a)
 
@@ -64,7 +64,7 @@ elseif vfoptions.lowmemory==2
         DiscountedEV_z=DiscountedEV(:,1,z_c); % [N_a,1]
         for e_c=1:N_e
             e_val=e_gridvals(e_c,:);
-            ReturnMatrix_ze=CreateReturnFnMatrix_Disc_e(ReturnFn, 0, n_a, special_n_z, special_n_e, [], a_grid, z_val, e_val, ReturnFnParamsVec,0); % [N_a,N_a], aprime-by-a
+            ReturnMatrix_ze=CreateReturnFnMatrix_Disc_e(ReturnFn, 0, n_a, special_n_z, special_n_e, [], a_grid, z_val, e_val, ReturnFnParamsCell,0); % [N_a,N_a], aprime-by-a
 
             entireRHS_ze=ReturnMatrix_ze+DiscountedEV_z; % aprime-by-a (DiscountedEV_z autoexpands over a)
 
