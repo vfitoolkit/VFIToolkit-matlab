@@ -8,6 +8,8 @@ function CorrTransProbs=EvalFnOnAgentDist_AutoCorrTransProbs_InfHorz(StationaryD
 %                                   requested), reported under CorrTransProbs.(fnname).tperiodsK (the 1-period is always computed)
 %   simoptions.transprobquantiles=5: transition probabilities between quantile bins instead of between unique values
 %   simoptions.n_e, e_grid, pi_e: an iid e shock (kept apart from the markov z throughout)
+%   simoptions.inheritanceasset=1, with simoptions.aprimeFn, a_grid, d_grid, z_grid: an inheritance asset (the last
+%                                   endogenous state, a'=aprimeFn(d,z,zprime,...)); not with n_e, n_semiz or gridinterplayer
 %
 % Outputs:
 % Mean (as it has to be calculated anyway as an intermediate step to correlation)
@@ -89,6 +91,38 @@ else
     end
     if ~isfield(simoptions,'n_semiz')
         simoptions.n_semiz=0;
+    end
+end
+
+%% Inheritance asset: refuse what is not supported, and require what the branch below reads
+% (a' depends on (d,z,zprime) through simoptions.aprimeFn, as in StationaryDist_InfHorz_InheritAsset)
+if simoptions.inheritanceasset==1
+    if prod(simoptions.n_e)>0
+        error('EvalFnOnAgentDist_AutoCorrTransProbs_InfHorz: simoptions.n_e (iid e) is not supported with simoptions.inheritanceasset')
+    end
+    if prod(simoptions.n_semiz)>0
+        error('EvalFnOnAgentDist_AutoCorrTransProbs_InfHorz: simoptions.n_semiz (semi-exogenous states) is not supported with simoptions.inheritanceasset')
+    end
+    if simoptions.gridinterplayer==1
+        error('EvalFnOnAgentDist_AutoCorrTransProbs_InfHorz: simoptions.gridinterplayer is not supported with simoptions.inheritanceasset')
+    end
+    if prod(n_z)==0
+        error('EvalFnOnAgentDist_AutoCorrTransProbs_InfHorz: simoptions.inheritanceasset requires z (aprimeFn takes (d,z,zprime))')
+    end
+    if length(n_a)>3
+        error('EvalFnOnAgentDist_AutoCorrTransProbs_InfHorz: simoptions.inheritanceasset is not implemented with length(n_a)>3')
+    end
+    if ~isfield(simoptions,'aprimeFn')
+        error('To use an inheritance asset you must define simoptions.aprimeFn')
+    end
+    if ~isfield(simoptions,'a_grid')
+        error('To use an inheritance asset you must define simoptions.a_grid')
+    end
+    if ~isfield(simoptions,'d_grid')
+        error('To use an inheritance asset you must define simoptions.d_grid')
+    end
+    if ~isfield(simoptions,'z_grid')
+        error('To use an inheritance asset you must define simoptions.z_grid')
     end
 end
 
@@ -266,6 +300,50 @@ N_zr=max(N_z,1);
 N_er=max(N_e,1);
 N_semizr=max(N_semiz,1);
 Policy=reshape(Policy,[size(Policy,1),N_a,N_ze_reshape]);
+if simoptions.inheritanceasset==1
+    % With an inheritance asset Policy holds d (and a1prime when there are other assets, the
+    % inheritance asset is the last); a2prime is simoptions.aprimeFn(d2,z,zprime,...), so a' depends on
+    % z' and the policy step and the shock step cannot be separated. Gammatranspose is instead the
+    % whole one-period kernel from (a,z) to (a',z'): weight pi_z(z,z')*prob at the lower a2' point
+    % and pi_z(z,z')*(1-prob) at the upper one, and the z step below is skipped. [The transition is
+    % built as in StationaryDist_InfHorz_InheritAsset.] No e, semiz or grid interpolation layer
+    % (refused at the top).
+    if isscalar(n_a)
+        n_a1=0;
+        N_a1=1; % the step in the combined a index from one a2 point to the next
+    else
+        n_a1=n_a(1:end-1);
+        N_a1=prod(n_a1);
+    end
+    n_a2=n_a(end); % the inheritance asset
+    a2_grid=simoptions.a_grid(sum(n_a1)+1:end);
+    l_z=length(n_z);
+    % aprimeFnParamNames are the inputs after (d2,z,zprime)
+    temp=getAnonymousFnInputNames(simoptions.aprimeFn);
+    if length(temp)>(1+2*l_z)
+        aprimeFnParamNames={temp{1+2*l_z+1:end}};
+    else
+        aprimeFnParamNames={};
+    end
+    aprimeFnParamsVec=CreateVectorFromParams(Parameters,aprimeFnParamNames);
+    z_gridvals_inherit=CreateGridvals(n_z,simoptions.z_grid,1);
+    whichisdforinheritasset=length(n_d); % the decision variable that determines the inheritance asset is the last one
+    [a2primeIndexes,a2primeProbs]=CreateaprimePolicyInheritanceAsset(Policy,simoptions.aprimeFn,whichisdforinheritasset,n_d,n_a1,n_a2,n_z,n_z,gpuArray(simoptions.d_grid),a2_grid,gpuArray(z_gridvals_inherit),gpuArray(z_gridvals_inherit),aprimeFnParamsVec);
+    % a2primeIndexes is the lower a2' point and a2primeProbs its probability, both [N_a,N_z,N_zprime]
+    if l_a==1 % just the inheritance asset
+        Policy_aprimelower=a2primeIndexes;
+    elseif l_a==2 % one other asset, then the inheritance asset
+        Policy_aprimelower=reshape(Policy(l_d+1,:,:),[N_a,N_z])+n_a(1)*(a2primeIndexes-1);
+    elseif l_a==3 % two other assets, then the inheritance asset
+        Policy_aprimelower=reshape(Policy(l_d+1,:,:),[N_a,N_z])+n_a(1)*(reshape(Policy(l_d+2,:,:),[N_a,N_z])-1)+n_a(1)*n_a(2)*(a2primeIndexes-1);
+    end
+    % the upper a2' point is one a2 step up, which in the combined a index is N_a1
+    rowlower=Policy_aprimelower+N_a*shiftdim(gpuArray(0:1:N_z-1),-1); % [N_a,N_z,N_zprime], index of (a',z')
+    colindex=repmat(gpuArray(reshape((1:1:N_states)',[N_a,N_z])),1,1,N_z); % [N_a,N_z,N_zprime], index of (a,z)
+    problower=shiftdim(gpuArray(pi_z),-1).*a2primeProbs; % [N_a,N_z,N_zprime], pi_z(z,zprime)*prob
+    probupper=shiftdim(gpuArray(pi_z),-1).*(1-a2primeProbs);
+    Gammatranspose=sparse([reshape(rowlower,[],1);reshape(rowlower+N_a1,[],1)],[reshape(colindex,[],1);reshape(colindex,[],1)],[reshape(problower,[],1);reshape(probupper,[],1)],N_a*N_z,N_states); % sparse gpuArray (sparse() drops the zero probabilities)
+else
 if l_a==1
     Policy_aprime=shiftdim(Policy(l_d+1,:,:),1);
 elseif l_a==2
@@ -319,6 +397,7 @@ elseif simoptions.gridinterplayer==1
     Gammatranspose=sparse([reshape(Policy_aprimez,[],1);reshape(Policy_aprimez,[],1)+1],gpuArray(repmat((1:1:N_states)',2,1)),[1-probupper;probupper],N_a*N_zr,N_states); % sparse gpuArray
 end
 end
+end % simoptions.inheritanceasset
 if N_z>0
     pi_z_gpu=gpuArray(pi_z);
 end
@@ -429,8 +508,8 @@ for fc=1:maxfnchunk:length(fnwanted)
     for kk=1:maxhorizon
         if ncols>0
             % Tan step: one period forward, all the measures as columns
-            temp=Gammatranspose*propagated; % policy step: now over (a',z)
-            if N_z>0
+            temp=Gammatranspose*propagated; % policy step: now over (a',z) [with an inheritance asset, the whole step: now over (a',z')]
+            if N_z>0 && simoptions.inheritanceasset==0
                 temp=reshape(pagemtimes(reshape(temp,[N_a*N_semizr,N_zr,ncols]),pi_z_gpu),[N_a*N_semizr*N_zr,ncols]); % z step, every column at once
             end
             if N_e>0
@@ -517,8 +596,8 @@ for fc=1:maxfnchunk:length(fnwanted)
                 temp=zeros(N_states,b2-b1+1,'gpuArray'); % the origin bins' masses, one column each
                 temp(gpuArray(inblock+N_states*(indexes(inblock)-b1)))=gpuArray(dist_cpu(inblock));
                 for kk=1:maxhorizon
-                    temp=Gammatranspose*temp;
-                    if N_z>0
+                    temp=Gammatranspose*temp; % [with an inheritance asset, the whole step to (a',z')]
+                    if N_z>0 && simoptions.inheritanceasset==0
                         temp=reshape(pagemtimes(reshape(temp,[N_a*N_semizr,N_zr,b2-b1+1]),pi_z_gpu),[N_a*N_semizr*N_zr,b2-b1+1]);
                     end
                     if N_e>0
