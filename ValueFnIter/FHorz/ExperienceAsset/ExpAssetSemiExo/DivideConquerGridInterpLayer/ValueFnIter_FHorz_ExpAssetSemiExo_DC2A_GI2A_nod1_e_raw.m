@@ -431,13 +431,12 @@ else
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
             EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
-            DiscountedEVinterp=permute(interp1(a1_grid,permute(DiscountedEV,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             for z_c=1:N_z
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
                 z_val=bothz_gridvals_J(zind,:,N_j);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,:,:,zind);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,:,:,zind);
+                DiscountedEVinterp_z=permute(interp1(a1_grid,permute(DiscountedEV(:,:,:,:,:,:,zind),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
                     % n-Monotonicity to find the midpoint (divide-and-conquer over a1)
@@ -502,12 +501,11 @@ else
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
             EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
-            DiscountedEVinterp=permute(interp1(a1_grid,permute(DiscountedEV,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,:,:,z_c);
+                DiscountedEVinterp_z=permute(interp1(a1_grid,permute(DiscountedEV(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
                     % n-Monotonicity to find the midpoint (divide-and-conquer over a1)
@@ -745,13 +743,12 @@ for reverse_j=1:N_j-1
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
             EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
-            DiscountedEVinterp=permute(interp1(a1_grid,permute(DiscountedEV,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             for z_c=1:N_z
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
                 z_val=bothz_gridvals_J(zind,:,jj);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,:,:,zind);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,:,:,zind);
+                DiscountedEVinterp_z=permute(interp1(a1_grid,permute(DiscountedEV(:,:,:,:,:,:,zind),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
                     % n-Monotonicity to find the midpoint (divide-and-conquer over a1)
@@ -816,12 +813,11 @@ for reverse_j=1:N_j-1
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
             EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
             DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
-            DiscountedEVinterp=permute(interp1(a1_grid,permute(DiscountedEV,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,:,:,z_c);
+                DiscountedEVinterp_z=permute(interp1(a1_grid,permute(DiscountedEV(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
                     % n-Monotonicity to find the midpoint (divide-and-conquer over a1)

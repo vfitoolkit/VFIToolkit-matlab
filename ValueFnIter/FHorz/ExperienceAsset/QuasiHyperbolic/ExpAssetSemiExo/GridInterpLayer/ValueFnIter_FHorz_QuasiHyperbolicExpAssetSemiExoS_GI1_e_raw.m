@@ -463,17 +463,15 @@ else
             % EV is (d2,a1prime, a2,z)
 
             entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_bothz]); % undiscounted; beta/beta0beta applied at the use sites
-            % Interpolate EV over aprime_grid
-            entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_bothz]
 
-            entireEV=repelem(entireEV,N_d1,1,1,1,1);
-            entireEVinterp=repelem(entireEVinterp,N_d1,1,1,1,1);
 
             for z_c=1:N_z
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
                 z_val=bothz_gridvals_J(zind,:,N_j);
                 entireEV_z=entireEV(:,:,:,:,zind);
-                entireEVinterp_z=entireEVinterp(:,:,:,:,zind);
+                entireEV_z=repelem(entireEV_z,N_d1,1,1,1,1);
+                entireEVinterp_z=permute(interp1(a1_gridvals,permute(entireEV(:,:,:,:,zind),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
+                entireEVinterp_z=repelem(entireEVinterp_z,N_d1,1,1,1,1);
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
@@ -551,16 +549,14 @@ else
             % EV is (d2,a1prime, a2,z)
 
             entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_bothz]); % undiscounted; beta/beta0beta applied at the use sites
-            % Interpolate EV over aprime_grid
-            entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_bothz]
 
-            entireEV=repelem(entireEV,N_d1,1,1,1,1);
-            entireEVinterp=repelem(entireEVinterp,N_d1,1,1,1,1);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
                 entireEV_z=entireEV(:,:,:,:,z_c);
-                entireEVinterp_z=entireEVinterp(:,:,:,:,z_c);
+                entireEV_z=repelem(entireEV_z,N_d1,1,1,1,1);
+                entireEVinterp_z=permute(interp1(a1_gridvals,permute(entireEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
+                entireEVinterp_z=repelem(entireEVinterp_z,N_d1,1,1,1,1);
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
@@ -838,17 +834,15 @@ for reverse_j=1:N_j-1
             % EV is (d2,a1prime, a2,z)
 
             entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_bothz]); % undiscounted; beta/beta0beta applied at the use sites
-            % Interpolate EV over aprime_grid
-            entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_bothz]
 
-            entireEV=repelem(entireEV,N_d1,1,1,1,1);
-            entireEVinterp=repelem(entireEVinterp,N_d1,1,1,1,1);
 
             for z_c=1:N_z
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
                 z_val=bothz_gridvals_J(zind,:,jj);
                 entireEV_z=entireEV(:,:,:,:,zind);
-                entireEVinterp_z=entireEVinterp(:,:,:,:,zind);
+                entireEV_z=repelem(entireEV_z,N_d1,1,1,1,1);
+                entireEVinterp_z=permute(interp1(a1_gridvals,permute(entireEV(:,:,:,:,zind),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
+                entireEVinterp_z=repelem(entireEVinterp_z,N_d1,1,1,1,1);
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
@@ -926,16 +920,14 @@ for reverse_j=1:N_j-1
             % EV is (d2,a1prime, a2,z)
 
             entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_bothz]); % undiscounted; beta/beta0beta applied at the use sites
-            % Interpolate EV over aprime_grid
-            entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_bothz]
 
-            entireEV=repelem(entireEV,N_d1,1,1,1,1);
-            entireEVinterp=repelem(entireEVinterp,N_d1,1,1,1,1);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
                 entireEV_z=entireEV(:,:,:,:,z_c);
-                entireEVinterp_z=entireEVinterp(:,:,:,:,z_c);
+                entireEV_z=repelem(entireEV_z,N_d1,1,1,1,1);
+                entireEVinterp_z=permute(interp1(a1_gridvals,permute(entireEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
+                entireEVinterp_z=repelem(entireEVinterp_z,N_d1,1,1,1,1);
 
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);

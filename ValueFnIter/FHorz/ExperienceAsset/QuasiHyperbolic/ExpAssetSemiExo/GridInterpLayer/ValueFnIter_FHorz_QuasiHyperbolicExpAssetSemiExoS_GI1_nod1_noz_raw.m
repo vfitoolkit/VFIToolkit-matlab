@@ -260,13 +260,11 @@ else
             % entireEV is (d2,a1prime, a2,z)
 
             entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_semiz]); % undiscounted; beta/beta0beta applied at the use sites
-            % Interpolate EV over aprime_grid
-            entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_semiz]
 
             for z_c=1:N_semiz
                 z_val=semiz_gridvals_J(z_c,:,N_j);
                 entireEV_z=entireEV(:,:,:,:,z_c);
-                entireEVinterp_z=entireEVinterp(:,:,:,:,z_c);
+                entireEVinterp_z=permute(interp1(a1_gridvals,permute(entireEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_d3z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,[n_d2,1],n_a1,n_a1,n_a2,special_n_semiz, d23_gridvals_val, a1_gridvals, a1_gridvals, a2_gridvals, z_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
@@ -448,13 +446,11 @@ for reverse_j=1:N_j-1
             % entireEV is (d,a1prime, a2,z)
 
             entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_semiz]); % undiscounted; beta/beta0beta applied at the use sites
-            % Interpolate EV over aprime_grid
-            entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_semiz]
 
             for z_c=1:N_semiz
                 z_val=semiz_gridvals_J(z_c,:,jj);
                 entireEV_z=entireEV(:,:,:,:,z_c);
-                entireEVinterp_z=entireEVinterp(:,:,:,:,z_c);
+                entireEVinterp_z=permute(interp1(a1_gridvals,permute(entireEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_d3z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,[n_d2,1],n_a1,n_a1,n_a2,special_n_semiz, d23_gridvals_val, a1_gridvals, a1_gridvals, a2_gridvals, z_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
