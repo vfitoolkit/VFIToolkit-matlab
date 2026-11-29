@@ -3,7 +3,7 @@ function [V,Policy]=ValueFnIter_InfHorz_InheritAsset(V0,n_d1,n_d2,n_a1,n_a2,n_z,
 if isfield(vfoptions,'aprimeFn')
     aprimeFn=vfoptions.aprimeFn;
 else
-    error('To use an experience asset you must define vfoptions.aprimeFn')
+    error('To use an inheritance asset you must define vfoptions.aprimeFn')
 end
 
 % aprimeFnParamNames in same fashion
@@ -57,7 +57,7 @@ if N_e==0
             end
         else
             if N_z==0 % Use Refine for d1
-                error('Have not yet implemented: InfHorz, inheritanceasset, d1, no a1, z, no e')
+                error('Have not yet implemented: InfHorz, inheritanceasset, d1, no a1, no z, no e')
             else
                 [VKron, PolicyKron]=ValueFnIter_InfHorz_InheritAsset_noa1_raw(V0,n_d1,n_d2,n_a2,n_z, d_gridvals, d2_grid, a2_grid, z_gridvals, pi_z, ReturnFn, aprimeFn, DiscountFactorParamsVec, ReturnFnParamsCell, aprimeFnParamsVec, vfoptions);
             end

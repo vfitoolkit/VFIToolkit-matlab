@@ -89,7 +89,7 @@ end
 
 %%
 % Policy depends on zprime
-StationaryDist=StationaryDist_InfHorz_Iteration_zprime_nProbs_raw(StationaryDistKron,Policy_aprime,PolicyProbs,2,N_a,N_z,pi_z,simoptions); % zero is n_d, because we already converted Policy to only contain aprime
+StationaryDist=StationaryDist_InfHorz_Iteration_zprime_nProbs_raw(StationaryDistKron,Policy_aprime,PolicyProbs,2,N_a,N_z,pi_z,simoptions); % 2 is the number of a' points per state (lower and upper), as Policy has already been converted to aprime
 
 StationaryDist=gpuArray(StationaryDist); % move output to gpu
 
