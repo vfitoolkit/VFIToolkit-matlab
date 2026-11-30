@@ -255,12 +255,12 @@ else
     EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
     EV=reshape(EV,[N_a1,N_a2,1,1,N_z]); % will autoexand d in 1st-dim
-    % Interpolate EV over aprime_grid
-    EVinterp=interp1(a1_grid,EV,a1prime_grid);
-    EV=shiftdim(EV,-1); % will autoexand d in 1st-dim
-    EVinterp=shiftdim(EVinterp,-1); % will autoexand d in 1st-dim
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a1_grid,EV,a1prime_grid);
+        EV=shiftdim(EV,-1); % will autoexand d in 1st-dim
+        EVinterp=shiftdim(EVinterp,-1); % will autoexand d in 1st-dim
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, n_d, n_z, n_e, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0);
 
@@ -328,6 +328,10 @@ else
         Vunderbar(:,:,:,N_j)=Vhat(:,:,:,N_j)+(beta-beta0beta)*EV_at_policy;
 
     elseif vfoptions.lowmemory==1
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a1_grid,EV,a1prime_grid);
+        EV=shiftdim(EV,-1); % will autoexand d in 1st-dim
+        EVinterp=shiftdim(EVinterp,-1); % will autoexand d in 1st-dim
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
             % n-Monotonicity
@@ -400,8 +404,10 @@ else
     elseif vfoptions.lowmemory==2
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
-            EV_z=EV(:,:,:,:,:,z_c);
-            EVinterp_z=EVinterp(:,:,:,:,:,z_c);
+            EV_z=EV(:,:,:,:,z_c);
+            EV_z=shiftdim(EV_z,-1);
+            EVinterp_z=interp1(a1_grid,EV(:,:,:,:,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
+            EVinterp_z=shiftdim(EVinterp_z,-1);
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,N_j);
                 % n-Monotonicity
@@ -498,12 +504,12 @@ for reverse_j=1:N_j-1
     EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
     EV=reshape(EV,[N_a1,N_a2,1,1,N_z]); % will autoexand d in 1st-dim
-    % Interpolate EV over aprime_grid
-    EVinterp=interp1(a1_grid,EV,a1prime_grid);
-    EV=shiftdim(EV,-1); % will autoexand d in 1st-dim
-    EVinterp=shiftdim(EVinterp,-1); % will autoexand d in 1st-dim
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a1_grid,EV,a1prime_grid);
+        EV=shiftdim(EV,-1); % will autoexand d in 1st-dim
+        EVinterp=shiftdim(EVinterp,-1); % will autoexand d in 1st-dim
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, n_d, n_z, n_e, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,1,0);
 
@@ -571,6 +577,10 @@ for reverse_j=1:N_j-1
         Vunderbar(:,:,:,jj)=Vhat(:,:,:,jj)+(beta-beta0beta)*EV_at_policy;
 
     elseif vfoptions.lowmemory==1
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a1_grid,EV,a1prime_grid);
+        EV=shiftdim(EV,-1); % will autoexand d in 1st-dim
+        EVinterp=shiftdim(EVinterp,-1); % will autoexand d in 1st-dim
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
             % n-Monotonicity
@@ -643,8 +653,10 @@ for reverse_j=1:N_j-1
     elseif vfoptions.lowmemory==2
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
-            EV_z=EV(:,:,:,:,:,z_c);
-            EVinterp_z=EVinterp(:,:,:,:,:,z_c);
+            EV_z=EV(:,:,:,:,z_c);
+            EV_z=shiftdim(EV_z,-1);
+            EVinterp_z=interp1(a1_grid,EV(:,:,:,:,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
+            EVinterp_z=shiftdim(EVinterp_z,-1);
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);
                 % n-Monotonicity

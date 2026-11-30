@@ -193,10 +193,10 @@ else
     EV(EVinf*(pi_z_J(:,:,N_j)'>0)>0)=-Inf; % exact -Inf restoration
     EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
-    % Interpolate EV over aprime_grid
-    EVinterp=interp1(a_grid,EV,aprime_grid);
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a_grid,EV,aprime_grid);
         ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, n_e, d_gridvals, a_grid, z_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1);
         TemptationMatrix=CreateReturnFnMatrix_Disc_e(TemptationFn, n_d, n_a, n_z, n_e, d_gridvals, a_grid, z_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), TemptationFnParamsCell,1);
         % (d,aprime,a,z,e)
@@ -243,6 +243,8 @@ else
         Policy(3,:,:,:,N_j)=shiftdim(ceil(maxindexL2/N_d),-1); % aprimeL2ind
 
     elseif vfoptions.lowmemory==1
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a_grid,EV,aprime_grid);
 
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
@@ -296,7 +298,7 @@ else
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
             EV_z=EV(:,:,z_c);
-            EVinterp_z=EVinterp(:,:,z_c);
+            EVinterp_z=interp1(a_grid,EV(:,:,z_c),aprime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,N_j);
@@ -371,10 +373,10 @@ for reverse_j=1:N_j-1
     EV(EVinf*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
     EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
-    % Interpolate EV over aprime_grid
-    EVinterp=interp1(a_grid,EV,aprime_grid);
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a_grid,EV,aprime_grid);
         ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, n_e, d_gridvals, a_grid, z_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,1);
         TemptationMatrix=CreateReturnFnMatrix_Disc_e(TemptationFn, n_d, n_a, n_z, n_e, d_gridvals, a_grid, z_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), TemptationFnParamsCell,1);
         % (d,aprime,a,z,e)
@@ -421,6 +423,8 @@ for reverse_j=1:N_j-1
         Policy(3,:,:,:,jj)=shiftdim(ceil(maxindexL2/N_d),-1); % aprimeL2ind
 
     elseif vfoptions.lowmemory==1
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a_grid,EV,aprime_grid);
 
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
@@ -474,7 +478,7 @@ for reverse_j=1:N_j-1
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
             EV_z=EV(:,:,z_c);
-            EVinterp_z=EVinterp(:,:,z_c);
+            EVinterp_z=interp1(a_grid,EV(:,:,z_c),aprime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);

@@ -174,10 +174,10 @@ else
     % From here, can just use EV as normal
 
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp=min(interp1(a1_grid,DiscountFactorParamsVec*reshape(ambEV,[N_a1,N_a2,1,1,N_z,size(ambEV,4)]),a1prime_grid),[],6); % interpolate each prior's discounted EV over a1prime_grid (conditional on the prior), then take the worst case over the priors
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=min(interp1(a1_grid,DiscountFactorParamsVec*reshape(ambEV,[N_a1,N_a2,1,1,N_z,size(ambEV,4)]),a1prime_grid),[],6); % interpolate each prior's discounted EV over a1prime_grid (conditional on the prior), then take the worst case over the priors
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,1);
 
@@ -238,7 +238,7 @@ else
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
             DiscountedEV_z=DiscountedEV(:,:,1,1,z_c);
-            DiscountedEVinterp_z=DiscountedEVinterp(:,:,1,1,z_c);
+            DiscountedEVinterp_z=min(interp1(a1_grid,DiscountFactorParamsVec*reshape(ambEV(:,1,z_c,:),[N_a1,N_a2,1,1,1,size(ambEV,4)]),a1prime_grid(:)),[],6); % interpolate this shock only (lowmemory never holds every shock at once)
 
             % n-Monotonicity
             ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell,1);
@@ -330,10 +330,10 @@ for reverse_j=1:N_j-1
     % From here, can just use EV as normal
 
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp=min(interp1(a1_grid,DiscountFactorParamsVec*reshape(ambEV,[N_a1,N_a2,1,1,N_z,size(ambEV,4)]),a1prime_grid),[],6); % interpolate each prior's discounted EV over a1prime_grid (conditional on the prior), then take the worst case over the priors
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=min(interp1(a1_grid,DiscountFactorParamsVec*reshape(ambEV,[N_a1,N_a2,1,1,N_z,size(ambEV,4)]),a1prime_grid),[],6); % interpolate each prior's discounted EV over a1prime_grid (conditional on the prior), then take the worst case over the priors
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,jj), ReturnFnParamsCell,1);
 
@@ -394,7 +394,7 @@ for reverse_j=1:N_j-1
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
             DiscountedEV_z=DiscountedEV(:,:,1,1,z_c);
-            DiscountedEVinterp_z=DiscountedEVinterp(:,:,1,1,z_c);
+            DiscountedEVinterp_z=min(interp1(a1_grid,DiscountFactorParamsVec*reshape(ambEV(:,1,z_c,:),[N_a1,N_a2,1,1,1,size(ambEV,4)]),a1prime_grid(:)),[],6); % interpolate this shock only (lowmemory never holds every shock at once)
 
             % n-Monotonicity
             ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell,1);

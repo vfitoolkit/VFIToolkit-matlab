@@ -177,10 +177,10 @@ else
     EV=min(ambEV,[],4); % take the worst-case over the priors
     % From here, can just use EV as normal
 
-    % Interpolate over aprime_grid, conditional on the prior
-    EVinterp=min(interp1(a_grid,ambEV,aprime_grid'),[],4); % interpolate each prior's EV over aprime_grid, then take the worst case over the priors (the interpolation is conditional on the prior). Note: the transposed (column) query keeps the output orientation stable if ambEV ever collapses to a vector (interp1 returns the query's shape for vector inputs).
 
     if vfoptions.lowmemory==0
+        % Interpolate over aprime_grid, conditional on the prior
+        EVinterp=min(interp1(a_grid,ambEV,aprime_grid'),[],4); % interpolate each prior's EV over aprime_grid, then take the worst case over the priors (the interpolation is conditional on the prior). Note: the transposed (column) query keeps the output orientation stable if ambEV ever collapses to a vector (interp1 returns the query's shape for vector inputs).
         ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, n_e, d_gridvals, a_grid, z_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1);
         % (d,aprime,a,z,e)
 
@@ -217,6 +217,8 @@ else
         Policy(3,:,:,:,N_j)=shiftdim(ceil(maxindexL2/N_d),-1); % aprimeL2ind
 
     elseif vfoptions.lowmemory==1
+        % Interpolate over aprime_grid, conditional on the prior
+        EVinterp=min(interp1(a_grid,ambEV,aprime_grid'),[],4); % interpolate each prior's EV over aprime_grid, then take the worst case over the priors (the interpolation is conditional on the prior). Note: the transposed (column) query keeps the output orientation stable if ambEV ever collapses to a vector (interp1 returns the query's shape for vector inputs).
 
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
@@ -260,7 +262,7 @@ else
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
             EV_z=EV(:,:,z_c);
-            EVinterp_z=EVinterp(:,:,z_c);
+            EVinterp_z=min(interp1(a_grid,ambEV(:,:,z_c,:),aprime_grid'),[],4); % interpolate this shock only (lowmemory never holds every shock at once)
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,N_j);
@@ -339,10 +341,10 @@ for reverse_j=1:N_j-1
     EV=min(ambEV,[],4); % take the worst-case over the priors
     % From here, can just use EV as normal
 
-    % Interpolate over aprime_grid, conditional on the prior
-    EVinterp=min(interp1(a_grid,ambEV,aprime_grid'),[],4); % interpolate each prior's EV over aprime_grid, then take the worst case over the priors (the interpolation is conditional on the prior). Note: the transposed (column) query keeps the output orientation stable if ambEV ever collapses to a vector (interp1 returns the query's shape for vector inputs).
 
     if vfoptions.lowmemory==0
+        % Interpolate over aprime_grid, conditional on the prior
+        EVinterp=min(interp1(a_grid,ambEV,aprime_grid'),[],4); % interpolate each prior's EV over aprime_grid, then take the worst case over the priors (the interpolation is conditional on the prior). Note: the transposed (column) query keeps the output orientation stable if ambEV ever collapses to a vector (interp1 returns the query's shape for vector inputs).
         ReturnMatrix=CreateReturnFnMatrix_Disc_e(ReturnFn, n_d, n_a, n_z, n_e, d_gridvals, a_grid, z_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,1);
         % (d,aprime,a,z,e)
 
@@ -379,6 +381,8 @@ for reverse_j=1:N_j-1
         Policy(3,:,:,:,jj)=shiftdim(ceil(maxindexL2/N_d),-1); % aprimeL2ind
 
     elseif vfoptions.lowmemory==1
+        % Interpolate over aprime_grid, conditional on the prior
+        EVinterp=min(interp1(a_grid,ambEV,aprime_grid'),[],4); % interpolate each prior's EV over aprime_grid, then take the worst case over the priors (the interpolation is conditional on the prior). Note: the transposed (column) query keeps the output orientation stable if ambEV ever collapses to a vector (interp1 returns the query's shape for vector inputs).
 
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
@@ -422,7 +426,7 @@ for reverse_j=1:N_j-1
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
             EV_z=EV(:,:,z_c);
-            EVinterp_z=EVinterp(:,:,z_c);
+            EVinterp_z=min(interp1(a_grid,ambEV(:,:,z_c,:),aprime_grid'),[],4); % interpolate this shock only (lowmemory never holds every shock at once)
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);

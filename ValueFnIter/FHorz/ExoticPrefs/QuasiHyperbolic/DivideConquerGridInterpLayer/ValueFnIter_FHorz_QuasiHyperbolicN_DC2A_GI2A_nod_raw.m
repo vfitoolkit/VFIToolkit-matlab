@@ -182,11 +182,11 @@ else
 
     DiscountedEV=beta*reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
     DiscountedEV_tilde=beta0beta*reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
-    DiscountedEVinterp_tilde=interp1(a1_grid,DiscountedEV_tilde,a1prime_grid);
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
+        DiscountedEVinterp_tilde=interp1(a1_grid,DiscountedEV_tilde,a1prime_grid);
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,1);
 
@@ -302,8 +302,8 @@ else
             z_val=z_gridvals_J(z_c,:,N_j);
             DiscountedEV_z=DiscountedEV(:,:,1,1,z_c);
             DiscountedEV_tilde_z=DiscountedEV_tilde(:,:,1,1,z_c);
-            DiscountedEVinterp_z=DiscountedEVinterp(:,:,1,1,z_c);
-            DiscountedEVinterp_tilde_z=DiscountedEVinterp_tilde(:,:,1,1,z_c);
+            DiscountedEVinterp_z=interp1(a1_grid,DiscountedEV(:,:,1,1,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
+            DiscountedEVinterp_tilde_z=interp1(a1_grid,DiscountedEV_tilde(:,:,1,1,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
             % n-Monotonicity
             ReturnMatrix_ii_z=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell,1);
@@ -444,11 +444,11 @@ for reverse_j=1:N_j-1
 
     DiscountedEV=beta*reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
     DiscountedEV_tilde=beta0beta*reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
-    DiscountedEVinterp_tilde=interp1(a1_grid,DiscountedEV_tilde,a1prime_grid);
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
+        DiscountedEVinterp_tilde=interp1(a1_grid,DiscountedEV_tilde,a1prime_grid);
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,jj), ReturnFnParamsCell,1);
 
@@ -564,8 +564,8 @@ for reverse_j=1:N_j-1
             z_val=z_gridvals_J(z_c,:,jj);
             DiscountedEV_z=DiscountedEV(:,:,1,1,z_c);
             DiscountedEV_tilde_z=DiscountedEV_tilde(:,:,1,1,z_c);
-            DiscountedEVinterp_z=DiscountedEVinterp(:,:,1,1,z_c);
-            DiscountedEVinterp_tilde_z=DiscountedEVinterp_tilde(:,:,1,1,z_c);
+            DiscountedEVinterp_z=interp1(a1_grid,DiscountedEV(:,:,1,1,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
+            DiscountedEVinterp_tilde_z=interp1(a1_grid,DiscountedEV_tilde(:,:,1,1,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
             % n-Monotonicity
             ReturnMatrix_ii_z=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell,1);

@@ -177,10 +177,10 @@ else
     EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
     EV=reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
-    % Interpolate EV over aprime_grid
-    EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a1_grid,EV,a1prime_grid);
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,1);
 
@@ -248,7 +248,7 @@ else
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
             EV_z=EV(:,:,1,1,z_c);
-            EVinterp_z=EVinterp(:,:,1,1,z_c);
+            EVinterp_z=interp1(a1_grid,EV(:,:,1,1,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
             % n-Monotonicity
             ReturnMatrix_ii_z=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell,1);
@@ -341,10 +341,10 @@ for reverse_j=1:N_j-1
     EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
     EV=reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
-    % Interpolate EV over aprime_grid
-    EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a1_grid,EV,a1prime_grid);
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,jj), ReturnFnParamsCell,1);
 
@@ -412,7 +412,7 @@ for reverse_j=1:N_j-1
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
             EV_z=EV(:,:,1,1,z_c);
-            EVinterp_z=EVinterp(:,:,1,1,z_c);
+            EVinterp_z=interp1(a1_grid,EV(:,:,1,1,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
             % n-Monotonicity
             ReturnMatrix_ii_z=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell,1);
