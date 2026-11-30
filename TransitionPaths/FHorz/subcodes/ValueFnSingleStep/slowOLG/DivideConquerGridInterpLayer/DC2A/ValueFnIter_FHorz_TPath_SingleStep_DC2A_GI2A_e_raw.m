@@ -266,12 +266,12 @@ for reverse_j=1:N_j-1
     EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_a1,N_a2,1,1,N_z]); % will autoexand d in 1st-dim
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
-    DiscountedEV=shiftdim(DiscountedEV,-1); % will autoexand d in 1st-dim
-    DiscountedEVinterp=shiftdim(DiscountedEVinterp,-1); % will autoexand d in 1st-dim
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
+        DiscountedEV=shiftdim(DiscountedEV,-1); % will autoexand d in 1st-dim
+        DiscountedEVinterp=shiftdim(DiscountedEVinterp,-1); % will autoexand d in 1st-dim
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_e(ReturnFn, n_d, n_z, n_e, d_gridvals, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,1,0);
 
@@ -335,6 +335,10 @@ for reverse_j=1:N_j-1
         PolicyL2flag(1,:,:,:,jj) = 2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper);
 
     elseif vfoptions.lowmemory==1
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
+        DiscountedEV=shiftdim(DiscountedEV,-1); % will autoexand d in 1st-dim
+        DiscountedEVinterp=shiftdim(DiscountedEVinterp,-1); % will autoexand d in 1st-dim
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
             % n-Monotonicity
@@ -403,8 +407,10 @@ for reverse_j=1:N_j-1
     elseif vfoptions.lowmemory==2
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
-            DiscountedEV_z=DiscountedEV(:,:,:,:,:,z_c);
-            DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,:,z_c);
+            DiscountedEV_z=DiscountedEV(:,:,:,:,z_c);
+            DiscountedEV_z=shiftdim(DiscountedEV_z,-1);
+            DiscountedEVinterp_z=interp1(a1_grid,DiscountedEV(:,:,:,:,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
+            DiscountedEVinterp_z=shiftdim(DiscountedEVinterp_z,-1);
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);
                 % n-Monotonicity

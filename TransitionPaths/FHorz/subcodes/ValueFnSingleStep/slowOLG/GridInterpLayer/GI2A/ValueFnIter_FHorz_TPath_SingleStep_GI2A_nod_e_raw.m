@@ -189,10 +189,10 @@ for reverse_j=1:N_j-1
     EV=reshape(EV,[N_a,1,N_z]); % sum over z', leaving a singular second dimension
 
     EV=reshape(EV,[N_a1,N_a2,1,1,N_z]);
-    % Interpolate EV over aprime_grid
-    EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a1_grid,EV,a1prime_grid);
         ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A_nod_e(ReturnFn, n_z,n_e, a1_grid, a2_grid, a1_grid, a2_grid, z_gridvals_J(:,:,jj),e_gridvals_J(:,:,jj),  ReturnFnParamsCell,1);
         entireRHS=ReturnMatrix+DiscountFactorParamsVec*EV;
 
@@ -228,6 +228,8 @@ for reverse_j=1:N_j-1
         Policy(2,:,:,:,jj)=maxindexL2a2; % a2prime
         Policy(3,:,:,:,jj)=maxindexL2a1; % a1primeL2ind
     elseif vfoptions.lowmemory==1
+        % Interpolate EV over aprime_grid
+        EVinterp=interp1(a1_grid,EV,a1prime_grid);
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
             ReturnMatrix_e=CreateReturnFnMatrix_Disc_DC2A_nod_e(ReturnFn, n_z,special_n_e, a1_grid, a2_grid, a1_grid, a2_grid, z_gridvals_J(:,:,jj),e_val, ReturnFnParamsCell,1);
@@ -268,7 +270,7 @@ for reverse_j=1:N_j-1
             for z_c=1:N_z
                 z_val=z_gridvals_J(z_c,:,jj);
                 EV_z=EV(:,:,:,:,z_c);
-                EVinterp_z=EVinterp(:,:,:,:,z_c);
+                EVinterp_z=interp1(a1_grid,EV(:,:,:,:,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_ze=CreateReturnFnMatrix_Disc_DC2A_nod_e(ReturnFn, special_n_z,special_n_e, a1_grid, a2_grid, a1_grid, a2_grid, z_val,e_val, ReturnFnParamsCell,1);
                 entireRHS_ze=ReturnMatrix_ze+DiscountFactorParamsVec*EV_z;
