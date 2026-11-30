@@ -12,6 +12,15 @@ function [GEcondnPath,AggVarsPath,PolicyIndexesPath,PricePathNew,aprimeReference
 % back holding only the period-T terminal condition.
 % itercounter is the current iteration, needed by the additional-factor ramp under updatepert=1.
 
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
+end
+if simoptions.gpusparse>0
+    % Put the agent dist iteration index vectors on the gpu once per path, rather than every period (the single step raws do gpuArray() of them, which is then free)
+    II1=gpuArray(II1);
+    II2=gpuArray(II2);
+end
+
 PricePathNew=zeros(size(PricePathOld),'gpuArray');
 PricePathNew(T,:)=PricePathOld(T,:);
 AggVarsPath=zeros(T-1,length(AggVarNames),'gpuArray'); % Note: does not include the final AggVars

@@ -1,4 +1,4 @@
-function AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_e_raw(AgentDist,Policy_dsemiz,Policy_aprime,PolicyProbs,N_probs,N_dsemiz,N_a,N_semiz,N_z,N_e,pi_semiz,pi_z_sparse,pi_e_sparse)
+function AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_e_raw(AgentDist,Policy_dsemiz,Policy_aprime,PolicyProbs,N_probs,N_dsemiz,N_a,N_semiz,N_z,N_e,pi_semiz,pi_z_sparse,pi_e_sparse,gpusparse)
 % One period (t to t+1) of the agent distribution on an InfHorz transition path, with semi-exogenous state semiz,
 % markov z and iid e. The states are (a,semiz,z,e), semiz varying first, then z, then e.
 % AgentDist is [N_a*N_semiz*N_z*N_e,1] (on cpu)
@@ -32,10 +32,23 @@ semiztransitions=repelem(PolicyProbs,1,N_semizshort).*repmat(pi_semiz_short(semi
 
 II2=repelem((1:1:N_a*N_bothz*N_e)',1,N_semizshort*N_probs);
 
-Gammatranspose=sparse(Policy_aprimesemizz,II2,semiztransitions,N_a*N_bothz,N_a*N_bothz*N_e); % From (a,semiz,z,e) to (a',semiz',z) [sparse() accumulates at repeated indices]
+if gpusparse==0 % sparse cpu matrices
+    Gammatranspose=sparse(Policy_aprimesemizz,II2,semiztransitions,N_a*N_bothz,N_a*N_bothz*N_e); % From (a,semiz,z,e) to (a',semiz',z) [sparse() accumulates at repeated indices]
+    AgentDist=gather(AgentDist);
+elseif gpusparse==1 % sparse gpu matrices
+    AgentDist=gpuArray(full(AgentDist)); % the agent dist is a full gpu vector (sparse*full is full), so no sparse gpuArray is ever reshaped
+    Gammatranspose=sparse(reshape(gpuArray(Policy_aprimesemizz),[],1),reshape(gpuArray(II2),[],1),reshape(gpuArray(semiztransitions),[],1),N_a*N_bothz,N_a*N_bothz*N_e);
+    pi_z_sparse=gpuArray(pi_z_sparse); % cpu sparse becomes gpu sparse (does nothing if the caller already did it)
+    pi_e_sparse=gpuArray(full(pi_e_sparse)); % full gpu vector, so kron(pi_e,.) is full on gpu
+elseif gpusparse==2 % full gpu matrices
+    AgentDist=gpuArray(full(AgentDist));
+    Gammatranspose=accumarray([reshape(gpuArray(Policy_aprimesemizz),[],1),reshape(gpuArray(II2),[],1)],reshape(gpuArray(semiztransitions),[],1),[N_a*N_bothz,N_a*N_bothz*N_e]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+    pi_z_sparse=full(gpuArray(pi_z_sparse)); % Note: despite the name, a full gpu matrix when gpusparse=2
+    pi_e_sparse=gpuArray(full(pi_e_sparse));
+end
 
 % Three steps of the Tan improvement
-AgentDist=reshape(Gammatranspose*gather(AgentDist),[N_a*N_semiz,N_z]);
+AgentDist=reshape(Gammatranspose*AgentDist,[N_a*N_semiz,N_z]);
 AgentDist=reshape(AgentDist*pi_z_sparse,[N_a*N_bothz,1]);
 AgentDist=kron(pi_e_sparse,AgentDist); % [N_a*N_bothz*N_e,1], next period's e is independent of everything
 

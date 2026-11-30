@@ -1,4 +1,4 @@
-function AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_noz_e_raw(AgentDist,Policy_dsemiz,Policy_aprime,PolicyProbs,N_probs,N_dsemiz,N_a,N_semiz,N_e,pi_semiz,pi_e_sparse)
+function AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_noz_e_raw(AgentDist,Policy_dsemiz,Policy_aprime,PolicyProbs,N_probs,N_dsemiz,N_a,N_semiz,N_e,pi_semiz,pi_e_sparse,gpusparse)
 % One period (t to t+1) of the agent distribution on an InfHorz transition path, with semi-exogenous state semiz and
 % iid e, no z. The states are (a,semiz,e), semiz varying first.
 % AgentDist is [N_a*N_semiz*N_e,1] (on cpu)
@@ -28,9 +28,20 @@ semiztransitions=repelem(PolicyProbs,1,N_semizshort).*repmat(pi_semiz_short(semi
 
 II2=repelem((1:1:N_a*N_semiz*N_e)',1,N_semizshort*N_probs);
 
-Gammatranspose=sparse(Policy_aprimesemiz,II2,semiztransitions,N_a*N_semiz,N_a*N_semiz*N_e); % From (a,semiz,e) to (a',semiz') [sparse() accumulates at repeated indices]
+if gpusparse==0 % sparse cpu matrices
+    Gammatranspose=sparse(Policy_aprimesemiz,II2,semiztransitions,N_a*N_semiz,N_a*N_semiz*N_e); % From (a,semiz,e) to (a',semiz') [sparse() accumulates at repeated indices]
+    AgentDist=gather(AgentDist);
+elseif gpusparse==1 % sparse gpu matrices
+    AgentDist=gpuArray(full(AgentDist)); % the agent dist is a full gpu vector (sparse*full is full), so no sparse gpuArray is ever reshaped
+    Gammatranspose=sparse(reshape(gpuArray(Policy_aprimesemiz),[],1),reshape(gpuArray(II2),[],1),reshape(gpuArray(semiztransitions),[],1),N_a*N_semiz,N_a*N_semiz*N_e);
+    pi_e_sparse=gpuArray(full(pi_e_sparse)); % full gpu vector, so kron(pi_e,.) is full on gpu
+elseif gpusparse==2 % full gpu matrices
+    AgentDist=gpuArray(full(AgentDist));
+    Gammatranspose=accumarray([reshape(gpuArray(Policy_aprimesemiz),[],1),reshape(gpuArray(II2),[],1)],reshape(gpuArray(semiztransitions),[],1),[N_a*N_semiz,N_a*N_semiz*N_e]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+    pi_e_sparse=gpuArray(full(pi_e_sparse));
+end
 
-AgentDist=Gammatranspose*gather(AgentDist);
+AgentDist=Gammatranspose*AgentDist;
 AgentDist=kron(pi_e_sparse,AgentDist); % [N_a*N_semiz*N_e,1], next period's e is independent of everything
 
 AgentDist=full(AgentDist); % returned full (kron with the sparse pi_e would otherwise leave it sparse), as the AggVars multiply it into a gpuArray

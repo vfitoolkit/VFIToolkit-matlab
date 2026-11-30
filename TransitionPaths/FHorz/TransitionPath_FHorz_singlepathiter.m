@@ -15,6 +15,15 @@ function [GEcondnPath,AggVarsPath,PolicyIndexesPath,PricePathNew,aprimeReference
 % pi_e_J_vf is the form of pi_e_J the SemiExo value fn wants, set up once by the caller (it is only
 % used when N_semiz>0).
 
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
+end
+if simoptions.gpusparse>0
+    % Put the agent dist iteration index vectors on the gpu once per path, rather than every period (the single step raws do gpuArray() of them, which is then free)
+    II1=gpuArray(II1);
+    II2=gpuArray(II2);
+end
+
 PricePathNew=zeros(size(PricePathOld),'gpuArray');
 PricePathNew(T,:)=PricePathOld(T,:);
 AggVarsPath=zeros(T-1,length(AggVarNames),'gpuArray'); % Note: does not include the final AggVars

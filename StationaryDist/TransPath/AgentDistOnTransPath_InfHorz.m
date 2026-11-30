@@ -42,6 +42,9 @@ else
         simoptions.experienceasset=0;
     end
 end
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
+end
 % Read here, because ExogShockSetup_InfHorz_TPath below removes n_e from simoptions
 if ~isfield(simoptions,'n_e')
     simoptions.n_e=0;
@@ -142,23 +145,23 @@ if N_semiz>0
         end
         if simoptions.gridinterplayer==0
             if N_z==0 && N_e==0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_noz_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,tt),N_dsemiz,N_a,N_semiz,pi_semiz);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_noz_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,tt),N_dsemiz,N_a,N_semiz,pi_semiz,simoptions.gpusparse);
             elseif N_z>0 && N_e==0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,tt),N_dsemiz,N_a,N_semiz,N_z,pi_semiz,pi_z_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,tt),N_dsemiz,N_a,N_semiz,N_z,pi_semiz,pi_z_sparse,simoptions.gpusparse);
             elseif N_z==0 && N_e>0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_noz_e_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,tt),N_dsemiz,N_a,N_semiz,N_e,pi_semiz,pi_e_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_noz_e_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,tt),N_dsemiz,N_a,N_semiz,N_e,pi_semiz,pi_e_sparse,simoptions.gpusparse);
             elseif N_z>0 && N_e>0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_e_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,tt),N_dsemiz,N_a,N_semiz,N_z,N_e,pi_semiz,pi_z_sparse,pi_e_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_e_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,tt),N_dsemiz,N_a,N_semiz,N_z,N_e,pi_semiz,pi_z_sparse,pi_e_sparse,simoptions.gpusparse);
             end
         else
             if N_z==0 && N_e==0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_noz_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,:,tt),PolicyProbsPath(:,:,tt),2,N_dsemiz,N_a,N_semiz,pi_semiz);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_noz_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,:,tt),PolicyProbsPath(:,:,tt),2,N_dsemiz,N_a,N_semiz,pi_semiz,simoptions.gpusparse);
             elseif N_z>0 && N_e==0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,:,tt),PolicyProbsPath(:,:,tt),2,N_dsemiz,N_a,N_semiz,N_z,pi_semiz,pi_z_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,:,tt),PolicyProbsPath(:,:,tt),2,N_dsemiz,N_a,N_semiz,N_z,pi_semiz,pi_z_sparse,simoptions.gpusparse);
             elseif N_z==0 && N_e>0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_noz_e_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,:,tt),PolicyProbsPath(:,:,tt),2,N_dsemiz,N_a,N_semiz,N_e,pi_semiz,pi_e_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_noz_e_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,:,tt),PolicyProbsPath(:,:,tt),2,N_dsemiz,N_a,N_semiz,N_e,pi_semiz,pi_e_sparse,simoptions.gpusparse);
             elseif N_z>0 && N_e>0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_e_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,:,tt),PolicyProbsPath(:,:,tt),2,N_dsemiz,N_a,N_semiz,N_z,N_e,pi_semiz,pi_z_sparse,pi_e_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_SemiExo_e_raw(AgentDist,Policy_dsemizPath(:,tt),Policy_aprimePath(:,:,tt),PolicyProbsPath(:,:,tt),2,N_dsemiz,N_a,N_semiz,N_z,N_e,pi_semiz,pi_z_sparse,pi_e_sparse,simoptions.gpusparse);
             end
         end
         AgentDistPath(:,tt+1)=gpuArray(full(AgentDist));
@@ -196,13 +199,13 @@ elseif simoptions.experienceasset==0
                 pi_e_sparse=sparse(gather(transpathoptions.pi_e_T(:,tt+1))); % the e of period tt+1
             end
             if N_z==0 && N_e==0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_noz_raw(AgentDist,PolicyaprimezPath(:,tt),II1,IIones,N_a);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_noz_raw(AgentDist,PolicyaprimezPath(:,tt),II1,IIones,N_a,simoptions.gpusparse);
             elseif N_z>0 && N_e==0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_raw(AgentDist,PolicyaprimezPath(:,tt),II1,IIones,N_a,N_z,pi_z_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_raw(AgentDist,PolicyaprimezPath(:,tt),II1,IIones,N_a,N_z,pi_z_sparse,simoptions.gpusparse);
             elseif N_z==0 && N_e>0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_noz_e_raw(AgentDist,PolicyaprimezPath(:,tt),II1,IIones,N_a,N_e,pi_e_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_noz_e_raw(AgentDist,PolicyaprimezPath(:,tt),II1,IIones,N_a,N_e,pi_e_sparse,simoptions.gpusparse);
             elseif N_z>0 && N_e>0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_e_raw(AgentDist,PolicyaprimezPath(:,tt),II1,IIones,N_a,N_z,N_e,pi_z_sparse,pi_e_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_e_raw(AgentDist,PolicyaprimezPath(:,tt),II1,IIones,N_a,N_z,N_e,pi_z_sparse,pi_e_sparse,simoptions.gpusparse);
             end
             AgentDistPath(:,tt+1)=gpuArray(full(AgentDist));
         end
@@ -229,13 +232,13 @@ elseif simoptions.experienceasset==0
                 pi_e_sparse=sparse(gather(transpathoptions.pi_e_T(:,tt+1))); % the e of period tt+1
             end
             if N_z==0 && N_e==0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_noz_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath(:,:,tt),N_a);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_noz_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath(:,:,tt),N_a,simoptions.gpusparse);
             elseif N_z>0 && N_e==0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath(:,:,tt),N_a,N_z,pi_z_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath(:,:,tt),N_a,N_z,pi_z_sparse,simoptions.gpusparse);
             elseif N_z==0 && N_e>0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_noz_e_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath(:,:,tt),N_a,N_e,pi_e_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_noz_e_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath(:,:,tt),N_a,N_e,pi_e_sparse,simoptions.gpusparse);
             elseif N_z>0 && N_e>0
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_e_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath(:,:,tt),N_a,N_z,N_e,pi_z_sparse,pi_e_sparse);
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_e_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath(:,:,tt),N_a,N_z,N_e,pi_z_sparse,pi_e_sparse,simoptions.gpusparse);
             end
             AgentDistPath(:,tt+1)=gpuArray(full(AgentDist));
         end
@@ -326,7 +329,7 @@ elseif simoptions.experienceasset>=1
             end
             PolicyaprimezPath=reshape(Policy_aprime+N_a*(0:1:N_z-1),[N_a*N_z,2]);
 
-            AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_raw(AgentDist,PolicyaprimezPath,II2,PolicyProbs,N_a,N_z,pi_z_sparse);
+            AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_raw(AgentDist,PolicyaprimezPath,II2,PolicyProbs,N_a,N_z,pi_z_sparse,simoptions.gpusparse);
             AgentDistPath(:,tt+1)=gpuArray(full(AgentDist));
         end
 

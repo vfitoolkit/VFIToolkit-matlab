@@ -61,7 +61,7 @@ end
 % Idiosyncratic shock at the linearization point (S averaged out; held constant along the path)
 z_gridvals=initialguessobjects.z_gridvals;
 pi_z=initialguessobjects.pi_z;
-pi_z_sparse=sparse(gpuArray(pi_z)); % [N_z,N_zprime], natural orientation used as AgentDist*pi_z_sparse
+pi_z_sparse=sparse(gather(pi_z)); % cpu sparse, as everywhere else in the toolkit (with simoptions.gpusparse>0 the single step raws put it on the gpu themselves)
 
 % Linearization point
 V_final=reshape(gpuArray(V),[N_a,N_z]);

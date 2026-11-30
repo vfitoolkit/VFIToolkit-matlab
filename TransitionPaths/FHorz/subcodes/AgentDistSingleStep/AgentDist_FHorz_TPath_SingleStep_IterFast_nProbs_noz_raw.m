@@ -1,4 +1,4 @@
-function AgentDist=AgentDist_FHorz_TPath_SingleStep_IterFast_nProbs_noz_raw(AgentDist,Policy_aprimej,PolicyProbs,N_a,N_j,II,jequalOneDist)
+function AgentDist=AgentDist_FHorz_TPath_SingleStep_IterFast_nProbs_noz_raw(AgentDist,Policy_aprimej,PolicyProbs,N_a,N_j,II,jequalOneDist,gpusparse)
 % Parallelizes over age jj (age weights are handled elsewhere, here all are normalized to one)
 % AgentDist is [N_a*N_j,1]
 % Policy_aprime is [N_a*(N_j-1),N_probs], already except last j
@@ -8,9 +8,17 @@ function AgentDist=AgentDist_FHorz_TPath_SingleStep_IterFast_nProbs_noz_raw(Agen
 % II=repelem((1:1:N_a*(N_j-1))',1,N_probs);
 % policyexceptlastj=repmat((1:1:N_a)',(N_j-1)*N_probs,1)+repmat(repelem(N_a*(0:1:N_j-2)',N_a,1),N_probs,1)+repelem(N_a*N_j*(0:1:N_probs-1)',N_a*(N_j-1),1);
 
-AgentDist_tt=sparse(gather(reshape(AgentDist(1:end-N_a),[N_a*(N_j-1),1]))); % end-N_a is avoiding those that correspond to jj=N_j
+if gpusparse==0 % sparse cpu matrices
+    AgentDist_tt=sparse(gather(reshape(AgentDist(1:end-N_a),[N_a*(N_j-1),1]))); % end-N_a is avoiding those that correspond to jj=N_j
+    Gammatranspose=sparse(gather(Policy_aprimej),II,gather(PolicyProbs),N_a*(N_j-1),N_a*(N_j-1));  % Note: sparse() will accumulate at repeated indices [only relevant at grid end points]
+elseif gpusparse==1 % sparse gpu matrices (the agent dist stays a full gpu vector, so no sparse gpuArray is ever reshaped)
+    AgentDist_tt=gpuArray(full(reshape(AgentDist(1:end-N_a),[N_a*(N_j-1),1])));
+    Gammatranspose=sparse(reshape(gpuArray(Policy_aprimej),[],1),reshape(gpuArray(II),[],1),reshape(gpuArray(PolicyProbs),[],1),N_a*(N_j-1),N_a*(N_j-1));
+elseif gpusparse==2 % full gpu matrices
+    AgentDist_tt=gpuArray(full(reshape(AgentDist(1:end-N_a),[N_a*(N_j-1),1])));
+    Gammatranspose=accumarray([reshape(gpuArray(Policy_aprimej),[],1),reshape(gpuArray(II),[],1)],reshape(gpuArray(PolicyProbs),[],1),[N_a*(N_j-1),N_a*(N_j-1)]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+end
 
-Gammatranspose=sparse(gather(Policy_aprimej),II,gather(PolicyProbs),N_a*(N_j-1),N_a*(N_j-1));  % Note: sparse() will accumulate at repeated indices [only relevant at grid end points]
 % Note: N_j-1, not N_j
 
 AgentDist_tt=Gammatranspose*AgentDist_tt;

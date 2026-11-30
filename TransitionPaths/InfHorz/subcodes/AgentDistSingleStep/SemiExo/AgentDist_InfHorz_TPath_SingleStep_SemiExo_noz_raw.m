@@ -1,4 +1,4 @@
-function AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_noz_raw(AgentDist,Policy_dsemiz,Policy_aprime,N_dsemiz,N_a,N_semiz,pi_semiz)
+function AgentDist=AgentDist_InfHorz_TPath_SingleStep_SemiExo_noz_raw(AgentDist,Policy_dsemiz,Policy_aprime,N_dsemiz,N_a,N_semiz,pi_semiz,gpusparse)
 % One period (t to t+1) of the agent distribution on an InfHorz transition path, with semi-exogenous state semiz, no z,
 % no e. The states are (a,semiz), semiz varying first.
 % AgentDist is [N_a*N_semiz,1] (on cpu)
@@ -24,9 +24,18 @@ semiztransitions=pi_semiz_short(semizindex_short);
 
 II2=repelem((1:1:N_a*N_semiz)',1,N_semizshort);
 
-Gammatranspose=sparse(Policy_aprimesemiz,II2,semiztransitions,N_a*N_semiz,N_a*N_semiz); % From (a,semiz) to (a',semiz')
+if gpusparse==0 % sparse cpu matrices
+    Gammatranspose=sparse(Policy_aprimesemiz,II2,semiztransitions,N_a*N_semiz,N_a*N_semiz); % From (a,semiz) to (a',semiz')
+    AgentDist=gather(AgentDist);
+elseif gpusparse==1 % sparse gpu matrices
+    AgentDist=gpuArray(full(AgentDist)); % the agent dist is a full gpu vector (sparse*full is full), so no sparse gpuArray is ever reshaped
+    Gammatranspose=sparse(reshape(gpuArray(Policy_aprimesemiz),[],1),reshape(gpuArray(II2),[],1),reshape(gpuArray(semiztransitions),[],1),N_a*N_semiz,N_a*N_semiz);
+elseif gpusparse==2 % full gpu matrices
+    AgentDist=gpuArray(full(AgentDist));
+    Gammatranspose=accumarray([reshape(gpuArray(Policy_aprimesemiz),[],1),reshape(gpuArray(II2),[],1)],reshape(gpuArray(semiztransitions),[],1),[N_a*N_semiz,N_a*N_semiz]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+end
 
-AgentDist=Gammatranspose*gather(AgentDist);
+AgentDist=Gammatranspose*AgentDist;
 
 AgentDist=full(AgentDist); % returned full (kron with the sparse pi_e would otherwise leave it sparse), as the AggVars multiply it into a gpuArray
 

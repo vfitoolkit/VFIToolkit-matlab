@@ -286,7 +286,7 @@ while TransPathConvergence>1 && itercounter<=recursiveeqmoptions.maxiter
             if simoptions.gridinterplayer==0
                 AgentDistPath=AgentDist_FHorz_TPath_SingleStep_IterFast_raw(AgentDistPath,PolicyaprimetzPath,N_a,N_z,T,pi_z_T_sim,II1,II2,exceptlastj,exceptfirstj,justfirstj,AgentDist_initial1fast,simoptions.gpusparse); % Policy for jj=1:N_j-1
             else
-                AgentDistPath=AgentDist_FHorz_TPath_SingleStep_IterFast_nProbs_raw(AgentDistPath,PolicyaprimetzPath,PolicyProbsPath,N_a,N_z,T,pi_z_T_sim,II,exceptlastj,exceptfirstj,justfirstj,AgentDist_initial1fast); % Policy for jj=1:N_j-1
+                AgentDistPath=AgentDist_FHorz_TPath_SingleStep_IterFast_nProbs_raw(AgentDistPath,PolicyaprimetzPath,PolicyProbsPath,N_a,N_z,T,pi_z_T_sim,II,exceptlastj,exceptfirstj,justfirstj,AgentDist_initial1fast,simoptions.gpusparse); % Policy for jj=1:N_j-1
             end
         end
     else
@@ -298,13 +298,13 @@ while TransPathConvergence>1 && itercounter<=recursiveeqmoptions.maxiter
             II1b=gpuArray(1:1:N_a*N_z);
             IIones=ones(N_a*N_z,1,'gpuArray');
             for tt=1:T-1
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_raw(AgentDist,PolicyaprimezPath(:,:,tt),II1b,IIones,N_a,N_z,sparse(squeeze(pi_z_T(tt,:,:))')); % pi_z_T(tt,:,:)' as pi_z_T has shape designed for fastOLG
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_raw(AgentDist,PolicyaprimezPath(:,:,tt),II1b,IIones,N_a,N_z,sparse(squeeze(pi_z_T(tt,:,:))'),simoptions.gpusparse); % pi_z_T(tt,:,:)' as pi_z_T has shape designed for fastOLG
                 AgentDistPath(:,tt+1)=AgentDist;
             end
         else
             II2=([1:1:N_a*N_z; 1:1:N_a*N_z]'); % Index for this period (a,z), note the 2 copies
             for tt=1:T-1
-                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath_slowOLG(:,:,tt),N_a,N_z,sparse(squeeze(pi_z_T(tt,:,:))')); % pi_z_T(tt,:,:)' as pi_z_T has shape designed for fastOLG
+                AgentDist=AgentDist_InfHorz_TPath_SingleStep_nProbs_raw(AgentDist,PolicyaprimezPath(:,:,tt),II2,PolicyProbsPath_slowOLG(:,:,tt),N_a,N_z,sparse(squeeze(pi_z_T(tt,:,:))'),simoptions.gpusparse); % pi_z_T(tt,:,:)' as pi_z_T has shape designed for fastOLG
                 AgentDistPath(:,tt+1)=gpuArray(full(AgentDist));
             end
         end

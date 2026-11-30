@@ -419,6 +419,7 @@ end
 if exist('simoptions','var')==0
     simoptions.verbose=0;
     simoptions.tolerance=10^(-9);
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     % Model setup
     simoptions.experienceasset=0;
     % Algorithm to use
@@ -427,6 +428,9 @@ else
     %Check vfoptions for missing fields, if there are some fill them with the defaults
     if ~isfield(simoptions,'tolerance')
         simoptions.tolerance=10^(-9);
+    end
+    if ~isfield(simoptions,'gpusparse')
+        simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     end
     if ~isfield(simoptions,'verbose')
         simoptions.verbose=0;

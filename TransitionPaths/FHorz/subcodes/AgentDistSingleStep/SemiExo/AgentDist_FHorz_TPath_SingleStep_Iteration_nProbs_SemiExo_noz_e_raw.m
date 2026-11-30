@@ -1,4 +1,4 @@
-function AgentDist=AgentDist_FHorz_TPath_SingleStep_Iteration_nProbs_SemiExo_noz_e_raw(AgentDist,Policy_dsemiexo,Policy_aprime,PolicyProbs,N_probs,N_dsemiz,N_a,N_semiz,N_e,N_j,pi_semiz_J,pi_e_J,jequalOneDist)
+function AgentDist=AgentDist_FHorz_TPath_SingleStep_Iteration_nProbs_SemiExo_noz_e_raw(AgentDist,Policy_dsemiexo,Policy_aprime,PolicyProbs,N_probs,N_dsemiz,N_a,N_semiz,N_e,N_j,pi_semiz_J,pi_e_J,jequalOneDist,gpusparse)
 % One time-step of the agent distribution iteration, with semi-exogenous state and iid e (no z), grid interpolation layer (N_probs points).
 % age weights are handled elsewhere, here all are normalized to one
 % AgentDist is [N_a*N_semiz*N_e,N_j] (the time-t panel); output is the time-(t+1) panel
@@ -17,25 +17,37 @@ pi_semiz_J_short=gather(pi_semiz_J_short);
 idxshort=gather(idxshort);
 semizindexbase=repmat(repelem((1:1:N_semiz)',N_a,1),N_e,1)+N_semiz*(0:1:N_semizshort-1); % age-independent part of semizindex_short
 
-AgentDist=gather(AgentDist);
+if gpusparse==0
+    AgentDist=gather(AgentDist);
+end
 
 II2=repelem((1:1:N_a*N_semiz*N_e)',1,N_semizshort*N_probs);
 
 for jjr=1:(N_j-1)
     jj=N_j-jjr; % It is important that this is in reverse order (due to just overwriting AgentDist)
-    AgentDist_jj=sparse(AgentDist(:,jj));
 
     semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
     Policy_aprimesemiz_jj=repelem(Policy_aprime(:,:,jj),1,N_semizshort)+repmat(N_a*(idxshort(semizindex_short_jj)-1),1,N_probs); % add semiz' index following the semiz' dimension
     PolicyProbs_jj=repelem(PolicyProbs(:,:,jj),1,N_semizshort).*repmat(pi_semiz_J_short(semizindex_short_jj),1,N_probs);
 
-    Gammatranspose=sparse(Policy_aprimesemiz_jj,II2,PolicyProbs_jj,N_a*N_semiz,N_a*N_semiz*N_e); % From (a,semiz,e) to (a',semiz'); sparse() accumulates at repeated indices
+    if gpusparse==0 % sparse cpu matrices
+        AgentDist_jj=sparse(AgentDist(:,jj));
+        Gammatranspose=sparse(Policy_aprimesemiz_jj,II2,PolicyProbs_jj,N_a*N_semiz,N_a*N_semiz*N_e); % From (a,semiz,e) to (a',semiz'); sparse() accumulates at repeated indices
+        pi_e=sparse(gather(pi_e_J(:,jj+1))); % pi_e_J(:,jj+1) is the distribution of the e realized in period jj+1
+    elseif gpusparse==1 % sparse gpu matrices (the agent dist stays a full gpu vector, so no sparse gpuArray is ever reshaped)
+        AgentDist_jj=gpuArray(full(AgentDist(:,jj)));
+        Gammatranspose=sparse(reshape(gpuArray(Policy_aprimesemiz_jj),[],1),reshape(gpuArray(II2),[],1),reshape(gpuArray(PolicyProbs_jj),[],1),N_a*N_semiz,N_a*N_semiz*N_e);
+        pi_e=gpuArray(full(pi_e_J(:,jj+1))); % full gpu vector, so kron(pi_e,.) is full on gpu
+    elseif gpusparse==2 % full gpu matrices
+        AgentDist_jj=gpuArray(full(AgentDist(:,jj)));
+        Gammatranspose=accumarray([reshape(gpuArray(Policy_aprimesemiz_jj),[],1),reshape(gpuArray(II2),[],1)],reshape(gpuArray(PolicyProbs_jj),[],1),[N_a*N_semiz,N_a*N_semiz*N_e]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+        pi_e=gpuArray(full(pi_e_J(:,jj+1)));
+    end
 
     % No z, so just one step (e is summed out by Gammatranspose)
     AgentDist_jj=Gammatranspose*AgentDist_jj;
 
     % Add e back into the distribution
-    pi_e=sparse(gather(pi_e_J(:,jj+1))); % pi_e_J(:,jj+1) is the distribution of the e realized in period jj+1
     AgentDist_jj=kron(pi_e,AgentDist_jj);
 
     AgentDist(:,jj+1)=full(AgentDist_jj);

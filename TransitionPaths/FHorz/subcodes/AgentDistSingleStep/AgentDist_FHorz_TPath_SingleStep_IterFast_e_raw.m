@@ -1,4 +1,4 @@
-function AgentDist=AgentDist_FHorz_TPath_SingleStep_IterFast_e_raw(AgentDist,Policy_aprimejz,N_a,N_z,N_e,N_j,pi_z_J_sim,pi_e_J_sim,II1,II2,exceptlastj,exceptfirstj,justfirstj,jequalOneDist)
+function AgentDist=AgentDist_FHorz_TPath_SingleStep_IterFast_e_raw(AgentDist,Policy_aprimejz,N_a,N_z,N_e,N_j,pi_z_J_sim,pi_e_J_sim,II1,II2,exceptlastj,exceptfirstj,justfirstj,jequalOneDist,gpusparse)
 % Parallelizes over age jj (age weights are handled elsewhere, here all are normalized to one)
 % AgentDist is [N_a*N_j*N_z,N_e] % To be able to do Step 2 of Tan improvement it needs to be this form (note N_j then N_z,N_e)
 % pi_z_J_sim is [(N_j-1)*N_z,(N_j-1)*N_z] (j,z,j',z')
@@ -13,10 +13,20 @@ function AgentDist=AgentDist_FHorz_TPath_SingleStep_IterFast_e_raw(AgentDist,Pol
 % justfirstj=repmat((1:1:N_a)',N_z*N_e,1)+N_a*N_j*repelem((0:1:N_z*N_e-1)',N_a,1);
 
 % Get AgentDist for periods 1:N_j-1
-AgentDist_tt=sparse(gather(reshape(AgentDist(exceptlastj),[N_a*(N_j-1)*N_z*N_e,1]))); % avoiding those that correspond to jj=N_j
+if gpusparse==0 % sparse cpu matrices
+    AgentDist_tt=sparse(gather(reshape(AgentDist(exceptlastj),[N_a*(N_j-1)*N_z*N_e,1]))); % avoiding those that correspond to jj=N_j
+    Gammatranspose=sparse(gather(Policy_aprimejz),II1,II2,N_a*(N_j-1)*N_z,N_a*(N_j-1)*N_z*N_e);
+elseif gpusparse==1 % sparse gpu matrices (the agent dist stays a full gpu vector, so no sparse gpuArray is ever reshaped)
+    AgentDist_tt=gpuArray(full(reshape(AgentDist(exceptlastj),[N_a*(N_j-1)*N_z*N_e,1])));
+    Gammatranspose=sparse(reshape(gpuArray(Policy_aprimejz),[],1),reshape(gpuArray(II1),[],1),reshape(gpuArray(II2),[],1),N_a*(N_j-1)*N_z,N_a*(N_j-1)*N_z*N_e);
+    pi_z_J_sim=gpuArray(pi_z_J_sim); % cpu sparse becomes gpu sparse (does nothing if the caller already did it)
+elseif gpusparse==2 % full gpu matrices
+    AgentDist_tt=gpuArray(full(reshape(AgentDist(exceptlastj),[N_a*(N_j-1)*N_z*N_e,1])));
+    Gammatranspose=accumarray([reshape(gpuArray(Policy_aprimejz),[],1),reshape(gpuArray(II1),[],1)],reshape(gpuArray(II2),[],1),[N_a*(N_j-1)*N_z,N_a*(N_j-1)*N_z*N_e]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+    pi_z_J_sim=full(gpuArray(pi_z_J_sim));
+end
 
 % Tan improvement Step 1
-Gammatranspose=sparse(gather(Policy_aprimejz),II1,II2,N_a*(N_j-1)*N_z,N_a*(N_j-1)*N_z*N_e);
 % Note: N_j-1, not N_j
 % Note that Gamma goes from (a,j,z,e) to (a',j,z) [Gammatranspose is has these reversed]
 
