@@ -270,7 +270,7 @@ else
             EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
             EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
-            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz])); % [N_d2*N_a1*N_a2,N_a3,N_bothz]
+            EV=reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]); % no squeeze: a singleton dim (e.g. a single-point experience asset) would be dropped % [N_d2*N_a1*N_a2,N_a3,N_bothz]
             DiscountedEV_hat=beta0beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % QH-perceived
             DiscountedEV_under=beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % exponential
 
@@ -341,7 +341,7 @@ else
             EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
             EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
-            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
+            EV=reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]); % no squeeze: a singleton dim (e.g. a single-point experience asset) would be dropped
             DiscountedEV_hat=beta0beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % QH-perceived
             DiscountedEV_under=beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % exponential
 
@@ -417,7 +417,7 @@ else
             EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
             EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
-            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
+            EV=reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]); % no squeeze: a singleton dim (e.g. a single-point experience asset) would be dropped
             DiscountedEV_hat=beta0beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % QH-perceived
             DiscountedEV_under=beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % exponential
 
@@ -541,7 +541,7 @@ for reverse_j=1:N_j-1
             EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
             EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
-            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
+            EV=reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]); % no squeeze: a singleton dim (e.g. a single-point experience asset) would be dropped
             DiscountedEV_hat=beta0beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % QH-perceived
             DiscountedEV_under=beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % exponential
 
@@ -612,7 +612,7 @@ for reverse_j=1:N_j-1
             EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
             EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
-            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
+            EV=reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]); % no squeeze: a singleton dim (e.g. a single-point experience asset) would be dropped
             DiscountedEV_hat=beta0beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % QH-perceived
             DiscountedEV_under=beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % exponential
 
@@ -688,7 +688,7 @@ for reverse_j=1:N_j-1
             EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
             EV=reshape(EV,[N_d2*N_a1*N_a2*N_a3,N_bothz])*pi_bothz';
             EV(reshape(EVinf,[N_d2*N_a1*N_a2*N_a3,N_bothz])*(pi_bothz'>0)>0)=-Inf; % exact -Inf restoration
-            EV=squeeze(reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]));
+            EV=reshape(EV,[N_d2*N_a1*N_a2,N_a3,N_bothz]); % no squeeze: a singleton dim (e.g. a single-point experience asset) would be dropped
             DiscountedEV_hat=beta0beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % QH-perceived
             DiscountedEV_under=beta*reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);   % exponential
 
