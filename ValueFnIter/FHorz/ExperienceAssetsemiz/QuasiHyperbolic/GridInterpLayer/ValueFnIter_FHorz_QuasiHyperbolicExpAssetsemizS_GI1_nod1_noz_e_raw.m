@@ -326,12 +326,11 @@ else
             entireEV(aprimeProbs_d3==1)=EV1(aprimeProbs_d3==1);
 
             undiscountedEV=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz]); % undiscounted; beta/beta0beta applied at the use sites
-            undiscountedEVinterp=permute(interp1(a1_gridvals,permute(undiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
                 undiscountedEV_z=undiscountedEV(:,:,:,:,z_c);
-                undiscountedEVinterp_z=undiscountedEVinterp(:,:,:,:,z_c);
+                undiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(undiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
                     ReturnMatrix_d3ze=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, 0,[n_d2,1],n_a1,n_a1,n_a2,special_n_bothz,special_n_e, d23_gridvals_val, a1_gridvals, a1_gridvals, a2_gridvals, z_val, e_val, ReturnFnParamsCell,1,0);
@@ -559,12 +558,11 @@ for reverse_j=1:N_j-1
             entireEV(aprimeProbs_d3==1)=EV1(aprimeProbs_d3==1);
 
             undiscountedEV=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz]); % undiscounted; beta/beta0beta applied at the use sites
-            undiscountedEVinterp=permute(interp1(a1_gridvals,permute(undiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
                 undiscountedEV_z=undiscountedEV(:,:,:,:,z_c);
-                undiscountedEVinterp_z=undiscountedEVinterp(:,:,:,:,z_c);
+                undiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(undiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
                     ReturnMatrix_d3ze=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, 0,[n_d2,1],n_a1,n_a1,n_a2,special_n_bothz,special_n_e, d23_gridvals_val, a1_gridvals, a1_gridvals, a2_gridvals, z_val, e_val, ReturnFnParamsCell,1,0);
