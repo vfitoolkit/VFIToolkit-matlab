@@ -213,10 +213,10 @@ else
     % Already applied the probabilities from interpolating onto grid
 
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,1,N_a2,N_e]); % (d2,a1prime,1,a2,e_cur)
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);   % [N_d2,N_a1prime,1,N_a2,N_e]
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);   % [N_d2,N_a1prime,1,N_a2,N_e]
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
@@ -278,7 +278,7 @@ else
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
             DiscountedEV_e=DiscountedEV(:,:,:,:,e_c);
-            DiscountedEVinterp_e=DiscountedEVinterp(:,:,:,:,e_c);
+            DiscountedEVinterp_e=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,e_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
             % n-Monotonicity
             ReturnMatrix_ii_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
@@ -413,10 +413,10 @@ for reverse_j=1:N_j-1
     % Already applied the probabilities from interpolating onto grid
 
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,1,N_a2,N_e]); % (d2,a1prime,1,a2,e_cur)
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);   % [N_d2,N_a1prime,1,N_a2,N_e]
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);   % [N_d2,N_a1prime,1,N_a2,N_e]
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, e_gridvals_J(:,:,jj), ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
@@ -478,7 +478,7 @@ for reverse_j=1:N_j-1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
             DiscountedEV_e=DiscountedEV(:,:,:,:,e_c);
-            DiscountedEVinterp_e=DiscountedEVinterp(:,:,:,:,e_c);
+            DiscountedEVinterp_e=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,e_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
             % n-Monotonicity
             ReturnMatrix_ii_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
 

@@ -174,9 +174,9 @@ else
     EV=permute(EV,[1,2,4,3]); % (fold,a3,zcur,e_cur) -- match (z,e) dim order
 
     entireEV=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_z,N_e]); % undiscounted; beta/beta0beta applied at use sites
-    entireEVinterp=permute(interp1(a1_grid,permute(entireEV,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
 
     if vfoptions.lowmemory==0
+        entireEVinterp=permute(interp1(a1_grid,permute(entireEV,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
         ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, 0, n_d2, n_a2, n_a3, n_z, n_e, d2_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, z_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell, 1);
         % --- Vhat search (beta0*beta) ---
         entireRHS=ReturnMatrix+beta0beta*entireEV;
@@ -217,7 +217,7 @@ else
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
             entireEV_e=entireEV(:,:,:,:,:,:,:,e_c);
-            entireEVinterp_e=entireEVinterp(:,:,:,:,:,:,:,e_c);
+            entireEVinterp_e=permute(interp1(a1_grid,permute(entireEV(:,:,:,:,:,:,:,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
 
             ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, 0, n_d2, n_a2, n_a3, n_z, special_n_e, d2_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, z_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell, 1);
             % --- Vhat search (beta0*beta) ---
@@ -262,7 +262,7 @@ else
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,N_j);
                 entireEV_ze=entireEV(:,:,:,:,:,:,z_c,e_c);
-                entireEVinterp_ze=entireEVinterp(:,:,:,:,:,:,z_c,e_c);
+                entireEVinterp_ze=permute(interp1(a1_grid,permute(entireEV(:,:,:,:,:,:,z_c,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_ze=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, 0, n_d2, n_a2, n_a3, special_n_z, special_n_e, d2_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, z_val, e_val, ReturnFnParamsCell, 1);
                 % --- Vhat search (beta0*beta) ---
@@ -346,9 +346,9 @@ for reverse_j=1:N_j-1
     EV=permute(EV,[1,2,4,3]); % (fold,a3,zcur,e_cur) -- match (z,e) dim order
 
     entireEV=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_z,N_e]); % undiscounted; beta/beta0beta applied at use sites
-    entireEVinterp=permute(interp1(a1_grid,permute(entireEV,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
 
     if vfoptions.lowmemory==0
+        entireEVinterp=permute(interp1(a1_grid,permute(entireEV,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
         ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, 0, n_d2, n_a2, n_a3, n_z, n_e, d2_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, z_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell, 1);
         % --- Vhat search (beta0*beta) ---
         entireRHS=ReturnMatrix+beta0beta*entireEV;
@@ -389,7 +389,7 @@ for reverse_j=1:N_j-1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
             entireEV_e=entireEV(:,:,:,:,:,:,:,e_c);
-            entireEVinterp_e=entireEVinterp(:,:,:,:,:,:,:,e_c);
+            entireEVinterp_e=permute(interp1(a1_grid,permute(entireEV(:,:,:,:,:,:,:,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
 
             ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, 0, n_d2, n_a2, n_a3, n_z, special_n_e, d2_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, z_gridvals_J(:,:,jj), e_val, ReturnFnParamsCell, 1);
             % --- Vhat search (beta0*beta) ---
@@ -434,7 +434,7 @@ for reverse_j=1:N_j-1
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);
                 entireEV_ze=entireEV(:,:,:,:,:,:,z_c,e_c);
-                entireEVinterp_ze=entireEVinterp(:,:,:,:,:,:,z_c,e_c);
+                entireEVinterp_ze=permute(interp1(a1_grid,permute(entireEV(:,:,:,:,:,:,z_c,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_ze=CreateReturnFnMatrix_ExpAsset_Disc_DC2A_e(ReturnFn, 0, n_d2, n_a2, n_a3, special_n_z, special_n_e, d2_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, z_val, e_val, ReturnFnParamsCell, 1);
                 % --- Vhat search (beta0*beta) ---

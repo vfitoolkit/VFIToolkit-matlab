@@ -134,11 +134,11 @@ else
     EV(aprimeProbs==1)=Vlower(aprimeProbs==1);
 
     entireEV=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_e]); % undiscounted; beta/beta0beta applied at use sites
-    entireEVinterp=permute(interp1(a1_grid,permute(entireEV,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
     Vtilde=zeros(N_a,N_e,N_j,'gpuArray');
 
     if vfoptions.lowmemory==0
+        entireEVinterp=permute(interp1(a1_grid,permute(entireEV,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
         ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A(ReturnFn, n_d1, n_d2, n_a2, n_a3, n_e, d_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, e_gridvals_J(:,:,N_j), ReturnFnParamsCell, 1);
         %% Valt (beta) -- capture Policyalt (exponential discounter's choice)
         entireRHSalt=ReturnMatrix+beta*repelem(entireEV,N_d1,1,1,1,1,1);
@@ -203,7 +203,7 @@ else
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,N_j);
             entireEV_e=entireEV(:,:,:,:,:,:,e_c);
-            entireEVinterp_e=entireEVinterp(:,:,:,:,:,:,e_c);
+            entireEVinterp_e=permute(interp1(a1_grid,permute(entireEV(:,:,:,:,:,:,e_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
 
             ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc_DC2A(ReturnFn, n_d1, n_d2, n_a2, n_a3, special_n_e, d_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, e_val, ReturnFnParamsCell, 1);
             %% Valt (beta) -- capture Policyalt (exponential discounter's choice)
@@ -304,9 +304,9 @@ for reverse_j=1:N_j-1
     EV(aprimeProbs==1)=Vlower(aprimeProbs==1);
 
     entireEV=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_e]); % undiscounted; beta/beta0beta applied at use sites
-    entireEVinterp=permute(interp1(a1_grid,permute(entireEV,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
     if vfoptions.lowmemory==0
+        entireEVinterp=permute(interp1(a1_grid,permute(entireEV,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
         ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc_DC2A(ReturnFn, n_d1, n_d2, n_a2, n_a3, n_e, d_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, e_gridvals_J(:,:,jj), ReturnFnParamsCell, 1);
         %% Valt (beta) -- capture Policyalt (exponential discounter's choice)
         entireRHSalt=ReturnMatrix+beta*repelem(entireEV,N_d1,1,1,1,1,1);
@@ -371,7 +371,7 @@ for reverse_j=1:N_j-1
         for e_c=1:N_e
             e_val=e_gridvals_J(e_c,:,jj);
             entireEV_e=entireEV(:,:,:,:,:,:,e_c);
-            entireEVinterp_e=entireEVinterp(:,:,:,:,:,:,e_c);
+            entireEVinterp_e=permute(interp1(a1_grid,permute(entireEV(:,:,:,:,:,:,e_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
 
             ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc_DC2A(ReturnFn, n_d1, n_d2, n_a2, n_a3, special_n_e, d_gridvals, a1_grid, a2_gridvals, a1_grid, a2_gridvals, a3_grid, e_val, ReturnFnParamsCell, 1);
             %% Valt (beta) -- capture Policyalt (exponential discounter's choice)
