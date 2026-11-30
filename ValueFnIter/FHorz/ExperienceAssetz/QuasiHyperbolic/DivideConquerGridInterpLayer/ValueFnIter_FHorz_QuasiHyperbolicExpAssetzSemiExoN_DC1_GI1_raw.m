@@ -635,11 +635,9 @@ else
 
             EVbase_qh=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz]);
             DiscountedEV_alt=beta*EVbase_qh;
-            DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
             % d1-dim is implicit singleton; broadcasts at use sites
 
             DiscountedEV_tilde=beta0beta*EVbase_qh;
-            DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
             % d1-dim is implicit singleton; broadcasts at use sites
 
             for z_c=1:N_bothz
@@ -647,7 +645,7 @@ else
 
             % --- alt pass ---
                 DiscountedEV_z_alt=DiscountedEV_alt(:,:,:,:,z_c);
-                DiscountedEVinterp_z_alt=DiscountedEVinterp_alt(:,:,:,:,z_c);
+                DiscountedEVinterp_z_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 % n-Monotonicity
                 ReturnMatrix_ii_d3z_alt=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,[n_d2,1],n_a1,vfoptions.level1n,n_a2,special_n_bothz, d123_gridvals_val, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
@@ -706,7 +704,7 @@ else
 
             % --- tilde pass ---
                 DiscountedEV_z_tilde=DiscountedEV_tilde(:,:,:,:,z_c);
-                DiscountedEVinterp_z_tilde=DiscountedEVinterp_tilde(:,:,:,:,z_c);
+                DiscountedEVinterp_z_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 % n-Monotonicity
                 ReturnMatrix_ii_d3z_tilde=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,[n_d2,1],n_a1,vfoptions.level1n,n_a2,special_n_bothz, d123_gridvals_val, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
@@ -1122,11 +1120,9 @@ for reverse_j=1:N_j-1
 
             EVbase_qh=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz]);
             DiscountedEV_alt=beta*EVbase_qh;
-            DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
             % d1-dim is implicit singleton; broadcasts at use sites
 
             DiscountedEV_tilde=beta0beta*EVbase_qh;
-            DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
             % d1-dim is implicit singleton; broadcasts at use sites
 
             for z_c=1:N_bothz
@@ -1134,7 +1130,7 @@ for reverse_j=1:N_j-1
 
             % --- alt pass ---
                 DiscountedEV_z_alt=DiscountedEV_alt(:,:,:,:,z_c);
-                DiscountedEVinterp_z_alt=DiscountedEVinterp_alt(:,:,:,:,z_c);
+                DiscountedEVinterp_z_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_ii_d3z_alt=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,[n_d2,1],n_a1,vfoptions.level1n,n_a2,special_n_bothz, d123_gridvals_val, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_val, ReturnFnParamsCell,1,0);
 
@@ -1185,7 +1181,7 @@ for reverse_j=1:N_j-1
 
             % --- tilde pass ---
                 DiscountedEV_z_tilde=DiscountedEV_tilde(:,:,:,:,z_c);
-                DiscountedEVinterp_z_tilde=DiscountedEVinterp_tilde(:,:,:,:,z_c);
+                DiscountedEVinterp_z_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_ii_d3z_tilde=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,[n_d2,1],n_a1,vfoptions.level1n,n_a2,special_n_bothz, d123_gridvals_val, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_val, ReturnFnParamsCell,1,0);
 

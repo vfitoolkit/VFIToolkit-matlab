@@ -489,16 +489,14 @@ else
             EVbase_qh=reshape(entireEV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
             DiscountedEV_under=beta*EVbase_qh;
             DiscountedEV_hat=beta0beta*EVbase_qh;
-            DiscountedEVinterp_under=permute(interp1(a1_grid,permute(DiscountedEV_under,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
-            DiscountedEVinterp_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
                 DiscountedEV_z_hat=DiscountedEV_hat(:,:,:,:,:,:,z_c);
                 DiscountedEV_z_under=DiscountedEV_under(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z_hat=DiscountedEVinterp_hat(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z_under=DiscountedEVinterp_under(:,:,:,:,:,:,z_c);
+                DiscountedEVinterp_z_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
+                DiscountedEVinterp_z_under=permute(interp1(a1_grid,permute(DiscountedEV_under(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
 
@@ -832,16 +830,14 @@ for reverse_j=1:N_j-1
             EVbase_qh=reshape(entireEV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
             DiscountedEV_under=beta*EVbase_qh;
             DiscountedEV_hat=beta0beta*EVbase_qh;
-            DiscountedEVinterp_under=permute(interp1(a1_grid,permute(DiscountedEV_under,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
-            DiscountedEVinterp_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
                 DiscountedEV_z_hat=DiscountedEV_hat(:,:,:,:,:,:,z_c);
                 DiscountedEV_z_under=DiscountedEV_under(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z_hat=DiscountedEVinterp_hat(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z_under=DiscountedEVinterp_under(:,:,:,:,:,:,z_c);
+                DiscountedEVinterp_z_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
+                DiscountedEVinterp_z_under=permute(interp1(a1_grid,permute(DiscountedEV_under(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
 

@@ -578,17 +578,15 @@ else
 
             EVbase_qh=reshape(entireEV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
             DiscountedEV_alt=beta*EVbase_qh;
-            DiscountedEVinterp_alt=permute(interp1(a1_grid,permute(DiscountedEV_alt,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             DiscountedEV_tilde=beta0beta*EVbase_qh;
-            DiscountedEVinterp_tilde=permute(interp1(a1_grid,permute(DiscountedEV_tilde,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
                 DiscountedEV_z_alt=DiscountedEV_alt(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z_alt=DiscountedEVinterp_alt(:,:,:,:,:,:,z_c);
+                DiscountedEVinterp_z_alt=permute(interp1(a1_grid,permute(DiscountedEV_alt(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 DiscountedEV_z_tilde=DiscountedEV_tilde(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z_tilde=DiscountedEVinterp_tilde(:,:,:,:,:,:,z_c);
+                DiscountedEVinterp_z_tilde=permute(interp1(a1_grid,permute(DiscountedEV_tilde(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
 
@@ -1042,17 +1040,15 @@ for reverse_j=1:N_j-1
 
             EVbase_qh=reshape(entireEV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz]);
             DiscountedEV_alt=beta*EVbase_qh;
-            DiscountedEVinterp_alt=permute(interp1(a1_grid,permute(DiscountedEV_alt,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             DiscountedEV_tilde=beta0beta*EVbase_qh;
-            DiscountedEVinterp_tilde=permute(interp1(a1_grid,permute(DiscountedEV_tilde,[2,1,3,4,5,6,7]),a1prime_grid),[2,1,3,4,5,6,7]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
                 DiscountedEV_z_alt=DiscountedEV_alt(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z_alt=DiscountedEVinterp_alt(:,:,:,:,:,:,z_c);
+                DiscountedEVinterp_z_alt=permute(interp1(a1_grid,permute(DiscountedEV_alt(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 DiscountedEV_z_tilde=DiscountedEV_tilde(:,:,:,:,:,:,z_c);
-                DiscountedEVinterp_z_tilde=DiscountedEVinterp_tilde(:,:,:,:,:,:,z_c);
+                DiscountedEVinterp_z_tilde=permute(interp1(a1_grid,permute(DiscountedEV_tilde(:,:,:,:,:,:,z_c),[2,1,3,4,5,6,7]),a1prime_grid(:)),[2,1,3,4,5,6,7]); % interpolate this shock only (lowmemory never holds every shock at once)
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
 

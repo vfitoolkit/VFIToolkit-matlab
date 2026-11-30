@@ -390,10 +390,8 @@ else
 
             EVbase_qh=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz]);
             DiscountedEV_alt=beta*EVbase_qh;
-            DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             DiscountedEV_tilde=beta0beta*EVbase_qh;
-            DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
@@ -401,7 +399,7 @@ else
 
             % --- alt pass ---
                 DiscountedEV_z_alt=DiscountedEV_alt(:,:,:,:,z_c);
-                DiscountedEVinterp_z_alt=DiscountedEVinterp_alt(:,:,:,:,z_c);
+                DiscountedEVinterp_z_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
 
                 entireRHS_d3z_alt=ReturnMatrix_d3z+DiscountedEV_z_alt;
@@ -431,7 +429,7 @@ else
 
             % --- tilde pass ---
                 DiscountedEV_z_tilde=DiscountedEV_tilde(:,:,:,:,z_c);
-                DiscountedEVinterp_z_tilde=DiscountedEVinterp_tilde(:,:,:,:,z_c);
+                DiscountedEVinterp_z_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
 
                 entireRHS_d3z_tilde=ReturnMatrix_d3z+DiscountedEV_z_tilde;
@@ -724,10 +722,8 @@ for reverse_j=1:N_j-1
 
             EVbase_qh=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz]);
             DiscountedEV_alt=beta*EVbase_qh;
-            DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             DiscountedEV_tilde=beta0beta*EVbase_qh;
-            DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
@@ -735,7 +731,7 @@ for reverse_j=1:N_j-1
 
             % --- alt pass ---
                 DiscountedEV_z_alt=DiscountedEV_alt(:,:,:,:,z_c);
-                DiscountedEVinterp_z_alt=DiscountedEVinterp_alt(:,:,:,:,z_c);
+                DiscountedEVinterp_z_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
 
                 entireRHS_d3z_alt=ReturnMatrix_d3z+DiscountedEV_z_alt;
@@ -765,7 +761,7 @@ for reverse_j=1:N_j-1
 
             % --- tilde pass ---
                 DiscountedEV_z_tilde=DiscountedEV_tilde(:,:,:,:,z_c);
-                DiscountedEVinterp_z_tilde=DiscountedEVinterp_tilde(:,:,:,:,z_c);
+                DiscountedEVinterp_z_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
 
                 entireRHS_d3z_tilde=ReturnMatrix_d3z+DiscountedEV_z_tilde;

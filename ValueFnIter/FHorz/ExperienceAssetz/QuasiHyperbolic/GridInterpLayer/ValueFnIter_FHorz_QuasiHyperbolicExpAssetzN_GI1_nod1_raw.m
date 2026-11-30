@@ -145,12 +145,12 @@ else
     EV=squeeze(sum(EV,4)); % sum zprime -> (d2*a1prime,a2,z_cur)
 
     entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_z]); % undiscounted; beta/beta0beta applied at use sites
-    % Interpolate EV over aprime_grid
-    entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_z]
 
     Vtilde=zeros(N_a,N_z,N_j,'gpuArray');
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_z]
 
         ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
@@ -220,7 +220,7 @@ else
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,N_j);
             entireEV_z=entireEV(:,:,:,:,z_c);
-            entireEVinterp_z=entireEVinterp(:,:,:,:,z_c);
+            entireEVinterp_z=permute(interp1(a1_gridvals,permute(entireEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
 
             ReturnMatrix_z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
@@ -330,10 +330,10 @@ for reverse_j=1:N_j-1
     EV=squeeze(sum(EV,4)); % sum zprime -> (d2*a1prime,a2,z_cur)
 
     entireEV=reshape(EV,[N_d2,N_a1,1,N_a2,N_z]); % undiscounted; beta/beta0beta applied at use sites
-    % Interpolate EV over aprime_grid
-    entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_z]
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        entireEVinterp=permute(interp1(a1_gridvals,permute(entireEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_z]
 
         ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
@@ -403,7 +403,7 @@ for reverse_j=1:N_j-1
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
             entireEV_z=entireEV(:,:,:,:,z_c);
-            entireEVinterp_z=entireEVinterp(:,:,:,:,z_c);
+            entireEVinterp_z=permute(interp1(a1_gridvals,permute(entireEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
             ReturnMatrix_z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
