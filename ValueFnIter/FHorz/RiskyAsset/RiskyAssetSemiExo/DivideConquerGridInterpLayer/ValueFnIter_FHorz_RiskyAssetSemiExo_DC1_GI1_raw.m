@@ -160,10 +160,10 @@ else
         d2index_resh=reshape(d2index,[N_d3,N_a1,N_bothz]);
 
         DiscountedEV=DiscountFactorParamsVec*reshape(EV_onlyd3,[N_d3,N_a1,1,1,N_bothz]);
-        % Interpolate EV over a1prime fine grid
-        DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d3,N_a1prime,1,1,N_bothz]
 
         if vfoptions.lowmemory==0
+            % Interpolate EV over a1prime fine grid
+            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d3,N_a1prime,1,1,N_bothz]
             midpoint=zeros(N_d13,1,N_a1,N_a2,N_bothz,'gpuArray');
 
             % n-Monotonicity (coarse DC search at level1ii midpoints)
@@ -225,6 +225,8 @@ else
             linlookup=d3part+N_d3*(a1mid-1)+N_d3*N_a1*(zidx-1);
             d2_ford4_jj(:,:,d4_c)=d2index_resh(linlookup);
         elseif vfoptions.lowmemory==1
+            % Interpolate EV over a1prime fine grid
+            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d3,N_a1prime,1,1,N_bothz]
             for z_c=1:N_z
                 semizblock=(z_c-1)*N_semiz+(1:1:N_semiz);
                 z_valblock=bothz_gridvals(semizblock,:);
@@ -298,7 +300,7 @@ else
             for z_c=1:N_bothz
                 z_val=bothz_gridvals(z_c,:);
                 DiscountedEV_zc=DiscountedEV(:,:,:,:,z_c);
-                DiscountedEVinterp_zc=DiscountedEVinterp(:,:,:,:,z_c);
+                DiscountedEVinterp_zc=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
                 d2index_resh_zc=d2index_resh(:,:,z_c);
 
                 midpoint=zeros(N_d13,1,N_a1,N_a2,1,'gpuArray');
@@ -455,10 +457,10 @@ for reverse_j=1:N_j-1
         d2index_resh=reshape(d2index,[N_d3,N_a1,N_bothz]);
 
         DiscountedEV=DiscountFactorParamsVec*reshape(EV_onlyd3,[N_d3,N_a1,1,1,N_bothz]);
-        % Interpolate EV over a1prime fine grid
-        DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d3,N_a1prime,1,1,N_bothz]
 
         if vfoptions.lowmemory==0
+            % Interpolate EV over a1prime fine grid
+            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d3,N_a1prime,1,1,N_bothz]
             midpoint=zeros(N_d13,1,N_a1,N_a2,N_bothz,'gpuArray');
 
             % n-Monotonicity (coarse DC search at level1ii midpoints)
@@ -520,6 +522,8 @@ for reverse_j=1:N_j-1
             linlookup=d3part+N_d3*(a1mid-1)+N_d3*N_a1*(zidx-1);
             d2_ford4_jj(:,:,d4_c)=d2index_resh(linlookup);
         elseif vfoptions.lowmemory==1
+            % Interpolate EV over a1prime fine grid
+            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d3,N_a1prime,1,1,N_bothz]
             for z_c=1:N_z
                 semizblock=(z_c-1)*N_semiz+(1:1:N_semiz);
                 z_valblock=bothz_gridvals(semizblock,:);
@@ -593,7 +597,7 @@ for reverse_j=1:N_j-1
             for z_c=1:N_bothz
                 z_val=bothz_gridvals(z_c,:);
                 DiscountedEV_zc=DiscountedEV(:,:,:,:,z_c);
-                DiscountedEVinterp_zc=DiscountedEVinterp(:,:,:,:,z_c);
+                DiscountedEVinterp_zc=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
                 d2index_resh_zc=d2index_resh(:,:,z_c);
 
                 midpoint=zeros(N_d13,1,N_a1,N_a2,1,'gpuArray');

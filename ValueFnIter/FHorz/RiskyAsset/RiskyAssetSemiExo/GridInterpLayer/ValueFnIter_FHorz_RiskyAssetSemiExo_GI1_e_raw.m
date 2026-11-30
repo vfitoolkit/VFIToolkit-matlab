@@ -490,13 +490,12 @@ else
             d2index_resh=reshape(d2index,[N_d3,N_a1,N_bothz]);
 
             DiscountedEV=DiscountFactorParamsVec*reshape(EV_onlyd3,[N_d3,N_a1,1,1,N_bothz]);
-            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals(z_c,:);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,z_c);
                 DiscountedEV_z_d13=repelem(DiscountedEV_z,N_d1,1);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,z_c);
+                DiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
                 DiscountedEVinterp_z_d13=repelem(DiscountedEVinterp_z,N_d1,1);
                 d2index_resh_z=d2index_resh(:,:,z_c);
                 for e_c=1:N_e
@@ -840,13 +839,12 @@ for reverse_j=1:N_j-1
             d2index_resh=reshape(d2index,[N_d3,N_a1,N_bothz]);
 
             DiscountedEV=DiscountFactorParamsVec*reshape(EV_onlyd3,[N_d3,N_a1,1,1,N_bothz]);
-            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals(z_c,:);
                 DiscountedEV_z=DiscountedEV(:,:,:,:,z_c);
                 DiscountedEV_z_d13=repelem(DiscountedEV_z,N_d1,1);
-                DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,z_c);
+                DiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
                 DiscountedEVinterp_z_d13=repelem(DiscountedEVinterp_z,N_d1,1);
                 d2index_resh_z=d2index_resh(:,:,z_c);
                 for e_c=1:N_e

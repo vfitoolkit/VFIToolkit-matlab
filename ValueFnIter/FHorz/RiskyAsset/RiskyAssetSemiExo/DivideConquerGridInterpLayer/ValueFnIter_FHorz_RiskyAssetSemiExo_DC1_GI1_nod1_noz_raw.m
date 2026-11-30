@@ -129,9 +129,9 @@ else
         d2index_resh=reshape(d2index,[N_d3,N_a1,N_semiz]);
 
         DiscountedEV=DiscountFactorParamsVec*reshape(EV_onlyd3,[N_d3,N_a1,1,1,N_semiz]);
-        DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
         if vfoptions.lowmemory==0
+            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
             midpoint=zeros(N_d3,1,N_a1,N_a2,N_semiz,'gpuArray');
 
             ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,[n_d3,special_n_d4],n_a1,vfoptions.level1n,n_a2,n_semiz, d3_with_d4, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, semiz_gridvals, ReturnFnParamsCell,1,0);
@@ -191,7 +191,7 @@ else
             for z_c=1:N_semiz
                 semiz_val=semiz_gridvals(z_c,:);
                 DiscountedEV_zc=DiscountedEV(:,:,:,:,z_c);
-                DiscountedEVinterp_zc=DiscountedEVinterp(:,:,:,:,z_c);
+                DiscountedEVinterp_zc=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
                 d2index_resh_zc=d2index_resh(:,:,z_c);
                 midpoint=zeros(N_d3,1,N_a1,N_a2,1,'gpuArray');
 
@@ -336,9 +336,9 @@ for reverse_j=1:N_j-1
         d2index_resh=reshape(d2index,[N_d3,N_a1,N_semiz]);
 
         DiscountedEV=DiscountFactorParamsVec*reshape(EV_onlyd3,[N_d3,N_a1,1,1,N_semiz]);
-        DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
 
         if vfoptions.lowmemory==0
+            DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);
             midpoint=zeros(N_d3,1,N_a1,N_a2,N_semiz,'gpuArray');
 
             ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0,[n_d3,special_n_d4],n_a1,vfoptions.level1n,n_a2,n_semiz, d3_with_d4, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, semiz_gridvals, ReturnFnParamsCell,1,0);
@@ -398,7 +398,7 @@ for reverse_j=1:N_j-1
             for z_c=1:N_semiz
                 semiz_val=semiz_gridvals(z_c,:);
                 DiscountedEV_zc=DiscountedEV(:,:,:,:,z_c);
-                DiscountedEVinterp_zc=DiscountedEVinterp(:,:,:,:,z_c);
+                DiscountedEVinterp_zc=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
                 d2index_resh_zc=d2index_resh(:,:,z_c);
                 midpoint=zeros(N_d3,1,N_a1,N_a2,1,'gpuArray');
 
