@@ -18,6 +18,7 @@ end
 if exist('simoptions','var')==0
     simoptions.verbose=0;
     simoptions.fastOLG=1; % parallel over j, faster but uses more memory
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     simoptions.gridinterplayer=0;
     % Model setup
     simoptions.experienceasset=0;
@@ -29,6 +30,9 @@ else
     % Check simoptions for missing fields, if there are some fill them with the defaults
     if ~isfield(simoptions,'verbose')
         simoptions.verbose=0;
+    end
+    if ~isfield(simoptions,'gpusparse')
+        simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     end
     if ~isfield(simoptions,'fastOLG')
         if isfield(transpathoptions,'fastOLG')
@@ -824,6 +828,16 @@ if N_probs==1 % Not using N_probs
                 % AgentDist is [N_a*N_j*N_z,1]
                 II1=1:1:N_a*(N_j-1)*N_z;
                 II2=ones(N_a*(N_j-1)*N_z,1);
+                % Put the agent dist iteration inputs on the device simoptions.gpusparse uses, once, rather than every period
+                if simoptions.gpusparse==1 % sparse gpu matrices
+                    II1=gpuArray(II1');
+                    II2=gpuArray(II2);
+                    pi_z_J_sim=gpuArray(pi_z_J_sim); % cpu sparse becomes gpu sparse [if transpathoptions.zpathtrivial==0 the raw does this every period]
+                elseif simoptions.gpusparse==2 % full gpu matrices
+                    II1=gpuArray(II1');
+                    II2=gpuArray(II2);
+                    pi_z_J_sim=full(gpuArray(pi_z_J_sim)); % [if transpathoptions.zpathtrivial==0 the raw does this every period]
+                end
                 exceptlastj=repmat((1:1:N_a)',(N_j-1)*N_z,1)+repmat(repelem(N_a*(0:1:N_j-2)',N_a,1),N_z,1)+repelem(N_a*N_j*(0:1:N_z-1)',N_a*(N_j-1),1);
                 exceptfirstj=repmat((1:1:N_a)',(N_j-1)*N_z,1)+repmat(repelem(N_a*(1:1:N_j-1)',N_a,1),N_z,1)+repelem(N_a*N_j*(0:1:N_z-1)',N_a*(N_j-1),1);
                 justfirstj=repmat((1:1:N_a)',N_z,1)+N_a*N_j*repelem((0:1:N_z-1)',N_a,1);
@@ -839,7 +853,7 @@ if N_probs==1 % Not using N_probs
                     end
                     % Get the current optimal policy
                     Policy_aprimejz=PolicyaprimejzPath(:,tt);
-                    AgentDist=AgentDist_FHorz_TPath_SingleStep_IterFast_raw(AgentDist,Policy_aprimejz,N_a,N_z,N_j,pi_z_J_sim,II1,II2,exceptlastj,exceptfirstj,justfirstj,jequaloneDist);
+                    AgentDist=AgentDist_FHorz_TPath_SingleStep_IterFast_raw(AgentDist,Policy_aprimejz,N_a,N_z,N_j,pi_z_J_sim,II1,II2,exceptlastj,exceptfirstj,justfirstj,jequaloneDist,simoptions.gpusparse);
                     AgentDistPath(:,tt+1)=AgentDist;
                 end
                 AgentDistPath=AgentDistPath.*repmat(repelem(AgeWeights_T,N_a,1),N_z,1); % put in the age weights

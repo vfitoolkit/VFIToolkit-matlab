@@ -7,6 +7,7 @@ function StationaryDist_treatment=StationaryDist_FHorz_FieldExp_Treatment(Statio
 if exist('simoptions','var')==0
     simoptions.nsims=10^4;
     simoptions.parallel=3-(gpuDeviceCount>0); % 3 (sparse) if cpu, 2 if gpu
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     simoptions.verbose=0;
     try
         PoolDetails=gcp;
@@ -32,6 +33,9 @@ else
     end
     if ~isfield(simoptions,'parallel')
         simoptions.parallel=3-(gpuDeviceCount>0); % 3 (sparse) if cpu, 2 if gpu
+    end
+    if ~isfield(simoptions,'gpusparse')
+        simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     end
     if ~isfield(simoptions,'verbose')
         simoptions.verbose=0;
@@ -66,6 +70,10 @@ else
     if ~isfield(simoptions,'n_semiz')
         simoptions.n_semiz=0;
     end
+end
+
+if simoptions.gpusparse>0 && simoptions.parallel~=2
+    error('simoptions.gpusparse=1 or =2 puts the agent distribution iteration on the gpu, so requires simoptions.parallel=2 (a gpu)')
 end
 
 %%
@@ -210,7 +218,7 @@ for j_p=TreatmentAgeRange(1):TreatmentAgeRange(2)
 
     % Create the agent dist for the current j_p
     if N_ze==0
-        StationaryDist_treatment(:,:,j_p-TreatmentAgeRange(1)+1)=StationaryDist_FHorz_Iteration_noz_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime_treat,N_a,TreatmentDuration,Parameters);
+        StationaryDist_treatment(:,:,j_p-TreatmentAgeRange(1)+1)=StationaryDist_FHorz_Iteration_noz_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime_treat,N_a,TreatmentDuration,Parameters,simoptions.gpusparse);
     else
         if N_z>0
             simoptions.pi_z_J=pi_z_J(:,:,j_p:j_p+TreatmentDuration);
@@ -219,11 +227,11 @@ for j_p=TreatmentAgeRange(1):TreatmentAgeRange(2)
             simoptions.pi_e_J=pi_e_J(:,j_p:j_p+TreatmentDuration);
         end
         if N_e==0
-            StationaryDist_treatment(:,:,:,j_p)=reshape(StationaryDist_FHorz_Iteration_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime_treat,N_a,N_z,TreatmentDuration,pi_z_J,Parameters),[N_a,N_z,TreatmentDuration]);
+            StationaryDist_treatment(:,:,:,j_p)=reshape(StationaryDist_FHorz_Iteration_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime_treat,N_a,N_z,TreatmentDuration,pi_z_J,Parameters,simoptions.gpusparse),[N_a,N_z,TreatmentDuration]);
         elseif N_z==0
-            StationaryDist_treatment(:,:,:,j_p)=reshape(StationaryDist_FHorz_Iteration_noz_e_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime_treat,N_a,N_e,TreatmentDuration,pi_e_J,Parameters),[N_a,N_e,TreatmentDuration]); % e but no z
+            StationaryDist_treatment(:,:,:,j_p)=reshape(StationaryDist_FHorz_Iteration_noz_e_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime_treat,N_a,N_e,TreatmentDuration,pi_e_J,Parameters,simoptions.gpusparse),[N_a,N_e,TreatmentDuration]); % e but no z
         else
-            StationaryDist_treatment(:,:,:,j_p)=reshape(StationaryDist_FHorz_Iteration_e_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime_treat,N_a,N_z,N_e,TreatmentDuration,pi_z_J,pi_e_J,Parameters),[N_a,N_z*N_e,TreatmentDuration]);
+            StationaryDist_treatment(:,:,:,j_p)=reshape(StationaryDist_FHorz_Iteration_e_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime_treat,N_a,N_z,N_e,TreatmentDuration,pi_z_J,pi_e_J,Parameters,simoptions.gpusparse),[N_a,N_z*N_e,TreatmentDuration]);
         end
     end
 

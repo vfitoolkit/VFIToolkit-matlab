@@ -19,6 +19,7 @@ if exist('simoptions','var')==0
     simoptions.n_semiz=0;
     % Things that are really just for internal usage
     simoptions.parallel=1+(gpuDeviceCount>0);
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     simoptions.outputkron=0; % If 1 then leave output in Kron form
     simoptions.alreadygridvals=0; % =1 when calling as a subcommand
     simoptions.alreadygridvals_semiexo=0; % =1 when calling as a subcommand
@@ -72,6 +73,9 @@ else
     if ~isfield(simoptions,'parallel')
         simoptions.parallel=1+(gpuDeviceCount>0);
     end
+    if ~isfield(simoptions,'gpusparse')
+        simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
+    end
     if ~isfield(simoptions,'outputkron')
         simoptions.outputkron=0; % If 1 then leave output in Kron form
     end
@@ -121,6 +125,10 @@ else
             z_gridvals_J=[];
         end
     end
+end
+
+if simoptions.gpusparse>0 && simoptions.parallel~=2
+    error('simoptions.gpusparse=1 or =2 puts the agent distribution iteration on the gpu, so requires simoptions.parallel=2 (a gpu)')
 end
 
 %% Check for the age weights parameter, and make sure it is a row vector
@@ -390,7 +398,7 @@ if N_z==0 && N_e==0
     Policy_aprime=shiftdim(Policy_aprime,1);
 
     if simoptions.gridinterplayer==0
-        StationaryDist=StationaryDist_FHorz_Iteration_noz_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_j,Parameters);
+        StationaryDist=StationaryDist_FHorz_Iteration_noz_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_j,Parameters,simoptions.gpusparse);
     elseif simoptions.gridinterplayer==1
         % (a,1,j)
         Policy_aprime=reshape(Policy_aprime,[N_a,1,N_j]);
@@ -408,7 +416,7 @@ if N_z==0 && N_e==0
         PolicyProbs(:,1,:)=PolicyProbs(:,1,:).*(1-aprimeProbs_upper); % lower a1
         PolicyProbs(:,2,:)=PolicyProbs(:,2,:).*aprimeProbs_upper; % upper a1
 
-        StationaryDist=StationaryDist_FHorz_Iteration_nProbs_noz_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_j,Parameters);
+        StationaryDist=StationaryDist_FHorz_Iteration_nProbs_noz_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_j,Parameters,simoptions.gpusparse);
     end
 else
     if N_z==0
@@ -445,11 +453,11 @@ else
         if N_z==0 && N_e==0 % handled separately above
             % StationaryDist=StationaryDist_FHorz_Iteration_noz_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_j,Parameters);
         elseif N_e==0 % just z
-            StationaryDist=StationaryDist_FHorz_Iteration_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_z,N_j,pi_z_J,Parameters);
+            StationaryDist=StationaryDist_FHorz_Iteration_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_z,N_j,pi_z_J,Parameters,simoptions.gpusparse);
         elseif N_z==0 % just e
-            StationaryDist=StationaryDist_FHorz_Iteration_noz_e_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_e,N_j,simoptions.pi_e_J,Parameters);
+            StationaryDist=StationaryDist_FHorz_Iteration_noz_e_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_e,N_j,simoptions.pi_e_J,Parameters,simoptions.gpusparse);
         else % both z and e
-            StationaryDist=StationaryDist_FHorz_Iteration_e_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_z,N_e,N_j,pi_z_J,simoptions.pi_e_J,Parameters);
+            StationaryDist=StationaryDist_FHorz_Iteration_e_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,N_a,N_z,N_e,N_j,pi_z_J,simoptions.pi_e_J,Parameters,simoptions.gpusparse);
         end
     elseif simoptions.gridinterplayer==1
         % (a,z,1,j)
@@ -471,11 +479,11 @@ else
         if N_z==0 && N_e==0 % handled separately above
             % StationaryDist=StationaryDist_FHorz_Iteration_nProbs_noz_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_j,Parameters);
         elseif N_e==0 % just z
-            StationaryDist=StationaryDist_FHorz_Iteration_nProbs_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_z,N_j,pi_z_J,Parameters);
+            StationaryDist=StationaryDist_FHorz_Iteration_nProbs_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_z,N_j,pi_z_J,Parameters,simoptions.gpusparse);
         elseif N_z==0 % just e
-            StationaryDist=StationaryDist_FHorz_Iteration_nProbs_noz_e_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_e,N_j,simoptions.pi_e_J,Parameters);
+            StationaryDist=StationaryDist_FHorz_Iteration_nProbs_noz_e_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_e,N_j,simoptions.pi_e_J,Parameters,simoptions.gpusparse);
         else % both z and e
-            StationaryDist=StationaryDist_FHorz_Iteration_nProbs_e_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_z,N_e,N_j,pi_z_J,simoptions.pi_e_J,Parameters);
+            StationaryDist=StationaryDist_FHorz_Iteration_nProbs_e_raw(jequaloneDist,AgeWeightParamNames,Policy_aprime,PolicyProbs,2,N_a,N_z,N_e,N_j,pi_z_J,simoptions.pi_e_J,Parameters,simoptions.gpusparse);
         end
     end
 end

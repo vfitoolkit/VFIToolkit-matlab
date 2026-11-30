@@ -1,4 +1,4 @@
-function StationaryDist=StationaryDist_FHorz_Iteration_SemiExo_noz_raw(jequaloneDistKron,AgeWeightParamNames,Policy_dsemiexo,Policy_aprime,N_dsemiz,N_a,N_semiz,N_j,pi_semiz_J,Parameters)
+function StationaryDist=StationaryDist_FHorz_Iteration_SemiExo_noz_raw(jequaloneDistKron,AgeWeightParamNames,Policy_dsemiexo,Policy_aprime,N_dsemiz,N_a,N_semiz,N_j,pi_semiz_J,Parameters,gpusparse)
 % Will treat the agents as being on a continuum of mass 1.
 
 % When we use semiz, we need to use a different shape for Policy_aprime.
@@ -25,10 +25,6 @@ N_semizshort=max(max(max(sum((pi_semiz_J>0),2))));
 pi_semiz_J_short=pi_semiz_J_short(:,end-N_semizshort+1:end,:,:);
 idxshort=idx(:,end-N_semizshort+1:end,:,:);
 
-Policy_dsemiexo=gather(reshape(Policy_dsemiexo,[N_a*N_semiz,1,N_j]));
-Policy_aprime=reshape(gather(Policy_aprime),[N_a*N_semiz,1,N_j]);
-pi_semiz_J_short=gather(pi_semiz_J_short);
-idxshort=gather(idxshort);
 semizindexbase=repelem((1:1:N_semiz)',N_a,1)+N_semiz*(0:1:N_semizshort-1); % age-independent part of semizindex_short
 % semizindex_short_jj (built per age below) is [N_a*N_semiz,N_semizshort], used to index pi_semiz_J_short and idxshort which are [N_semiz,N_semizshort,N_dsemiz,N_j-1]
 
@@ -36,21 +32,77 @@ semizindexbase=repelem((1:1:N_semiz)',N_a,1)+N_semiz*(0:1:N_semizshort-1); % age
 
 StationaryDist=zeros(N_a*N_semiz,N_j,'gpuArray');
 StationaryDist(:,1)=jequaloneDistKron;
-StationaryDistKron_jj=sparse(gather(jequaloneDistKron));
 
-II2=repelem((1:1:N_a*N_semiz)',1,N_semizshort);
+if gpusparse==0 % sparse cpu matrices
+    Policy_dsemiexo=gather(reshape(Policy_dsemiexo,[N_a*N_semiz,1,N_j]));
+    Policy_aprime=reshape(gather(Policy_aprime),[N_a*N_semiz,1,N_j]);
+    pi_semiz_J_short=gather(pi_semiz_J_short);
+    idxshort=gather(idxshort);
 
-for jj=1:(N_j-1)
-    semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,1,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
-    Policy_aprimesemiz_jj=repelem(Policy_aprime(:,1,jj),1,N_semizshort)+N_a*(idxshort(semizindex_short_jj)-1); % Note: add semiz' index following the semiz' dimension
-    semiztransitions_jj=pi_semiz_J_short(semizindex_short_jj);
+    StationaryDistKron_jj=sparse(gather(jequaloneDistKron));
 
-    Gammatranspose=sparse(Policy_aprimesemiz_jj,II2,semiztransitions_jj,N_a*N_semiz,N_a*N_semiz); % From (a,semiz) to (a',semiz')
+    II2=repelem((1:1:N_a*N_semiz)',1,N_semizshort);
 
-    % No z, so just one-step for iteration
-    StationaryDistKron_jj=Gammatranspose*StationaryDistKron_jj;
+    for jj=1:(N_j-1)
+        semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,1,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
+        Policy_aprimesemiz_jj=repelem(Policy_aprime(:,1,jj),1,N_semizshort)+N_a*(idxshort(semizindex_short_jj)-1); % Note: add semiz' index following the semiz' dimension
+        semiztransitions_jj=pi_semiz_J_short(semizindex_short_jj);
 
-    StationaryDist(:,jj+1)=gpuArray(full(StationaryDistKron_jj));
+        Gammatranspose=sparse(Policy_aprimesemiz_jj,II2,semiztransitions_jj,N_a*N_semiz,N_a*N_semiz); % From (a,semiz) to (a',semiz')
+
+        % No z, so just one-step for iteration
+        StationaryDistKron_jj=Gammatranspose*StationaryDistKron_jj;
+
+        StationaryDist(:,jj+1)=gpuArray(full(StationaryDistKron_jj));
+    end
+
+elseif gpusparse==1 % sparse gpu matrices
+    Policy_dsemiexo=reshape(gpuArray(Policy_dsemiexo),[N_a*N_semiz,1,N_j]);
+    Policy_aprime=reshape(gpuArray(Policy_aprime),[N_a*N_semiz,1,N_j]);
+    pi_semiz_J_short=gpuArray(pi_semiz_J_short);
+    idxshort=gpuArray(idxshort);
+    semizindexbase=gpuArray(semizindexbase);
+
+    StationaryDistKron_jj=reshape(gpuArray(jequaloneDistKron),[N_a*N_semiz,1]);
+
+    II2=repmat(gpuArray((1:1:N_a*N_semiz)'),N_semizshort,1); % same as repelem((1:1:N_a*N_semiz)',1,N_semizshort), but as a column
+
+    for jj=1:(N_j-1)
+        semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,1,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
+        Policy_aprimesemiz_jj=repelem(Policy_aprime(:,1,jj),1,N_semizshort)+N_a*(idxshort(semizindex_short_jj)-1); % Note: add semiz' index following the semiz' dimension
+        semiztransitions_jj=pi_semiz_J_short(semizindex_short_jj);
+
+        Gammatranspose=sparse(Policy_aprimesemiz_jj(:),II2,semiztransitions_jj(:),N_a*N_semiz,N_a*N_semiz); % From (a,semiz) to (a',semiz')
+
+        % No z, so just one-step for iteration
+        StationaryDistKron_jj=Gammatranspose*StationaryDistKron_jj;
+
+        StationaryDist(:,jj+1)=StationaryDistKron_jj;
+    end
+
+elseif gpusparse==2 % full gpu matrices
+    Policy_dsemiexo=reshape(gpuArray(Policy_dsemiexo),[N_a*N_semiz,1,N_j]);
+    Policy_aprime=reshape(gpuArray(Policy_aprime),[N_a*N_semiz,1,N_j]);
+    pi_semiz_J_short=gpuArray(pi_semiz_J_short);
+    idxshort=gpuArray(idxshort);
+    semizindexbase=gpuArray(semizindexbase);
+
+    StationaryDistKron_jj=reshape(gpuArray(jequaloneDistKron),[N_a*N_semiz,1]);
+
+    II2=repmat(gpuArray((1:1:N_a*N_semiz)'),N_semizshort,1); % same as repelem((1:1:N_a*N_semiz)',1,N_semizshort), but as a column
+
+    for jj=1:(N_j-1)
+        semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,1,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
+        Policy_aprimesemiz_jj=repelem(Policy_aprime(:,1,jj),1,N_semizshort)+N_a*(idxshort(semizindex_short_jj)-1); % Note: add semiz' index following the semiz' dimension
+        semiztransitions_jj=pi_semiz_J_short(semizindex_short_jj);
+
+        Gammatranspose=accumarray([Policy_aprimesemiz_jj(:),II2],semiztransitions_jj(:),[N_a*N_semiz,N_a*N_semiz]); % From (a,semiz) to (a',semiz'). Note: accumarray() will accumulate at repeated indices (as does sparse())
+
+        % No z, so just one-step for iteration
+        StationaryDistKron_jj=Gammatranspose*StationaryDistKron_jj;
+
+        StationaryDist(:,jj+1)=StationaryDistKron_jj;
+    end
 end
 
 % Reweight the different ages based on 'AgeWeightParamNames'. (it is assumed there is only one Age Weight Parameter (name))

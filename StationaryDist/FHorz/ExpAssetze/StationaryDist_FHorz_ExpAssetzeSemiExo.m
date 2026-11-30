@@ -1,6 +1,9 @@
 function StationaryDist=StationaryDist_FHorz_ExpAssetzeSemiExo(jequaloneDist,AgeWeightParamNames,Policy,n_d,n_a,n_semiz,n_z,N_j,pi_semiz_J,z_gridvals_J,pi_z_J,Parameters,simoptions)
 
 %% Experience asset and semi-exogenous state
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
+end
 n_d3=n_d(end-simoptions.l_dsemiz+1:end); % decision variable that controls semi-exogenous state
 n_d2=n_d(end-simoptions.l_dexperienceassetze-simoptions.l_dsemiz+1:end-simoptions.l_dsemiz); % decision variables that controls experience asset
 if length(n_d)>2
@@ -171,7 +174,7 @@ Policy_dsemiexo=shiftdim(Policy_dsemiexo,1);
 %%
 if simoptions.gridinterplayer==0
     % Both z and e required for experienceassetze
-    StationaryDist=StationaryDist_FHorz_Iteration_SemiExo_nProbs_e_raw(jequaloneDist,AgeWeightParamNames,Policy_dsemiexo,Policy_aprime,PolicyProbs,N_probs,N_dsemiz,N_a,N_semiz,N_z,N_e,N_j,pi_semiz_J,pi_z_J,simoptions.pi_e_J,Parameters);
+    StationaryDist=StationaryDist_FHorz_Iteration_SemiExo_nProbs_e_raw(jequaloneDist,AgeWeightParamNames,Policy_dsemiexo,Policy_aprime,PolicyProbs,N_probs,N_dsemiz,N_a,N_semiz,N_z,N_e,N_j,pi_semiz_J,pi_z_J,simoptions.pi_e_J,Parameters,simoptions.gpusparse);
 elseif simoptions.gridinterplayer==1
     % GI doubles the corner count: each EAZE corner -> (lower a1, upper a1) pair.
     % l_a2==1: N_probs=2 -> Kaprimepts_GI=4 (legacy)
@@ -191,7 +194,7 @@ elseif simoptions.gridinterplayer==1
     PolicyProbs(:,:,1:N_probs,:)=PolicyProbs(:,:,1:N_probs,:).*(1-aprimeProbs_upper); % lower a1
     PolicyProbs(:,:,N_probs+1:Kaprimepts_GI,:)=PolicyProbs(:,:,N_probs+1:Kaprimepts_GI,:).*aprimeProbs_upper; % upper a1
 
-    StationaryDist=StationaryDist_FHorz_Iteration_SemiExo_nProbs_e_raw(jequaloneDist,AgeWeightParamNames,Policy_dsemiexo,Policy_aprime,PolicyProbs,Kaprimepts_GI,N_dsemiz,N_a,N_semiz,N_z,N_e,N_j,pi_semiz_J,pi_z_J,simoptions.pi_e_J,Parameters);
+    StationaryDist=StationaryDist_FHorz_Iteration_SemiExo_nProbs_e_raw(jequaloneDist,AgeWeightParamNames,Policy_dsemiexo,Policy_aprime,PolicyProbs,Kaprimepts_GI,N_dsemiz,N_a,N_semiz,N_z,N_e,N_j,pi_semiz_J,pi_z_J,simoptions.pi_e_J,Parameters,simoptions.gpusparse);
 end
 
 

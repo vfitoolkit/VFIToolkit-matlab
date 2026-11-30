@@ -285,6 +285,7 @@ end
 if exist('simoptions','var')==0
     simoptions.verbose=0;
     simoptions.fastOLG=1;
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     simoptions.gridinterplayer=0;
     % Model setup
     simoptions.experienceasset=0;
@@ -296,6 +297,9 @@ else
     end
     if ~isfield(simoptions,'fastOLG')
         simoptions.fastOLG=1;
+    end
+    if ~isfield(simoptions,'gpusparse')
+        simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     end
     if ~isfield(simoptions,'gridinterplayer')
         simoptions.gridinterplayer=0;

@@ -1,4 +1,4 @@
-function StationaryDist=StationaryDist_FHorz_Iteration_SemiExo_raw(jequaloneDistKron,AgeWeightParamNames,Policy_dsemiexo,Policy_aprime,N_dsemiz,N_a,N_semiz,N_z,N_j,pi_semiz_J,pi_z_J,Parameters)
+function StationaryDist=StationaryDist_FHorz_Iteration_SemiExo_raw(jequaloneDistKron,AgeWeightParamNames,Policy_dsemiexo,Policy_aprime,N_dsemiz,N_a,N_semiz,N_z,N_j,pi_semiz_J,pi_z_J,Parameters,gpusparse)
 % Will treat the agents as being on a continuum of mass 1.
 
 % When we use semiz, we need to use a different shape for Policy_aprime.
@@ -26,11 +26,6 @@ pi_semiz_J_short=pi_semiz_J_short(:,end-N_semizshort+1:end,:,:);
 idxshort=idx(:,end-N_semizshort+1:end,:,:);
 
 N_bothz=N_semiz*N_z;
-Policy_dsemiexo=gather(reshape(Policy_dsemiexo,[N_a*N_bothz,1,N_j]));
-Policy_aprime=reshape(gather(Policy_aprime),[N_a*N_bothz,1,N_j]);
-pi_semiz_J_short=gather(pi_semiz_J_short);
-idxshort=gather(idxshort);
-pi_z_J=gather(pi_z_J);
 semizindexbase=repmat(repelem((1:1:N_semiz)',N_a,1),N_z,1)+N_semiz*(0:1:N_semizshort-1); % age-independent part of semizindex_short
 zprimeoffset=repelem(N_a*N_semiz*(0:1:N_z-1)',N_a*N_semiz,1);
 % semizindex_short_jj (built per age below) is [N_a*N_bothz,N_semizshort], used to index pi_semiz_J_short and idxshort which are [N_semiz,N_semizshort,N_dsemiz,N_j-1]
@@ -42,25 +37,94 @@ zprimeoffset=repelem(N_a*N_semiz*(0:1:N_z-1)',N_a*N_semiz,1);
 
 StationaryDist=zeros(N_a*N_bothz,N_j,'gpuArray');
 StationaryDist(:,1)=jequaloneDistKron;
-StationaryDist_jj=sparse(gather(jequaloneDistKron));
 
-II2=repelem((1:1:N_a*N_bothz)',1,N_semizshort);
+if gpusparse==0 % sparse cpu matrices
+    Policy_dsemiexo=gather(reshape(Policy_dsemiexo,[N_a*N_bothz,1,N_j]));
+    Policy_aprime=reshape(gather(Policy_aprime),[N_a*N_bothz,1,N_j]);
+    pi_semiz_J_short=gather(pi_semiz_J_short);
+    idxshort=gather(idxshort);
+    pi_z_J=gather(pi_z_J);
 
-for jj=1:(N_j-1)
-    semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,1,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
-    Policy_aprimesemizz_jj=repelem(Policy_aprime(:,1,jj),1,N_semizshort)+N_a*(idxshort(semizindex_short_jj)-1)+zprimeoffset; % Note: add semiz' index, and z' index for Tan improvement
-    semiztransitions_jj=pi_semiz_J_short(semizindex_short_jj);
+    StationaryDist_jj=sparse(gather(jequaloneDistKron));
 
-    Gammatranspose=sparse(Policy_aprimesemizz_jj,II2,semiztransitions_jj,N_a*N_bothz,N_a*N_bothz); % From (a,semiz,z) to (a',semiz',z)
+    II2=repelem((1:1:N_a*N_bothz)',1,N_semizshort);
 
-    % First step of Tan improvement
-    StationaryDist_jj=reshape(Gammatranspose*StationaryDist_jj,[N_a*N_semiz,N_z]);
+    for jj=1:(N_j-1)
+        semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,1,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
+        Policy_aprimesemizz_jj=repelem(Policy_aprime(:,1,jj),1,N_semizshort)+N_a*(idxshort(semizindex_short_jj)-1)+zprimeoffset; % Note: add semiz' index, and z' index for Tan improvement
+        semiztransitions_jj=pi_semiz_J_short(semizindex_short_jj);
 
-    % Second step of Tan improvement
-    pi_z=sparse(pi_z_J(:,:,jj));
-    StationaryDist_jj=reshape(StationaryDist_jj*pi_z,[N_a*N_bothz,1]);
+        Gammatranspose=sparse(Policy_aprimesemizz_jj,II2,semiztransitions_jj,N_a*N_bothz,N_a*N_bothz); % From (a,semiz,z) to (a',semiz',z)
 
-    StationaryDist(:,jj+1)=gpuArray(full(StationaryDist_jj));
+        % First step of Tan improvement
+        StationaryDist_jj=reshape(Gammatranspose*StationaryDist_jj,[N_a*N_semiz,N_z]);
+
+        % Second step of Tan improvement
+        pi_z=sparse(pi_z_J(:,:,jj));
+        StationaryDist_jj=reshape(StationaryDist_jj*pi_z,[N_a*N_bothz,1]);
+
+        StationaryDist(:,jj+1)=gpuArray(full(StationaryDist_jj));
+    end
+
+elseif gpusparse==1 % sparse gpu matrices
+    % The agent dist itself stays a full gpu vector (sparse*full is full), so no sparse gpuArray ever gets reshaped
+    Policy_dsemiexo=reshape(gpuArray(Policy_dsemiexo),[N_a*N_bothz,1,N_j]);
+    Policy_aprime=reshape(gpuArray(Policy_aprime),[N_a*N_bothz,1,N_j]);
+    pi_semiz_J_short=gpuArray(pi_semiz_J_short);
+    idxshort=gpuArray(idxshort);
+    pi_z_J=gpuArray(pi_z_J);
+    semizindexbase=gpuArray(semizindexbase);
+    zprimeoffset=gpuArray(zprimeoffset);
+
+    StationaryDist_jj=reshape(gpuArray(jequaloneDistKron),[N_a*N_bothz,1]);
+
+    II2=repmat(gpuArray((1:1:N_a*N_bothz)'),N_semizshort,1); % same as repelem((1:1:N_a*N_bothz)',1,N_semizshort), but as a column
+
+    for jj=1:(N_j-1)
+        semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,1,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
+        Policy_aprimesemizz_jj=repelem(Policy_aprime(:,1,jj),1,N_semizshort)+N_a*(idxshort(semizindex_short_jj)-1)+zprimeoffset; % Note: add semiz' index, and z' index for Tan improvement
+        semiztransitions_jj=pi_semiz_J_short(semizindex_short_jj);
+
+        Gammatranspose=sparse(Policy_aprimesemizz_jj(:),II2,semiztransitions_jj(:),N_a*N_bothz,N_a*N_bothz); % From (a,semiz,z) to (a',semiz',z)
+
+        % First step of Tan improvement
+        StationaryDist_jj=reshape(Gammatranspose*StationaryDist_jj,[N_a*N_semiz,N_z]);
+
+        % Second step of Tan improvement
+        pi_z=sparse(pi_z_J(:,:,jj));
+        StationaryDist_jj=reshape(StationaryDist_jj*pi_z,[N_a*N_bothz,1]);
+
+        StationaryDist(:,jj+1)=StationaryDist_jj;
+    end
+
+elseif gpusparse==2 % full gpu matrices
+    Policy_dsemiexo=reshape(gpuArray(Policy_dsemiexo),[N_a*N_bothz,1,N_j]);
+    Policy_aprime=reshape(gpuArray(Policy_aprime),[N_a*N_bothz,1,N_j]);
+    pi_semiz_J_short=gpuArray(pi_semiz_J_short);
+    idxshort=gpuArray(idxshort);
+    pi_z_J=gpuArray(pi_z_J);
+    semizindexbase=gpuArray(semizindexbase);
+    zprimeoffset=gpuArray(zprimeoffset);
+
+    StationaryDist_jj=reshape(gpuArray(jequaloneDistKron),[N_a*N_bothz,1]);
+
+    II2=repmat(gpuArray((1:1:N_a*N_bothz)'),N_semizshort,1); % same as repelem((1:1:N_a*N_bothz)',1,N_semizshort), but as a column
+
+    for jj=1:(N_j-1)
+        semizindex_short_jj=semizindexbase+(N_semiz*N_semizshort)*(Policy_dsemiexo(:,1,jj)-1)+(N_semiz*N_semizshort*N_dsemiz)*(jj-1);
+        Policy_aprimesemizz_jj=repelem(Policy_aprime(:,1,jj),1,N_semizshort)+N_a*(idxshort(semizindex_short_jj)-1)+zprimeoffset; % Note: add semiz' index, and z' index for Tan improvement
+        semiztransitions_jj=pi_semiz_J_short(semizindex_short_jj);
+
+        Gammatranspose=accumarray([Policy_aprimesemizz_jj(:),II2],semiztransitions_jj(:),[N_a*N_bothz,N_a*N_bothz]); % From (a,semiz,z) to (a',semiz',z). Note: accumarray() will accumulate at repeated indices (as does sparse())
+
+        % First step of Tan improvement
+        StationaryDist_jj=reshape(Gammatranspose*StationaryDist_jj,[N_a*N_semiz,N_z]);
+
+        % Second step of Tan improvement
+        StationaryDist_jj=reshape(StationaryDist_jj*pi_z_J(:,:,jj),[N_a*N_bothz,1]);
+
+        StationaryDist(:,jj+1)=StationaryDist_jj;
+    end
 end
 
 % Reweight the different ages based on 'AgeWeightParamNames'. (it is assumed there is only one Age Weight Parameter (name))

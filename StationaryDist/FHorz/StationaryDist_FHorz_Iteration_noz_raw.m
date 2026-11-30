@@ -1,22 +1,56 @@
-function StationaryDistKron=StationaryDist_FHorz_Iteration_noz_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime,N_a,N_j,Parameters)
+function StationaryDistKron=StationaryDist_FHorz_Iteration_noz_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime,N_a,N_j,Parameters,gpusparse)
 % Will treat the agents as being on a continuum of mass 1.
-
-Policy_aprime=gather(Policy_aprime);
+% gpusparse: =0 sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
 
 StationaryDistKron=zeros(N_a,N_j,'gpuArray');
 StationaryDistKron(:,1)=jequaloneDistKron;
 
-StationaryDistKron_jj=sparse(gather(jequaloneDistKron));
+if gpusparse==0 % sparse cpu matrices
+    Policy_aprime=gather(Policy_aprime);
 
-IIind=(1:1:N_a)';
-JJind=ones(N_a,1);
+    StationaryDistKron_jj=sparse(gather(jequaloneDistKron));
 
-for jj=1:(N_j-1)
+    IIind=(1:1:N_a)';
+    JJind=ones(N_a,1);
 
-    Gammatranspose=sparse(Policy_aprime(:,jj),IIind,JJind,N_a,N_a);
+    for jj=1:(N_j-1)
 
-    StationaryDistKron_jj=Gammatranspose*StationaryDistKron_jj;
-    StationaryDistKron(:,jj+1)=gpuArray(full(StationaryDistKron_jj));
+        Gammatranspose=sparse(Policy_aprime(:,jj),IIind,JJind,N_a,N_a);
+
+        StationaryDistKron_jj=Gammatranspose*StationaryDistKron_jj;
+        StationaryDistKron(:,jj+1)=gpuArray(full(StationaryDistKron_jj));
+    end
+
+elseif gpusparse==1 % sparse gpu matrices
+    Policy_aprime=reshape(gpuArray(Policy_aprime),[N_a,N_j]);
+
+    StationaryDistKron_jj=reshape(gpuArray(jequaloneDistKron),[N_a,1]);
+
+    IIind=gpuArray((1:1:N_a)');
+    JJind=ones(N_a,1,'gpuArray');
+
+    for jj=1:(N_j-1)
+
+        Gammatranspose=sparse(Policy_aprime(:,jj),IIind,JJind,N_a,N_a);
+
+        StationaryDistKron_jj=Gammatranspose*StationaryDistKron_jj;
+        StationaryDistKron(:,jj+1)=StationaryDistKron_jj;
+    end
+
+elseif gpusparse==2 % full gpu matrices
+    Policy_aprime=reshape(gpuArray(Policy_aprime),[N_a,N_j]);
+
+    StationaryDistKron_jj=reshape(gpuArray(jequaloneDistKron),[N_a,1]);
+
+    IIind=gpuArray((1:1:N_a)');
+
+    for jj=1:(N_j-1)
+
+        Gammatranspose=accumarray([Policy_aprime(:,jj),IIind],1,[N_a,N_a]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+
+        StationaryDistKron_jj=Gammatranspose*StationaryDistKron_jj;
+        StationaryDistKron(:,jj+1)=StationaryDistKron_jj;
+    end
 end
 
 %%

@@ -12,6 +12,7 @@ N_z=prod(n_z);
 if exist('simoptions','var')==0
     simoptions.verbose=0;
     simoptions.parallel=1+(gpuDeviceCount>0);
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     simoptions.maxit=10^6; % In my experience if you need more than 10^6 iterations to reach the steady-state it is because something has gone wrong
     simoptions.tolerance=10^(-6); % I originally had this at 10^(-9) but this seems to have been overly strict as very hard to achieve and not needed for model accuracy, now set to 10^(-6) [note that this is the max of all error across the agent dist, the L-Infinity norm]
     simoptions.multiiter=50; % How many iteration steps before check tolerance
@@ -45,6 +46,9 @@ else
     end
     if ~isfield(simoptions,'parallel')
         simoptions.parallel=1+(gpuDeviceCount>0);
+    end
+    if ~isfield(simoptions,'gpusparse')
+        simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
     end
     if ~isfield(simoptions,'maxit')
         simoptions.maxit=10^6;
@@ -126,6 +130,10 @@ else
     if isfield(simoptions,'a_grid')
         simoptions.a_grid=gpuArray(simoptions.a_grid);
     end
+end
+
+if simoptions.gpusparse>0 && simoptions.parallel~=2
+    error('simoptions.gpusparse=1 or =2 puts the agent distribution iteration on the gpu, so requires simoptions.parallel=2 (a gpu)')
 end
 
 N_e=prod(simoptions.n_e);

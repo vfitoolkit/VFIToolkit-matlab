@@ -14,6 +14,11 @@ function StationaryDist=StationaryDist_InfHorz_SemiExo_GI_noz_e_raw(StationaryDi
 %  simoptions.tolerance
 %  simoptions.maxit
 %  simoptions.multiiter
+%  simoptions.gpusparse (=0 sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices)
+
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0;
+end
 
 %%
 % It is likely that most of the elements in pi_semiz are zero, we can take advantage of this to speed things up.
@@ -41,11 +46,28 @@ semiztransitions=[(1-PolicyProbUpper).*semiztransitions,PolicyProbUpper.*semiztr
 II2=repelem((1:1:N_a*N_semiz*N_e)',1,2*N_semizshort);
 
 %% Iterate
-StationaryDist=sparse(gather(StationaryDist));
+if simoptions.gpusparse==0 % sparse cpu matrices
+    StationaryDist=sparse(gather(StationaryDist));
 
-Gammatranspose=sparse(Policy_aprimesemiz,II2,semiztransitions,N_a*N_semiz,N_a*N_semiz*N_e); % From (a,semiz,e) to (a',semiz')
-% pi_e for second step
-pi_e=sparse(gather(pi_e));
+    Gammatranspose=sparse(Policy_aprimesemiz,II2,semiztransitions,N_a*N_semiz,N_a*N_semiz*N_e); % From (a,semiz,e) to (a',semiz')
+    % pi_e for second step
+    pi_e=sparse(gather(pi_e));
+
+elseif simoptions.gpusparse==1 % sparse gpu matrices
+    % The agent dist itself stays a full gpu vector (sparse*full is full), so no sparse gpuArray ever gets reshaped
+    StationaryDist=gpuArray(full(reshape(StationaryDist,[N_a*N_semiz*N_e,1])));
+
+    Gammatranspose=sparse(gpuArray(Policy_aprimesemiz(:)),gpuArray(II2(:)),gpuArray(semiztransitions(:)),N_a*N_semiz,N_a*N_semiz*N_e); % From (a,semiz,e) to (a',semiz')
+    % pi_e for second step (a full gpu vector, so kron(pi_e,StationaryDist) is full on gpu)
+    pi_e=gpuArray(full(pi_e));
+
+elseif simoptions.gpusparse==2 % full gpu matrices
+    StationaryDist=gpuArray(full(reshape(StationaryDist,[N_a*N_semiz*N_e,1])));
+
+    Gammatranspose=accumarray(gpuArray([Policy_aprimesemiz(:),II2(:)]),gpuArray(semiztransitions(:)),[N_a*N_semiz,N_a*N_semiz*N_e]); % From (a,semiz,e) to (a',semiz'). Note: accumarray() will accumulate at repeated indices (as does sparse())
+    % pi_e for second step
+    pi_e=gpuArray(full(pi_e));
+end
 
 currdist=Inf;
 counter=0;
@@ -66,14 +88,14 @@ while currdist>simoptions.tolerance && counter<simoptions.maxit
 
     if simoptions.verbose==1
         if rem(counter,50)==0
-            fprintf('StationaryDist_InfHorz: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', counter, full(currdist)/simoptions.tolerance)
+            fprintf('StationaryDist_InfHorz: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', counter, gather(full(currdist))/simoptions.tolerance)
         end
     end
 end
 
 %%
-% Convert back to full matrix for output
-StationaryDist=full(StationaryDist);
+% Convert back to full matrix for output (on cpu, whichever simoptions.gpusparse was used)
+StationaryDist=gather(full(StationaryDist));
 
 if ~(counter<simoptions.maxit)
     warning('StationaryDist_InfHorz stopped due to reaching simoptions.maxit, this might be causing a problem')

@@ -71,6 +71,9 @@ vfoptions.outputkron=1;
 if ~isfield(simoptions,'gridinterplayer')
     simoptions.gridinterplayer=0;
 end
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
+end
 simoptions.outputkron=1;
 
 GeneralizedTransitionFn=struct();

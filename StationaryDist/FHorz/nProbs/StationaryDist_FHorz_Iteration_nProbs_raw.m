@@ -1,35 +1,90 @@
-function StationaryDist=StationaryDist_FHorz_Iteration_nProbs_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime,PolicyProbs,N_probs,N_a,N_z,N_j,pi_z_J,Parameters)
+function StationaryDist=StationaryDist_FHorz_Iteration_nProbs_raw(jequaloneDistKron,AgeWeightParamNames,Policy_aprime,PolicyProbs,N_probs,N_a,N_z,N_j,pi_z_J,Parameters,gpusparse)
 % 'nProbs' refers to N_probs probabilities.
 % Policy_aprime has an additional dimension of length N_probs which is the N_probs points (and contains only the aprime indexes, no d indexes as would usually be the case).
 % PolicyProbs are the corresponding probabilities of each of these N_probs.
+% gpusparse: =0 sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
 
 % Policy_aprime and PolicyProbs are currently [N_a,N_z,N_probs,N_j]
 Policy_aprimez=Policy_aprime+N_a*gpuArray(0:1:N_z-1);  % Note: add z' index following the z dimension [Tan improvement, z stays where it is]
-Policy_aprimez=gather(reshape(Policy_aprimez,[N_a*N_z,N_probs,N_j])); % sparse() requires inputs to be 2-D
-PolicyProbs=gather(reshape(PolicyProbs,[N_a*N_z,N_probs,N_j])); % sparse() requires inputs to be 2-D
 
 %% Use Tan improvement
 
 StationaryDist=zeros(N_a*N_z,N_j,'gpuArray');
 StationaryDist(:,1)=jequaloneDistKron;
-StationaryDist_jj=sparse(gather(jequaloneDistKron)); % use sparse matrix
 
-% Precompute
-II2=repmat((1:1:N_a*N_z)',1,N_probs); %  Index for this period (a,z), note the N_probs-copies
+if gpusparse==0 % sparse cpu matrices
+    Policy_aprimez=gather(reshape(Policy_aprimez,[N_a*N_z,N_probs,N_j])); % sparse() requires inputs to be 2-D
+    PolicyProbs=gather(reshape(PolicyProbs,[N_a*N_z,N_probs,N_j])); % sparse() requires inputs to be 2-D
 
-for jj=1:(N_j-1)
+    StationaryDist_jj=sparse(gather(jequaloneDistKron)); % use sparse matrix
 
-    % First, get Gamma
-    Gammatranspose=sparse(Policy_aprimez(:,:,jj),II2,PolicyProbs(:,:,jj),N_a*N_z,N_a*N_z); % Note: sparse() will accumulate at repeated indices
+    % Precompute
+    II2=repmat((1:1:N_a*N_z)',1,N_probs); %  Index for this period (a,z), note the N_probs-copies
 
-    % First step of Tan improvement
-    StationaryDist_jj=reshape(Gammatranspose*StationaryDist_jj,[N_a,N_z]);
+    for jj=1:(N_j-1)
 
-    % Second step of Tan improvement
-    pi_z=sparse(gather(pi_z_J(:,:,jj)));
-    StationaryDist_jj=reshape(StationaryDist_jj*pi_z,[N_a*N_z,1]);
+        % First, get Gamma
+        Gammatranspose=sparse(Policy_aprimez(:,:,jj),II2,PolicyProbs(:,:,jj),N_a*N_z,N_a*N_z); % Note: sparse() will accumulate at repeated indices
 
-    StationaryDist(:,jj+1)=gpuArray(full(StationaryDist_jj));
+        % First step of Tan improvement
+        StationaryDist_jj=reshape(Gammatranspose*StationaryDist_jj,[N_a,N_z]);
+
+        % Second step of Tan improvement
+        pi_z=sparse(gather(pi_z_J(:,:,jj)));
+        StationaryDist_jj=reshape(StationaryDist_jj*pi_z,[N_a*N_z,1]);
+
+        StationaryDist(:,jj+1)=gpuArray(full(StationaryDist_jj));
+    end
+
+elseif gpusparse==1 % sparse gpu matrices
+    % The agent dist itself stays a full gpu vector (sparse*full is full), so no sparse gpuArray ever gets reshaped
+    Policy_aprimez=reshape(Policy_aprimez,[N_a*N_z*N_probs,N_j]); % column jj is (a,z,probs) for age jj
+    PolicyProbs=reshape(gpuArray(PolicyProbs),[N_a*N_z*N_probs,N_j]);
+    pi_z_J=gpuArray(pi_z_J);
+
+    StationaryDist_jj=reshape(gpuArray(jequaloneDistKron),[N_a*N_z,1]);
+
+    % Precompute
+    II2=repmat(gpuArray((1:1:N_a*N_z)'),N_probs,1); %  Index for this period (a,z), note the N_probs-copies
+
+    for jj=1:(N_j-1)
+
+        % First, get Gamma
+        Gammatranspose=sparse(Policy_aprimez(:,jj),II2,PolicyProbs(:,jj),N_a*N_z,N_a*N_z); % Note: sparse() will accumulate at repeated indices
+
+        % First step of Tan improvement
+        StationaryDist_jj=reshape(Gammatranspose*StationaryDist_jj,[N_a,N_z]);
+
+        % Second step of Tan improvement
+        pi_z=sparse(pi_z_J(:,:,jj));
+        StationaryDist_jj=reshape(StationaryDist_jj*pi_z,[N_a*N_z,1]);
+
+        StationaryDist(:,jj+1)=StationaryDist_jj;
+    end
+
+elseif gpusparse==2 % full gpu matrices
+    Policy_aprimez=reshape(Policy_aprimez,[N_a*N_z*N_probs,N_j]); % column jj is (a,z,probs) for age jj
+    PolicyProbs=reshape(gpuArray(PolicyProbs),[N_a*N_z*N_probs,N_j]);
+    pi_z_J=gpuArray(pi_z_J);
+
+    StationaryDist_jj=reshape(gpuArray(jequaloneDistKron),[N_a*N_z,1]);
+
+    % Precompute
+    II2=repmat(gpuArray((1:1:N_a*N_z)'),N_probs,1); %  Index for this period (a,z), note the N_probs-copies
+
+    for jj=1:(N_j-1)
+
+        % First, get Gamma
+        Gammatranspose=accumarray([Policy_aprimez(:,jj),II2],PolicyProbs(:,jj),[N_a*N_z,N_a*N_z]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+
+        % First step of Tan improvement
+        StationaryDist_jj=reshape(Gammatranspose*StationaryDist_jj,[N_a,N_z]);
+
+        % Second step of Tan improvement
+        StationaryDist_jj=reshape(StationaryDist_jj*pi_z_J(:,:,jj),[N_a*N_z,1]);
+
+        StationaryDist(:,jj+1)=StationaryDist_jj;
+    end
 end
 
 

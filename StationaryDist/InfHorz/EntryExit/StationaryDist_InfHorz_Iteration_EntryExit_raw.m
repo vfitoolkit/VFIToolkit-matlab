@@ -6,6 +6,11 @@ function [StationaryDistKron]=StationaryDist_InfHorz_Iteration_EntryExit_raw(Sta
 %  simoptions.maxit
 %  simoptions.tolerance
 %  simoptions.parallel
+%  simoptions.gpusparse (=0 sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices)
+
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0;
+end
 
 % Get the Entry-Exit parameters out of Parameters.
 CondlProbOfSurvival=Parameters.(EntryExitParamNames.CondlProbOfSurvival{1});
@@ -74,6 +79,20 @@ currdistprev=Inf; nocontraction=0; % for the non-convergence guard below
 % convergence, then switch solution back into separate mass and pdf form for output.
 StationaryDistKron_pdf=sparse(gather(StationaryDistKron.mass*StationaryDistKron.pdf)); % Make it the pdf
 
+% Gammatranspose, pi_z_sparse and DistOfNewAgentsKron are built as sparse cpu above; for gpusparse=1 or 2 move them to the gpu once, before iterating
+if simoptions.gpusparse==1 % sparse gpu matrices
+    % The agent dist itself is a full gpu vector (sparse*full is full), so no sparse gpuArray ever gets reshaped
+    Gammatranspose=gpuArray(Gammatranspose); % cpu sparse becomes gpu sparse
+    pi_z_sparse=gpuArray(pi_z_sparse); % cpu sparse becomes gpu sparse
+    DistOfNewAgentsKron=gpuArray(full(DistOfNewAgentsKron));
+    StationaryDistKron_pdf=gpuArray(full(StationaryDistKron_pdf));
+elseif simoptions.gpusparse==2 % full gpu matrices
+    Gammatranspose=gpuArray(full(Gammatranspose));
+    pi_z_sparse=gpuArray(full(pi_z_sparse)); % Note: despite the name, this is a full gpu matrix when gpusparse=2
+    DistOfNewAgentsKron=gpuArray(full(DistOfNewAgentsKron));
+    StationaryDistKron_pdf=gpuArray(full(StationaryDistKron_pdf));
+end
+
 
 % Note: this loop does 100 transition applications per counter, so the number of iterations is
 % 100*counter. simoptions.maxit counts ITERATIONS (as in the non-entry-exit raws, where counter
@@ -111,7 +130,7 @@ while currdist>simoptions.tolerance && (100*counter)<simoptions.maxit
     % Deliberately conservative (0.9999, ten consecutive blocks): a merely slow model still runs.
     % full() because the distribution is held sparse here, so currdist is a sparse scalar and
     % warning() refuses sparse inputs (the non-entry-exit raw has the same note on its while).
-    contractionfactor=full(currdist/currdistprev);
+    contractionfactor=gather(full(currdist/currdistprev));
     if contractionfactor>0.9999
         nocontraction=nocontraction+1;
     else
@@ -133,7 +152,7 @@ while currdist>simoptions.tolerance && (100*counter)<simoptions.maxit
         if rem(counter,50)==0
             % full() because the distribution is held sparse here, so currdist is a sparse scalar and
             % fprintf refuses sparse inputs. This print had never been exercised on the entry-exit path.
-            fprintf('StationaryDist_Case1: after %i iterations the current distance is %8.4f (tolerance=%8.4f) \n', 100*counter, full(currdist), simoptions.tolerance)
+            fprintf('StationaryDist_Case1: after %i iterations the current distance is %8.4f (tolerance=%8.4f) \n', 100*counter, gather(full(currdist)), simoptions.tolerance)
         end
     end
 end

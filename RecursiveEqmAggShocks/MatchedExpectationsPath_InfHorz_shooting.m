@@ -27,12 +27,25 @@ if recursiveeqmoptions.verbose>=1
 end
 
 %% Setup needed for the fastOLG agent dist iterations
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0; % =0 iterate the agent dist with sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices
+end
 if simoptions.gridinterplayer==0
     II1=1:1:N_a*(T-1)*N_z;
     II2=ones(N_a*(T-1)*N_z,1);
     exceptlastj=repmat((1:1:N_a)',(T-1)*N_z,1)+repmat(repelem(N_a*(0:1:T-2)',N_a,1),N_z,1)+repelem(N_a*T*(0:1:N_z-1)',N_a*(T-1),1);
     exceptfirstj=repmat((1:1:N_a)',(T-1)*N_z,1)+repmat(repelem(N_a*(1:1:T-1)',N_a,1),N_z,1)+repelem(N_a*T*(0:1:N_z-1)',N_a*(T-1),1);
     justfirstj=repmat((1:1:N_a)',N_z,1)+N_a*T*repelem((0:1:N_z-1)',N_a,1);
+    % Put the agent dist iteration inputs on the device simoptions.gpusparse uses, once, rather than every iteration
+    if simoptions.gpusparse==1 % sparse gpu matrices
+        II1=gpuArray(II1');
+        II2=gpuArray(II2);
+        pi_z_T_sim=gpuArray(pi_z_T_sim); % cpu sparse becomes gpu sparse
+    elseif simoptions.gpusparse==2 % full gpu matrices
+        II1=gpuArray(II1');
+        II2=gpuArray(II2);
+        pi_z_T_sim=full(gpuArray(pi_z_T_sim));
+    end
 elseif simoptions.gridinterplayer==1
     N_probs=2;
     II=repelem((1:1:N_a*(T-1)*N_z)',1,N_probs);
@@ -264,7 +277,7 @@ while TransPathConvergence>1 && itercounter<=recursiveeqmoptions.maxiter
         end
         for distii=1:distiter
             if simoptions.gridinterplayer==0
-                AgentDistPath=AgentDist_FHorz_TPath_SingleStep_IterFast_raw(AgentDistPath,PolicyaprimetzPath,N_a,N_z,T,pi_z_T_sim,II1,II2,exceptlastj,exceptfirstj,justfirstj,AgentDist_initial1fast); % Policy for jj=1:N_j-1
+                AgentDistPath=AgentDist_FHorz_TPath_SingleStep_IterFast_raw(AgentDistPath,PolicyaprimetzPath,N_a,N_z,T,pi_z_T_sim,II1,II2,exceptlastj,exceptfirstj,justfirstj,AgentDist_initial1fast,simoptions.gpusparse); % Policy for jj=1:N_j-1
             else
                 AgentDistPath=AgentDist_FHorz_TPath_SingleStep_IterFast_nProbs_raw(AgentDistPath,PolicyaprimetzPath,PolicyProbsPath,N_a,N_z,T,pi_z_T_sim,II,exceptlastj,exceptfirstj,justfirstj,AgentDist_initial1fast); % Policy for jj=1:N_j-1
             end

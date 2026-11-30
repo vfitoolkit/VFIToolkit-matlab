@@ -6,15 +6,39 @@ function StationaryDistKron=StationaryDist_InfHorz_IterationTan_noz_raw(Stationa
 %  simoptions.tolerance
 %  simoptions.maxit
 %  simoptions.multiiter
+%  simoptions.gpusparse (=0 sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices)
 
-% First, get Gamma
-Policy_aprime=gather(reshape(Policy_aprime,[1,N_a]));
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0;
+end
 
 %% Use Tan improvement [not actually relevant without z variable]
-StationaryDistKron=sparse(gather(StationaryDistKron));
+if simoptions.gpusparse==0 % sparse cpu matrices
+    % First, get Gamma
+    Policy_aprime=gather(reshape(Policy_aprime,[1,N_a]));
 
-% Gamma for first step of Tan improvement
-Gammatranspose=sparse(Policy_aprime,1:1:N_a,ones(1,N_a),N_a,N_a);
+    StationaryDistKron=sparse(gather(StationaryDistKron));
+
+    % Gamma for first step of Tan improvement
+    Gammatranspose=sparse(Policy_aprime,1:1:N_a,ones(1,N_a),N_a,N_a);
+
+elseif simoptions.gpusparse==1 % sparse gpu matrices
+    % The agent dist itself stays a full gpu vector (sparse*full is full), so no sparse gpuArray ever gets reshaped
+    Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,1]));
+
+    StationaryDistKron=gpuArray(full(reshape(StationaryDistKron,[N_a,1])));
+
+    % Gamma for first step of Tan improvement
+    Gammatranspose=sparse(Policy_aprime,gpuArray((1:1:N_a)'),ones(N_a,1,'gpuArray'),N_a,N_a);
+
+elseif simoptions.gpusparse==2 % full gpu matrices
+    Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,1]));
+
+    StationaryDistKron=gpuArray(full(reshape(StationaryDistKron,[N_a,1])));
+
+    % Gamma for first step of Tan improvement
+    Gammatranspose=accumarray([Policy_aprime,gpuArray((1:1:N_a)')],1,[N_a,N_a]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+end
 
 currdist=Inf;
 counter=0;
@@ -34,14 +58,14 @@ while currdist>simoptions.tolerance && counter<simoptions.maxit
 
     if simoptions.verbose==1
         if rem(counter,50)==0
-            fprintf('StationaryDist_Case1: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', counter, full(currdist)/simoptions.tolerance)
+            fprintf('StationaryDist_Case1: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', counter, gather(full(currdist))/simoptions.tolerance)
         end
     end
 end
 
 %%
-% Convert back to full matrix for output
-StationaryDistKron=full(StationaryDistKron);
+% Convert back to full matrix for output (on cpu, whichever simoptions.gpusparse was used)
+StationaryDistKron=gather(full(StationaryDistKron));
 
 if ~(counter<simoptions.maxit)
     warning('SteadyState_Case1 stopped due to reaching simoptions.maxit, this might be causing a problem')

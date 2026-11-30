@@ -13,6 +13,11 @@ function StationaryDist=StationaryDist_InfHorz_SemiExo_e_raw(StationaryDist,Poli
 %  simoptions.tolerance
 %  simoptions.maxit
 %  simoptions.multiiter
+%  simoptions.gpusparse (=0 sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices)
+
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0;
+end
 
 %%
 % It is likely that most of the elements in pi_semiz are zero, we can take advantage of this to speed things up.
@@ -38,14 +43,37 @@ semiztransitions=pi_semiz_short(semizindex_short);
 II2=repelem((1:1:N_a*N_bothz*N_e)',1,N_semizshort);
 
 %% Use Tan improvement
-StationaryDist=sparse(gather(StationaryDist));
+if simoptions.gpusparse==0 % sparse cpu matrices
+    StationaryDist=sparse(gather(StationaryDist));
 
-% Gamma for first step of Tan improvement
-Gammatranspose=sparse(Policy_aprimesemizz,II2,semiztransitions,N_a*N_bothz,N_a*N_bothz*N_e); % From (a,semiz,z,e) to (a',semiz',z)
-% pi_z for second step of Tan improvement
-pi_z=sparse(gather(pi_z));
-% pi_e for third step
-pi_e=sparse(gather(pi_e));
+    % Gamma for first step of Tan improvement
+    Gammatranspose=sparse(Policy_aprimesemizz,II2,semiztransitions,N_a*N_bothz,N_a*N_bothz*N_e); % From (a,semiz,z,e) to (a',semiz',z)
+    % pi_z for second step of Tan improvement
+    pi_z=sparse(gather(pi_z));
+    % pi_e for third step
+    pi_e=sparse(gather(pi_e));
+
+elseif simoptions.gpusparse==1 % sparse gpu matrices
+    % The agent dist itself stays a full gpu vector (sparse*full is full), so no sparse gpuArray ever gets reshaped
+    StationaryDist=gpuArray(full(reshape(StationaryDist,[N_a*N_bothz*N_e,1])));
+
+    % Gamma for first step of Tan improvement
+    Gammatranspose=sparse(gpuArray(Policy_aprimesemizz(:)),gpuArray(II2(:)),gpuArray(semiztransitions(:)),N_a*N_bothz,N_a*N_bothz*N_e); % From (a,semiz,z,e) to (a',semiz',z)
+    % pi_z for second step of Tan improvement
+    pi_z=sparse(gpuArray(full(pi_z)));
+    % pi_e for third step (a full gpu vector, so kron(pi_e,StationaryDist) is full on gpu)
+    pi_e=gpuArray(full(pi_e));
+
+elseif simoptions.gpusparse==2 % full gpu matrices
+    StationaryDist=gpuArray(full(reshape(StationaryDist,[N_a*N_bothz*N_e,1])));
+
+    % Gamma for first step of Tan improvement
+    Gammatranspose=accumarray(gpuArray([Policy_aprimesemizz(:),II2(:)]),gpuArray(semiztransitions(:)),[N_a*N_bothz,N_a*N_bothz*N_e]); % From (a,semiz,z,e) to (a',semiz',z). Note: accumarray() will accumulate at repeated indices (as does sparse())
+    % pi_z for second step of Tan improvement
+    pi_z=gpuArray(full(pi_z));
+    % pi_e for third step
+    pi_e=gpuArray(full(pi_e));
+end
 
 currdist=Inf;
 counter=0;
@@ -69,14 +97,14 @@ while currdist>simoptions.tolerance && counter<simoptions.maxit
 
     if simoptions.verbose==1
         if rem(counter,50)==0
-            fprintf('StationaryDist_InfHorz: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', counter, full(currdist)/simoptions.tolerance)
+            fprintf('StationaryDist_InfHorz: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', counter, gather(full(currdist))/simoptions.tolerance)
         end
     end
 end
 
 %%
-% Convert back to full matrix for output
-StationaryDist=full(StationaryDist);
+% Convert back to full matrix for output (on cpu, whichever simoptions.gpusparse was used)
+StationaryDist=gather(full(StationaryDist));
 
 if ~(counter<simoptions.maxit)
     warning('StationaryDist_InfHorz stopped due to reaching simoptions.maxit, this might be causing a problem')

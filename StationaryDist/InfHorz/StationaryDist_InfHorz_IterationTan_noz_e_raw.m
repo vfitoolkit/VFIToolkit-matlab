@@ -6,21 +6,47 @@ function StationaryDist=StationaryDist_InfHorz_IterationTan_noz_e_raw(Stationary
 %  simoptions.tolerance
 %  simoptions.maxit
 %  simoptions.multiiter
+%  simoptions.gpusparse (=0 sparse cpu matrices, =1 sparse gpu matrices, =2 full gpu matrices)
+
+if ~isfield(simoptions,'gpusparse')
+    simoptions.gpusparse=0;
+end
 
 % Policy_aprime is currently [N_a,N_e]
-Policy_aprime=gather(reshape(Policy_aprime,[N_a*N_e,1])); % sparse() requires inputs to be 2-D
 
 %% Use Tan improvement
-% Cannot reshape() with sparse gpuArrays. [And not obvious how to do Tan improvement without reshape()]
-% Using full gpuArrays is marginally slower than just spare cpu arrays, so no point doing that.
-% Hence, just force sparse cpu arrays.
+if simoptions.gpusparse==0 % sparse cpu matrices
+    % Cannot reshape() with sparse gpuArrays. [And not obvious how to do Tan improvement without reshape()]
+    Policy_aprime=gather(reshape(Policy_aprime,[N_a*N_e,1])); % sparse() requires inputs to be 2-D
 
-StationaryDist=sparse(gather(StationaryDist));
+    StationaryDist=sparse(gather(StationaryDist));
 
-% Gamma for first step of Tan improvement
-Gammatranspose=sparse(Policy_aprime,1:1:N_a*N_e,ones(1,N_a*N_e),N_a,N_a*N_e);
-% pi_e
-pi_e=sparse(gather(pi_e));
+    % Gamma for first step of Tan improvement
+    Gammatranspose=sparse(Policy_aprime,1:1:N_a*N_e,ones(1,N_a*N_e),N_a,N_a*N_e);
+    % pi_e
+    pi_e=sparse(gather(pi_e));
+
+elseif simoptions.gpusparse==1 % sparse gpu matrices
+    % The agent dist itself stays a full gpu vector (sparse*full is full), so no sparse gpuArray ever gets reshaped
+    Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a*N_e,1]));
+
+    StationaryDist=gpuArray(full(reshape(StationaryDist,[N_a*N_e,1])));
+
+    % Gamma for first step of Tan improvement
+    Gammatranspose=sparse(Policy_aprime,gpuArray((1:1:N_a*N_e)'),ones(N_a*N_e,1,'gpuArray'),N_a,N_a*N_e);
+    % pi_e (a full gpu vector, so kron(pi_e,StationaryDist) is full on gpu)
+    pi_e=gpuArray(full(pi_e));
+
+elseif simoptions.gpusparse==2 % full gpu matrices
+    Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a*N_e,1]));
+
+    StationaryDist=gpuArray(full(reshape(StationaryDist,[N_a*N_e,1])));
+
+    % Gamma for first step of Tan improvement
+    Gammatranspose=accumarray([Policy_aprime,gpuArray((1:1:N_a*N_e)')],1,[N_a,N_a*N_e]); % Note: accumarray() will accumulate at repeated indices (as does sparse())
+    % pi_e
+    pi_e=gpuArray(full(pi_e));
+end
 
 currdist=Inf;
 counter=0;
@@ -43,14 +69,14 @@ while currdist>simoptions.tolerance && counter<simoptions.maxit
 
     if simoptions.verbose==1
         if rem(counter,50)==0
-            fprintf('StationaryDist_Case1: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', counter, full(currdist)/simoptions.tolerance)
+            fprintf('StationaryDist_Case1: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', counter, gather(full(currdist))/simoptions.tolerance)
         end
     end
 end
 
 %%
-% Convert back to full matrix for output
-StationaryDist=full(StationaryDist);
+% Convert back to full matrix for output (on cpu, whichever simoptions.gpusparse was used)
+StationaryDist=gather(full(StationaryDist));
 
 if ~(counter<simoptions.maxit)
     warning('SteadyState_Case1 stopped due to reaching simoptions.maxit, this might be causing a problem')
