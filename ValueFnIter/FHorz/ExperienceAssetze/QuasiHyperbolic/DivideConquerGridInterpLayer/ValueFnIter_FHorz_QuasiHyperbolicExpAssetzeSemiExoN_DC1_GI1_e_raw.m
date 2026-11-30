@@ -473,12 +473,11 @@ else
             entireEV(aprimeProbs_d3==1)=EV1(aprimeProbs_d3==1);
 
             EVreshape=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz,N_e]);
-            EVinterp=permute(interp1(a1_gridvals,permute(EVreshape,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,N_j);
                 EVreshape_e=EVreshape(:,:,:,:,:,e_c);
-                EVinterp_e=EVinterp(:,:,:,:,:,e_c);
+                EVinterp_e=permute(interp1(a1_gridvals,permute(EVreshape(:,:,:,:,:,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_ii_d3=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, n_d1,[n_d2,1],n_a1,vfoptions.level1n,n_a2,n_bothz,special_n_e, d123_gridvals_val, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, bothz_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell,1,0);
 
@@ -709,14 +708,13 @@ else
             entireEV(aprimeProbs_d3==0)=EV2(aprimeProbs_d3==0); % includes the skipinterp positions; a zero weight against an infinite node gives 0*(-Inf)=NaN
             entireEV(aprimeProbs_d3==1)=EV1(aprimeProbs_d3==1);
             EVreshape=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz,N_e]);
-            EVinterp=permute(interp1(a1_gridvals,permute(EVreshape,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,N_j);
                     EVreshape_ze=EVreshape(:,:,:,:,z_c,e_c);
-                    EVinterp_ze=EVinterp(:,:,:,:,z_c,e_c);
+                    EVinterp_ze=permute(interp1(a1_gridvals,permute(EVreshape(:,:,:,:,z_c,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                     ReturnMatrix_ii_d3=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, n_d1,[n_d2,1],n_a1,vfoptions.level1n,n_a2,special_n_bothz,special_n_e, d123_gridvals_val, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_val, e_val, ReturnFnParamsCell,1,0);
 
@@ -1005,12 +1003,11 @@ for reverse_j=1:N_j-1
             entireEV(aprimeProbs_d3==1)=EV1(aprimeProbs_d3==1);
 
             EVreshape=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz,N_e]);
-            EVinterp=permute(interp1(a1_gridvals,permute(EVreshape,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);
                 EVreshape_e=EVreshape(:,:,:,:,:,e_c);
-                EVinterp_e=EVinterp(:,:,:,:,:,e_c);
+                EVinterp_e=permute(interp1(a1_gridvals,permute(EVreshape(:,:,:,:,:,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 ReturnMatrix_ii_d3=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, n_d1,[n_d2,1],n_a1,vfoptions.level1n,n_a2,n_bothz,special_n_e, d123_gridvals_val, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, bothz_gridvals_J(:,:,jj), e_val, ReturnFnParamsCell,1,0);
 
@@ -1241,14 +1238,13 @@ for reverse_j=1:N_j-1
             entireEV(aprimeProbs_d3==0)=EV2(aprimeProbs_d3==0); % includes the skipinterp positions; a zero weight against an infinite node gives 0*(-Inf)=NaN
             entireEV(aprimeProbs_d3==1)=EV1(aprimeProbs_d3==1);
             EVreshape=reshape(entireEV,[N_d2,N_a1,1,N_a2,N_bothz,N_e]);
-            EVinterp=permute(interp1(a1_gridvals,permute(EVreshape,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
                 for e_c=1:N_e
                     e_val=e_gridvals_J(e_c,:,jj);
                     EVreshape_ze=EVreshape(:,:,:,:,z_c,e_c);
-                    EVinterp_ze=EVinterp(:,:,:,:,z_c,e_c);
+                    EVinterp_ze=permute(interp1(a1_gridvals,permute(EVreshape(:,:,:,:,z_c,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                     ReturnMatrix_ii_d3=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, n_d1,[n_d2,1],n_a1,vfoptions.level1n,n_a2,special_n_bothz,special_n_e, d123_gridvals_val, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_val, e_val, ReturnFnParamsCell,1,0);
 

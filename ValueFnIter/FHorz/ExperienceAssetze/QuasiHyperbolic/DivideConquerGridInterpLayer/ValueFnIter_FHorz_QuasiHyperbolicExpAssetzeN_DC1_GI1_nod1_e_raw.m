@@ -305,13 +305,13 @@ else
 
     DiscountedEV_alt=beta*reshape(EV,[N_d2,N_a1,1,N_a2,N_z,N_e]); % (d2,a1prime,1,a2,z,e); exponential
     DiscountedEV_tilde=beta0beta*reshape(EV,[N_d2,N_a1,1,N_a2,N_z,N_e]); % QH-perceived
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);   % [N_d2,N_a1prime,1,N_a2,N_z,N_e]
-    DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);
 
     Vtilde=zeros(N_a,N_z,N_e,N_j,'gpuArray');
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);   % [N_d2,N_a1prime,1,N_a2,N_z,N_e]
+        DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);
 
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,n_z,n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_gridvals_J(:,:,N_j), e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0); % Level=1, Refine=0
@@ -432,8 +432,8 @@ else
             e_val=e_gridvals_J(e_c,:,N_j);
             DiscountedEV_alt_e=DiscountedEV_alt(:,:,:,:,:,e_c);
             DiscountedEV_tilde_e=DiscountedEV_tilde(:,:,:,:,:,e_c);
-            DiscountedEVinterp_alt_e=DiscountedEVinterp_alt(:,:,:,:,:,e_c);
-            DiscountedEVinterp_tilde_e=DiscountedEVinterp_tilde(:,:,:,:,:,e_c);
+            DiscountedEVinterp_alt_e=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,:,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
+            DiscountedEVinterp_tilde_e=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,:,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
             % n-Monotonicity
             ReturnMatrix_ii_e=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,n_z,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_gridvals_J(:,:,N_j), e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
@@ -557,8 +557,8 @@ else
                 e_val=e_gridvals_J(e_c,:,N_j);
                 DiscountedEV_alt_ze=DiscountedEV_alt(:,:,:,:,z_c,e_c);
                 DiscountedEV_tilde_ze=DiscountedEV_tilde(:,:,:,:,z_c,e_c);
-                DiscountedEVinterp_alt_ze=DiscountedEVinterp_alt(:,:,:,:,z_c,e_c);
-                DiscountedEVinterp_tilde_ze=DiscountedEVinterp_tilde(:,:,:,:,z_c,e_c);
+                DiscountedEVinterp_alt_ze=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,z_c,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
+                DiscountedEVinterp_tilde_ze=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,z_c,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 % n-Monotonicity
                 ReturnMatrix_ii_ze=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,special_n_z,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_val, e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
@@ -749,11 +749,11 @@ for reverse_j=1:N_j-1
 
     DiscountedEV_alt=beta*reshape(EV,[N_d2,N_a1,1,N_a2,N_z,N_e]); % (d2,a1prime,1,a2,z,e); exponential
     DiscountedEV_tilde=beta0beta*reshape(EV,[N_d2,N_a1,1,N_a2,N_z,N_e]); % QH-perceived
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);   % [N_d2,N_a1prime,1,N_a2,N_z,N_e]
-    DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp_alt=permute(interp1(a1_gridvals,permute(DiscountedEV_alt,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);   % [N_d2,N_a1prime,1,N_a2,N_z,N_e]
+        DiscountedEVinterp_tilde=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);
 
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,n_z,n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_gridvals_J(:,:,jj), e_gridvals_J(:,:,jj), ReturnFnParamsCell,1,0); % Level=1, Refine=0
@@ -874,8 +874,8 @@ for reverse_j=1:N_j-1
             e_val=e_gridvals_J(e_c,:,jj);
             DiscountedEV_alt_e=DiscountedEV_alt(:,:,:,:,:,e_c);
             DiscountedEV_tilde_e=DiscountedEV_tilde(:,:,:,:,:,e_c);
-            DiscountedEVinterp_alt_e=DiscountedEVinterp_alt(:,:,:,:,:,e_c);
-            DiscountedEVinterp_tilde_e=DiscountedEVinterp_tilde(:,:,:,:,:,e_c);
+            DiscountedEVinterp_alt_e=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,:,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
+            DiscountedEVinterp_tilde_e=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,:,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
             % n-Monotonicity
             ReturnMatrix_ii_e=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,n_z,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_gridvals_J(:,:,jj), e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
@@ -1001,8 +1001,8 @@ for reverse_j=1:N_j-1
                 e_val=e_gridvals_J(e_c,:,jj);
                 DiscountedEV_alt_ze=DiscountedEV_alt(:,:,:,:,z_c,e_c);
                 DiscountedEV_tilde_ze=DiscountedEV_tilde(:,:,:,:,z_c,e_c);
-                DiscountedEVinterp_alt_ze=DiscountedEVinterp_alt(:,:,:,:,z_c,e_c);
-                DiscountedEVinterp_tilde_ze=DiscountedEVinterp_tilde(:,:,:,:,z_c,e_c);
+                DiscountedEVinterp_alt_ze=permute(interp1(a1_gridvals,permute(DiscountedEV_alt(:,:,:,:,z_c,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
+                DiscountedEVinterp_tilde_ze=permute(interp1(a1_gridvals,permute(DiscountedEV_tilde(:,:,:,:,z_c,e_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
                 % n-Monotonicity
                 ReturnMatrix_ii_ze=CreateReturnFnMatrix_ExpAsset_Disc_e(ReturnFn, 0,n_d2,n_a1,vfoptions.level1n,n_a2,special_n_z,special_n_e, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_gridvals, z_val, e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0

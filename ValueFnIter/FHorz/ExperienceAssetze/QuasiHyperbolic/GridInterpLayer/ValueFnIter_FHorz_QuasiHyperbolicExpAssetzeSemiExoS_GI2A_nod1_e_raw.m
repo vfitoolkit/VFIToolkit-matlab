@@ -353,8 +353,6 @@ else
             EV=squeeze(sum(EV,5));
             EVbase=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz,N_e]);
             DiscountedEV_hat=beta0beta*EVbase;
-            DiscountedEVinterp_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
-            DiscountedEVinterp_under=permute(interp1(a1_grid,permute(beta*EVbase,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,N_j);
@@ -362,7 +360,7 @@ else
 
                 % hat (QH-perceived): argmax of F + beta0*beta*EV
                 DiscountedEV_hat_e=DiscountedEV_hat(:,:,:,:,:,:,:,e_c);
-                DiscountedEVinterp_hat_e=DiscountedEVinterp_hat(:,:,:,:,:,:,:,e_c);
+                DiscountedEVinterp_hat_e=permute(interp1(a1_grid,permute(DiscountedEV_hat(:,:,:,:,:,:,:,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                 entireRHS_d3e=ReturnMatrix_d3e+DiscountedEV_hat_e;
                 [~,maxindex]=max(entireRHS_d3e,[],2);
                 midpoint=max(min(maxindex,N_a1-1),2);
@@ -393,7 +391,7 @@ else
                 flag_ford3_hat(:,:,e_c,d3_c)=shiftdim(2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper),1);
 
                 % under: F + beta*EV GATHERED at the hat GI argmax (same fine grid, not re-maximised)
-                DiscountedEVinterp_under_e=DiscountedEVinterp_under(:,:,:,:,:,:,:,e_c);
+                DiscountedEVinterp_under_e=permute(interp1(a1_grid,permute(beta*EVbase(:,:,:,:,:,:,:,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                 entireRHS_ii_under=reshape(ReturnMatrix_ii_hat+DiscountedEVinterp_under_e(aprime),[N_d2*n2long*N_a2,N_a,N_bothz]);
                 maxindexfull=maxindexL2+Nrow*aind+Nrow*N_a*bothzBind;
                 V_ford3_under(:,:,e_c,d3_c)=shiftdim(entireRHS_ii_under(maxindexfull),1);
@@ -409,8 +407,6 @@ else
             EV=squeeze(sum(EV,5));
             EVbase=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz,N_e]);
             DiscountedEV_hat=beta0beta*EVbase;
-            DiscountedEVinterp_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
-            DiscountedEVinterp_under=permute(interp1(a1_grid,permute(beta*EVbase,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
 
             for z_c=1:N_z
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
@@ -421,7 +417,7 @@ else
 
                     % hat (QH-perceived): argmax of F + beta0*beta*EV
                     DiscountedEV_hat_ze=DiscountedEV_hat(:,:,:,:,:,:,zind,e_c);
-                    DiscountedEVinterp_hat_ze=DiscountedEVinterp_hat(:,:,:,:,:,:,zind,e_c);
+                    DiscountedEVinterp_hat_ze=permute(interp1(a1_grid,permute(DiscountedEV_hat(:,:,:,:,:,:,zind,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                     entireRHS_d3e=ReturnMatrix_d3e+DiscountedEV_hat_ze;
                     [~,maxindex]=max(entireRHS_d3e,[],2);
                     midpoint=max(min(maxindex,N_a1-1),2);
@@ -452,7 +448,7 @@ else
                     flag_ford3_hat(:,zind,e_c,d3_c)=shiftdim(2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper),1);
 
                     % under: F + beta*EV GATHERED at the hat GI argmax (same fine grid, not re-maximised)
-                    DiscountedEVinterp_under_ze=DiscountedEVinterp_under(:,:,:,:,:,:,zind,e_c);
+                    DiscountedEVinterp_under_ze=permute(interp1(a1_grid,permute(beta*EVbase(:,:,:,:,:,:,zind,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                     entireRHS_ii_under=reshape(ReturnMatrix_ii_hat+DiscountedEVinterp_under_ze(aprime),[N_d2*n2long*N_a2,N_a,N_semiz]);
                     maxindexfull=maxindexL2+Nrow*aind+Nrow*N_a*semizBind;
                     V_ford3_under(:,zind,e_c,d3_c)=shiftdim(entireRHS_ii_under(maxindexfull),1);
@@ -469,8 +465,6 @@ else
             EV=squeeze(sum(EV,5));
             EVbase=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz,N_e]);
             DiscountedEV_hat=beta0beta*EVbase;
-            DiscountedEVinterp_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
-            DiscountedEVinterp_under=permute(interp1(a1_grid,permute(beta*EVbase,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,N_j);
@@ -480,7 +474,7 @@ else
 
                     % hat (QH-perceived): argmax of F + beta0*beta*EV
                     DiscountedEV_hat_ze=DiscountedEV_hat(:,:,:,:,:,:,z_c,e_c);
-                    DiscountedEVinterp_hat_ze=DiscountedEVinterp_hat(:,:,:,:,:,:,z_c,e_c);
+                    DiscountedEVinterp_hat_ze=permute(interp1(a1_grid,permute(DiscountedEV_hat(:,:,:,:,:,:,z_c,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                     entireRHS_d3ze=ReturnMatrix_d3ze+DiscountedEV_hat_ze;
                     [~,maxindex]=max(entireRHS_d3ze,[],2);
                     midpoint=max(min(maxindex,N_a1-1),2);
@@ -511,7 +505,7 @@ else
                     flag_ford3_hat(:,z_c,e_c,d3_c)=shiftdim(2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper),1);
 
                     % under: F + beta*EV GATHERED at the hat GI argmax (same fine grid, not re-maximised)
-                    DiscountedEVinterp_under_ze=DiscountedEVinterp_under(:,:,:,:,:,:,z_c,e_c);
+                    DiscountedEVinterp_under_ze=permute(interp1(a1_grid,permute(beta*EVbase(:,:,:,:,:,:,z_c,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                     entireRHS_ii_under=reshape(ReturnMatrix_ii_hat+DiscountedEVinterp_under_ze(aprime),[N_d2*n2long*N_a2,N_a]);
                     maxindexfull=maxindexL2+Nrow*aind;
                     V_ford3_under(:,z_c,e_c,d3_c)=shiftdim(entireRHS_ii_under(maxindexfull),1);
@@ -668,8 +662,6 @@ for reverse_j=1:N_j-1
             EV=squeeze(sum(EV,5));
             EVbase=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz,N_e]);
             DiscountedEV_hat=beta0beta*EVbase;
-            DiscountedEVinterp_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
-            DiscountedEVinterp_under=permute(interp1(a1_grid,permute(beta*EVbase,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
 
             for e_c=1:N_e
                 e_val=e_gridvals_J(e_c,:,jj);
@@ -677,7 +669,7 @@ for reverse_j=1:N_j-1
 
                 % hat (QH-perceived): argmax of F + beta0*beta*EV
                 DiscountedEV_hat_e=DiscountedEV_hat(:,:,:,:,:,:,:,e_c);
-                DiscountedEVinterp_hat_e=DiscountedEVinterp_hat(:,:,:,:,:,:,:,e_c);
+                DiscountedEVinterp_hat_e=permute(interp1(a1_grid,permute(DiscountedEV_hat(:,:,:,:,:,:,:,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                 entireRHS_d3e=ReturnMatrix_d3e+DiscountedEV_hat_e;
                 [~,maxindex]=max(entireRHS_d3e,[],2);
                 midpoint=max(min(maxindex,N_a1-1),2);
@@ -708,7 +700,7 @@ for reverse_j=1:N_j-1
                 flag_ford3_hat(:,:,e_c,d3_c)=shiftdim(2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper),1);
 
                 % under: F + beta*EV GATHERED at the hat GI argmax (same fine grid, not re-maximised)
-                DiscountedEVinterp_under_e=DiscountedEVinterp_under(:,:,:,:,:,:,:,e_c);
+                DiscountedEVinterp_under_e=permute(interp1(a1_grid,permute(beta*EVbase(:,:,:,:,:,:,:,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                 entireRHS_ii_under=reshape(ReturnMatrix_ii_hat+DiscountedEVinterp_under_e(aprime),[N_d2*n2long*N_a2,N_a,N_bothz]);
                 maxindexfull=maxindexL2+Nrow*aind+Nrow*N_a*bothzBind;
                 V_ford3_under(:,:,e_c,d3_c)=shiftdim(entireRHS_ii_under(maxindexfull),1);
@@ -724,8 +716,6 @@ for reverse_j=1:N_j-1
             EV=squeeze(sum(EV,5));
             EVbase=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz,N_e]);
             DiscountedEV_hat=beta0beta*EVbase;
-            DiscountedEVinterp_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
-            DiscountedEVinterp_under=permute(interp1(a1_grid,permute(beta*EVbase,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
 
             for z_c=1:N_z
                 zind=(1:1:N_semiz)+N_semiz*(z_c-1);
@@ -736,7 +726,7 @@ for reverse_j=1:N_j-1
 
                     % hat (QH-perceived): argmax of F + beta0*beta*EV
                     DiscountedEV_hat_ze=DiscountedEV_hat(:,:,:,:,:,:,zind,e_c);
-                    DiscountedEVinterp_hat_ze=DiscountedEVinterp_hat(:,:,:,:,:,:,zind,e_c);
+                    DiscountedEVinterp_hat_ze=permute(interp1(a1_grid,permute(DiscountedEV_hat(:,:,:,:,:,:,zind,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                     entireRHS_d3e=ReturnMatrix_d3e+DiscountedEV_hat_ze;
                     [~,maxindex]=max(entireRHS_d3e,[],2);
                     midpoint=max(min(maxindex,N_a1-1),2);
@@ -767,7 +757,7 @@ for reverse_j=1:N_j-1
                     flag_ford3_hat(:,zind,e_c,d3_c)=shiftdim(2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper),1);
 
                     % under: F + beta*EV GATHERED at the hat GI argmax (same fine grid, not re-maximised)
-                    DiscountedEVinterp_under_ze=DiscountedEVinterp_under(:,:,:,:,:,:,zind,e_c);
+                    DiscountedEVinterp_under_ze=permute(interp1(a1_grid,permute(beta*EVbase(:,:,:,:,:,:,zind,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                     entireRHS_ii_under=reshape(ReturnMatrix_ii_hat+DiscountedEVinterp_under_ze(aprime),[N_d2*n2long*N_a2,N_a,N_semiz]);
                     maxindexfull=maxindexL2+Nrow*aind+Nrow*N_a*semizBind;
                     V_ford3_under(:,zind,e_c,d3_c)=shiftdim(entireRHS_ii_under(maxindexfull),1);
@@ -784,8 +774,6 @@ for reverse_j=1:N_j-1
             EV=squeeze(sum(EV,5));
             EVbase=reshape(EV,[N_d2,N_a1,N_a2,1,1,N_a3,N_bothz,N_e]);
             DiscountedEV_hat=beta0beta*EVbase;
-            DiscountedEVinterp_hat=permute(interp1(a1_grid,permute(DiscountedEV_hat,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
-            DiscountedEVinterp_under=permute(interp1(a1_grid,permute(beta*EVbase,[2,1,3,4,5,6,7,8]),a1prime_grid),[2,1,3,4,5,6,7,8]);
 
             for z_c=1:N_bothz
                 z_val=bothz_gridvals_J(z_c,:,jj);
@@ -795,7 +783,7 @@ for reverse_j=1:N_j-1
 
                     % hat (QH-perceived): argmax of F + beta0*beta*EV
                     DiscountedEV_hat_ze=DiscountedEV_hat(:,:,:,:,:,:,z_c,e_c);
-                    DiscountedEVinterp_hat_ze=DiscountedEVinterp_hat(:,:,:,:,:,:,z_c,e_c);
+                    DiscountedEVinterp_hat_ze=permute(interp1(a1_grid,permute(DiscountedEV_hat(:,:,:,:,:,:,z_c,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                     entireRHS_d3ze=ReturnMatrix_d3ze+DiscountedEV_hat_ze;
                     [~,maxindex]=max(entireRHS_d3ze,[],2);
                     midpoint=max(min(maxindex,N_a1-1),2);
@@ -826,7 +814,7 @@ for reverse_j=1:N_j-1
                     flag_ford3_hat(:,z_c,e_c,d3_c)=shiftdim(2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper),1);
 
                     % under: F + beta*EV GATHERED at the hat GI argmax (same fine grid, not re-maximised)
-                    DiscountedEVinterp_under_ze=DiscountedEVinterp_under(:,:,:,:,:,:,z_c,e_c);
+                    DiscountedEVinterp_under_ze=permute(interp1(a1_grid,permute(beta*EVbase(:,:,:,:,:,:,z_c,e_c),[2,1,3,4,5,6,7,8]),a1prime_grid(:)),[2,1,3,4,5,6,7,8]); % interpolate this shock only (lowmemory never holds every shock at once)
                     entireRHS_ii_under=reshape(ReturnMatrix_ii_hat+DiscountedEVinterp_under_ze(aprime),[N_d2*n2long*N_a2,N_a]);
                     maxindexfull=maxindexL2+Nrow*aind;
                     V_ford3_under(:,z_c,e_c,d3_c)=shiftdim(entireRHS_ii_under(maxindexfull),1);
