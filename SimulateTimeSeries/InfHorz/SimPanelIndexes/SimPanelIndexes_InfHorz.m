@@ -1,5 +1,6 @@
 function SimPanel=SimPanelIndexes_InfHorz(InitialDist,Policy,n_d,n_a,n_z,pi_z, simoptions, CondlProbOfSurvival, Parameters)
-% Input must already be on CPU
+% Input must already be on CPU, output is on cpu
+% The simulation is done on the gpu: loop over periods, vectorised over the simoptions.numbersims simulations
 % Simulates a panel based on PolicyIndexes of 'numbersims' agents of length 'simperiods' beginning from randomly drawn InitialDist.
 %
 % CondlProbOfSurvival is an optional input. Only needed when using: simoptions.exitinpanel=1, there there is exit, either exog, endog or mix of both.
@@ -34,7 +35,7 @@ l_a=length(n_a);
 N_z=prod(n_z);
 if N_z>0
     l_z=length(n_z);
-    cumsumpi_z=cumsum(pi_z,2);
+    cumsumpi_z=cumsum(gpuArray(pi_z),2);
 else
     l_z=0;
 end
@@ -44,7 +45,7 @@ if N_e==0
     l_e=0;
 else
     l_e=length(simoptions.n_e);
-    cumsumpi_e=gather(cumsum(simoptions.pi_e,1));
+    cumsumpi_e=cumsum(gpuArray(simoptions.pi_e),1);
 end
 
 if ~isfield(simoptions,'n_semiz')
@@ -57,7 +58,7 @@ if N_semiz>0
     l_semiz=length(simoptions.n_semiz);
     l_dsemiz=simoptions.l_dsemiz;
     n_dsemiz=n_d(end-l_dsemiz+1:end);
-    cumsumpi_semiz=gather(cumsum(simoptions.pi_semiz,2));
+    cumsumpi_semiz=cumsum(gpuArray(simoptions.pi_semiz),2);
 end
 
 cumsumInitialDistVec=cumsum(InitialDist(:))/sum(InitialDist(:)); % Note: by using (:) I can ignore what the original dimensions were
@@ -185,27 +186,59 @@ if exitinpanel==0
             Policy_dsemiz=reshape(Policy_dsemiz,[N_a,N_semiz,N_e]);
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-            SimPanel=nan(3,simoptions.simperiodsfinal,simoptions.numbersims); % (a,semiz,e)
+            % Get seedpoints from InitialDist
+            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpoints=round(ind2sub_vec_homemade([N_a,N_semiz,N_e],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+            % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
+            currstate_a=gpuArray(seedpoints(:,1));
+            currstate_semiz=gpuArray(seedpoints(:,2));
+            currstate_e=gpuArray(seedpoints(:,3));
+            SimPanel=nan(simoptions.numbersims,simoptions.simperiodsfinal,3,'gpuArray'); % (ii,t,[a,semiz,e])
             if simoptions.gridinterplayer==0
-                Policy_aprime=gather(reshape(Policy_aprime,[N_a,N_semiz,N_e]));
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_semiz,N_e],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_semiz_noz_e_raw(Policy_aprime,Policy_dsemiz,cumsumpi_semiz,cumsumpi_e, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,N_semiz,N_e]));
+                Policy_dsemiz=gpuArray(Policy_dsemiz);
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_semiz;
+                        SimPanel(:,tt-simoptions.burnin,3)=currstate_e;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_e-1); % index of the current (a,semiz,e) on [N_a,N_semiz,N_e]
+                        d2ind=Policy_dsemiz(currstate_ind);
+                        aprime=Policy_aprime(currstate_ind);
+                        semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
+                        eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
+                        currstate_a=aprime;
+                        currstate_semiz=semizprime;
+                        currstate_e=eprime;
+                    end
                 end
             elseif simoptions.gridinterplayer==1
-                Policy_aprime=gather(reshape(Policy_aprime,[N_a,N_semiz,N_e,2]));
-                CumPolicyProbs=gather(reshape(CumPolicyProbs,[N_a,N_semiz,N_e,2]));
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_semiz,N_e],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_PolicyProbs_semiz_noz_e_raw(Policy_aprime,CumPolicyProbs,Policy_dsemiz,cumsumpi_semiz,cumsumpi_e, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,N_semiz,N_e,2]));
+                CumPolicyProbs=gpuArray(reshape(CumPolicyProbs,[N_a,N_semiz,N_e,2]));
+                Policy_dsemiz=gpuArray(Policy_dsemiz);
+                N_probs_sim=size(CumPolicyProbs,4); % number of points the policy puts probability on
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_semiz;
+                        SimPanel(:,tt-simoptions.burnin,3)=currstate_e;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_e-1); % index of the current (a,semiz,e) on [N_a,N_semiz,N_e]
+                        d2ind=Policy_dsemiz(currstate_ind);
+                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_e*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_e,N_probs]
+                        aprime=Policy_aprime(currstate_ind+N_a*N_semiz*N_e*(probindex-1));
+                        semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
+                        eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
+                        currstate_a=aprime;
+                        currstate_semiz=semizprime;
+                        currstate_e=eprime;
+                    end
                 end
             end
+            SimPanel=gather(permute(SimPanel,[3,2,1])); % [3,simperiodsfinal,numbersims]
 
             if simoptions.simpanelindexkron==0 % Convert results out of kron
                 SimPanelKron=reshape(SimPanel,[3,simoptions.simperiodsfinal*simoptions.numbersims]);
@@ -222,30 +255,68 @@ if exitinpanel==0
             end
         elseif N_e>0 % semiz, z and e
             Policy_dsemiz=reshape(Policy_dsemiz,[N_a,N_semiz,N_z,N_e]);
-            cumsumpi_z=gather(cumsumpi_z);
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-            SimPanel=nan(4,simoptions.simperiodsfinal,simoptions.numbersims); % (a,semiz,z,e)
+            % Get seedpoints from InitialDist
+            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpoints=round(ind2sub_vec_homemade([N_a,N_semiz,N_z,N_e],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+            % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
+            currstate_a=gpuArray(seedpoints(:,1));
+            currstate_semiz=gpuArray(seedpoints(:,2));
+            currstate_z=gpuArray(seedpoints(:,3));
+            currstate_e=gpuArray(seedpoints(:,4));
+            SimPanel=nan(simoptions.numbersims,simoptions.simperiodsfinal,4,'gpuArray'); % (ii,t,[a,semiz,z,e])
             if simoptions.gridinterplayer==0
-                Policy_aprime=gather(reshape(Policy_aprime,[N_a,N_semiz,N_z,N_e]));
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_semiz,N_z,N_e],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_semiz_e_raw(Policy_aprime,Policy_dsemiz,cumsumpi_z,cumsumpi_semiz,cumsumpi_e, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,N_semiz,N_z,N_e]));
+                Policy_dsemiz=gpuArray(Policy_dsemiz);
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_semiz;
+                        SimPanel(:,tt-simoptions.burnin,3)=currstate_z;
+                        SimPanel(:,tt-simoptions.burnin,4)=currstate_e;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_z-1)+N_a*N_semiz*N_z*(currstate_e-1); % index of the current (a,semiz,z,e) on [N_a,N_semiz,N_z,N_e]
+                        d2ind=Policy_dsemiz(currstate_ind);
+                        aprime=Policy_aprime(currstate_ind);
+                        semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
+                        zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                        eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
+                        currstate_a=aprime;
+                        currstate_semiz=semizprime;
+                        currstate_z=zprime;
+                        currstate_e=eprime;
+                    end
                 end
             elseif simoptions.gridinterplayer==1
-                Policy_aprime=gather(reshape(Policy_aprime,[N_a,N_semiz,N_z,N_e,2]));
-                CumPolicyProbs=gather(reshape(CumPolicyProbs,[N_a,N_semiz,N_z,N_e,2]));
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_semiz,N_z,N_e],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_PolicyProbs_semiz_e_raw(Policy_aprime,CumPolicyProbs,Policy_dsemiz,cumsumpi_z,cumsumpi_semiz,cumsumpi_e, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,N_semiz,N_z,N_e,2]));
+                CumPolicyProbs=gpuArray(reshape(CumPolicyProbs,[N_a,N_semiz,N_z,N_e,2]));
+                Policy_dsemiz=gpuArray(Policy_dsemiz);
+                N_probs_sim=size(CumPolicyProbs,5); % number of points the policy puts probability on
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_semiz;
+                        SimPanel(:,tt-simoptions.burnin,3)=currstate_z;
+                        SimPanel(:,tt-simoptions.burnin,4)=currstate_e;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_z-1)+N_a*N_semiz*N_z*(currstate_e-1); % index of the current (a,semiz,z,e) on [N_a,N_semiz,N_z,N_e]
+                        d2ind=Policy_dsemiz(currstate_ind);
+                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_z*N_e*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_z,N_e,N_probs]
+                        aprime=Policy_aprime(currstate_ind+N_a*N_semiz*N_z*N_e*(probindex-1));
+                        semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
+                        zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                        eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
+                        currstate_a=aprime;
+                        currstate_semiz=semizprime;
+                        currstate_z=zprime;
+                        currstate_e=eprime;
+                    end
                 end
             end
+            SimPanel=gather(permute(SimPanel,[3,2,1])); % [4,simperiodsfinal,numbersims]
 
             if simoptions.simpanelindexkron==0 % Convert results out of kron
                 SimPanelKron=reshape(SimPanel,[4,simoptions.simperiodsfinal*simoptions.numbersims]);
@@ -265,27 +336,52 @@ if exitinpanel==0
             Policy_dsemiz=reshape(Policy_dsemiz,[N_a,N_semiz]);
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-            SimPanel=nan(2,simoptions.simperiodsfinal,simoptions.numbersims); % (a,semiz)
+            % Get seedpoints from InitialDist
+            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpoints=round(ind2sub_vec_homemade([N_a,N_semiz],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+            % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
+            currstate_a=gpuArray(seedpoints(:,1));
+            currstate_semiz=gpuArray(seedpoints(:,2));
+            SimPanel=nan(simoptions.numbersims,simoptions.simperiodsfinal,2,'gpuArray'); % (ii,t,[a,semiz])
             if simoptions.gridinterplayer==0
-                Policy_aprime=gather(reshape(Policy_aprime,[N_a,N_semiz]));
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_semiz],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_semiz_noz_raw(Policy_aprime,Policy_dsemiz,cumsumpi_semiz, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,N_semiz]));
+                Policy_dsemiz=gpuArray(Policy_dsemiz);
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_semiz;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_semiz-1); % index of the current (a,semiz) on [N_a,N_semiz]
+                        d2ind=Policy_dsemiz(currstate_ind);
+                        aprime=Policy_aprime(currstate_ind);
+                        semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
+                        currstate_a=aprime;
+                        currstate_semiz=semizprime;
+                    end
                 end
             elseif simoptions.gridinterplayer==1
-                Policy_aprime=gather(reshape(Policy_aprime,[N_a,N_semiz,2]));
-                CumPolicyProbs=gather(reshape(CumPolicyProbs,[N_a,N_semiz,2]));
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_semiz],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_PolicyProbs_semiz_noz_raw(Policy_aprime,CumPolicyProbs,Policy_dsemiz,cumsumpi_semiz, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,N_semiz,2]));
+                CumPolicyProbs=gpuArray(reshape(CumPolicyProbs,[N_a,N_semiz,2]));
+                Policy_dsemiz=gpuArray(Policy_dsemiz);
+                N_probs_sim=size(CumPolicyProbs,3); % number of points the policy puts probability on
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_semiz;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_semiz-1); % index of the current (a,semiz) on [N_a,N_semiz]
+                        d2ind=Policy_dsemiz(currstate_ind);
+                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_semiz*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_probs]
+                        aprime=Policy_aprime(currstate_ind+N_a*N_semiz*(probindex-1));
+                        semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
+                        currstate_a=aprime;
+                        currstate_semiz=semizprime;
+                    end
                 end
             end
+            SimPanel=gather(permute(SimPanel,[3,2,1])); % [2,simperiodsfinal,numbersims]
 
             if simoptions.simpanelindexkron==0 % Convert results out of kron
                 SimPanelKron=reshape(SimPanel,[2,simoptions.simperiodsfinal*simoptions.numbersims]);
@@ -300,30 +396,61 @@ if exitinpanel==0
             end
         else % semiz and z
             Policy_dsemiz=reshape(Policy_dsemiz,[N_a,N_semiz,N_z]);
-            cumsumpi_z=gather(cumsumpi_z);
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-            SimPanel=nan(3,simoptions.simperiodsfinal,simoptions.numbersims); % (a,semiz,z)
+            % Get seedpoints from InitialDist
+            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpoints=round(ind2sub_vec_homemade([N_a,N_semiz,N_z],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+            % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
+            currstate_a=gpuArray(seedpoints(:,1));
+            currstate_semiz=gpuArray(seedpoints(:,2));
+            currstate_z=gpuArray(seedpoints(:,3));
+            SimPanel=nan(simoptions.numbersims,simoptions.simperiodsfinal,3,'gpuArray'); % (ii,t,[a,semiz,z])
             if simoptions.gridinterplayer==0
-                Policy_aprime=gather(reshape(Policy_aprime,[N_a,N_semiz,N_z]));
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_semiz,N_z],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_semiz_raw(Policy_aprime,Policy_dsemiz,cumsumpi_z,cumsumpi_semiz, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,N_semiz,N_z]));
+                Policy_dsemiz=gpuArray(Policy_dsemiz);
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_semiz;
+                        SimPanel(:,tt-simoptions.burnin,3)=currstate_z;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_z-1); % index of the current (a,semiz,z) on [N_a,N_semiz,N_z]
+                        d2ind=Policy_dsemiz(currstate_ind);
+                        aprime=Policy_aprime(currstate_ind);
+                        semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
+                        zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                        currstate_a=aprime;
+                        currstate_semiz=semizprime;
+                        currstate_z=zprime;
+                    end
                 end
             elseif simoptions.gridinterplayer==1
-                Policy_aprime=gather(reshape(Policy_aprime,[N_a,N_semiz,N_z,2]));
-                CumPolicyProbs=gather(reshape(CumPolicyProbs,[N_a,N_semiz,N_z,2]));
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_semiz,N_z],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_PolicyProbs_semiz_raw(Policy_aprime,CumPolicyProbs,Policy_dsemiz,cumsumpi_z,cumsumpi_semiz, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(reshape(Policy_aprime,[N_a,N_semiz,N_z,2]));
+                CumPolicyProbs=gpuArray(reshape(CumPolicyProbs,[N_a,N_semiz,N_z,2]));
+                Policy_dsemiz=gpuArray(Policy_dsemiz);
+                N_probs_sim=size(CumPolicyProbs,4); % number of points the policy puts probability on
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_semiz;
+                        SimPanel(:,tt-simoptions.burnin,3)=currstate_z;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_z-1); % index of the current (a,semiz,z) on [N_a,N_semiz,N_z]
+                        d2ind=Policy_dsemiz(currstate_ind);
+                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_z*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_z,N_probs]
+                        aprime=Policy_aprime(currstate_ind+N_a*N_semiz*N_z*(probindex-1));
+                        semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
+                        zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                        currstate_a=aprime;
+                        currstate_semiz=semizprime;
+                        currstate_z=zprime;
+                    end
                 end
             end
+            SimPanel=gather(permute(SimPanel,[3,2,1])); % [3,simperiodsfinal,numbersims]
 
             if simoptions.simpanelindexkron==0 % Convert results out of kron
                 SimPanelKron=reshape(SimPanel,[3,simoptions.simperiodsfinal*simoptions.numbersims]);
@@ -349,24 +476,41 @@ if exitinpanel==0
             end
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-            SimPanel=nan(1,simoptions.simperiodsfinal,simoptions.numbersims); % (a)
+            % Get seedpoints from InitialDist
+            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpoints=round(ind2sub_vec_homemade(N_a,seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+            % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
+            currstate_a=gpuArray(seedpoints(:,1));
+            SimPanel=nan(simoptions.numbersims,simoptions.simperiodsfinal,1,'gpuArray'); % (ii,t,[a])
             if simoptions.gridinterplayer==0
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade(N_a,seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_noz_raw(Policy_aprime, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(Policy_aprime);
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a;
+                        aprime=Policy_aprime(currstate_ind);
+                        currstate_a=aprime;
+                    end
                 end
             elseif simoptions.gridinterplayer==1
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade(N_a,seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_PolicyProbs_noz_raw(Policy_aprime,CumPolicyProbs, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(Policy_aprime);
+                CumPolicyProbs=gpuArray(CumPolicyProbs);
+                N_probs_sim=size(CumPolicyProbs,2); % number of points the policy puts probability on
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a;
+                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_probs]
+                        aprime=Policy_aprime(currstate_ind+N_a*(probindex-1));
+                        currstate_a=aprime;
+                    end
                 end
             end
+            SimPanel=gather(permute(SimPanel,[3,2,1])); % [1,simperiodsfinal,numbersims]
 
             if simoptions.simpanelindexkron==0 % Convert results out of kron
                 SimPanelKron=reshape(SimPanel,[1,simoptions.simperiodsfinal*simoptions.numbersims]);
@@ -385,24 +529,48 @@ if exitinpanel==0
             end
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-            SimPanel=nan(2,simoptions.simperiodsfinal,simoptions.numbersims); % (a,e)
+            % Get seedpoints from InitialDist
+            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpoints=round(ind2sub_vec_homemade([N_a,N_e],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+            % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
+            currstate_a=gpuArray(seedpoints(:,1));
+            currstate_e=gpuArray(seedpoints(:,2));
+            SimPanel=nan(simoptions.numbersims,simoptions.simperiodsfinal,2,'gpuArray'); % (ii,t,[a,e])
             if simoptions.gridinterplayer==0
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_e],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_noz_e_raw(Policy_aprime,cumsumpi_e, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(Policy_aprime);
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_e;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_e-1); % index of the current (a,e) on [N_a,N_e]
+                        aprime=Policy_aprime(currstate_ind);
+                        eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
+                        currstate_a=aprime;
+                        currstate_e=eprime;
+                    end
                 end
             elseif simoptions.gridinterplayer==1
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_e],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_PolicyProbs_noz_e_raw(Policy_aprime,CumPolicyProbs,cumsumpi_e, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(Policy_aprime);
+                CumPolicyProbs=gpuArray(CumPolicyProbs);
+                N_probs_sim=size(CumPolicyProbs,3); % number of points the policy puts probability on
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_e;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_e-1); % index of the current (a,e) on [N_a,N_e]
+                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_e*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_e,N_probs]
+                        aprime=Policy_aprime(currstate_ind+N_a*N_e*(probindex-1));
+                        eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
+                        currstate_a=aprime;
+                        currstate_e=eprime;
+                    end
                 end
             end
+            SimPanel=gather(permute(SimPanel,[3,2,1])); % [2,simperiodsfinal,numbersims]
 
             if simoptions.simpanelindexkron==0 % Convert results out of kron
                 SimPanelKron=reshape(SimPanel,[2,simoptions.simperiodsfinal*simoptions.numbersims]);
@@ -426,25 +594,48 @@ if exitinpanel==0
             end
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-            SimPanel=nan(2,simoptions.simperiodsfinal,simoptions.numbersims); % (a,z)
+            % Get seedpoints from InitialDist
+            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpoints=round(ind2sub_vec_homemade([N_a,N_z],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+            % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
+            currstate_a=gpuArray(seedpoints(:,1));
+            currstate_z=gpuArray(seedpoints(:,2));
+            SimPanel=nan(simoptions.numbersims,simoptions.simperiodsfinal,2,'gpuArray'); % (ii,t,[a,z])
             if simoptions.gridinterplayer==0
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_z],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_raw(Policy_aprime,cumsumpi_z, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(Policy_aprime);
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_z;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_z-1); % index of the current (a,z) on [N_a,N_z]
+                        aprime=Policy_aprime(currstate_ind);
+                        zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                        currstate_a=aprime;
+                        currstate_z=zprime;
+                    end
                 end
             elseif simoptions.gridinterplayer==1
-                parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_z],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_PolicyProbs_raw(Policy_aprime,CumPolicyProbs,cumsumpi_z, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
-
+                Policy_aprime=gpuArray(Policy_aprime);
+                CumPolicyProbs=gpuArray(CumPolicyProbs);
+                N_probs_sim=size(CumPolicyProbs,3); % number of points the policy puts probability on
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_z;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_z-1); % index of the current (a,z) on [N_a,N_z]
+                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_z*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_z,N_probs]
+                        aprime=Policy_aprime(currstate_ind+N_a*N_z*(probindex-1));
+                        zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                        currstate_a=aprime;
+                        currstate_z=zprime;
+                    end
                 end
             end
+            SimPanel=gather(permute(SimPanel,[3,2,1])); % [2,simperiodsfinal,numbersims]
 
             if simoptions.simpanelindexkron==0 % Convert results out of kron
                 SimPanelKron=reshape(SimPanel,[2,simoptions.simperiodsfinal*simoptions.numbersims]);
@@ -467,24 +658,55 @@ if exitinpanel==0
                 CumPolicyProbs=reshape(CumPolicyProbs,[N_a,N_z,N_e,2]);
             end
 
-            SimPanel=nan(3,simoptions.simperiodsfinal,simoptions.numbersims); % (a,z,e)
+            % Get seedpoints from InitialDist
+            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpoints=round(ind2sub_vec_homemade([N_a,N_z,N_e],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+            % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
+            currstate_a=gpuArray(seedpoints(:,1));
+            currstate_z=gpuArray(seedpoints(:,2));
+            currstate_e=gpuArray(seedpoints(:,3));
+            SimPanel=nan(simoptions.numbersims,simoptions.simperiodsfinal,3,'gpuArray'); % (ii,t,[a,z,e])
             if simoptions.gridinterplayer==0
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_z,N_e],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_e_raw(Policy_aprime,cumsumpi_z,cumsumpi_e, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(Policy_aprime);
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_z;
+                        SimPanel(:,tt-simoptions.burnin,3)=currstate_e;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_z-1)+N_a*N_z*(currstate_e-1); % index of the current (a,z,e) on [N_a,N_z,N_e]
+                        aprime=Policy_aprime(currstate_ind);
+                        zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                        eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
+                        currstate_a=aprime;
+                        currstate_z=zprime;
+                        currstate_e=eprime;
+                    end
                 end
             elseif simoptions.gridinterplayer==1
-                parfor ii=1:simoptions.numbersims
-                    [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1)); % Get seedpoint from InitialDist
-                    seedpoint=ind2sub_homemade([N_a,N_z,N_e],seedpoint);
-                    seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-                    SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_PolicyProbs_e_raw(Policy_aprime,CumPolicyProbs,cumsumpi_z,cumsumpi_e, simoptions, seedpoint);
-                    SimPanel(:,:,ii)=SimLifeCycleKron(:,simoptions.burnin+1:end);
+                Policy_aprime=gpuArray(Policy_aprime);
+                CumPolicyProbs=gpuArray(CumPolicyProbs);
+                N_probs_sim=size(CumPolicyProbs,4); % number of points the policy puts probability on
+                for tt=1:simoptions.simperiods
+                    if tt>simoptions.burnin
+                        SimPanel(:,tt-simoptions.burnin,1)=currstate_a;
+                        SimPanel(:,tt-simoptions.burnin,2)=currstate_z;
+                        SimPanel(:,tt-simoptions.burnin,3)=currstate_e;
+                    end
+                    if tt<simoptions.simperiods
+                        currstate_ind=currstate_a+N_a*(currstate_z-1)+N_a*N_z*(currstate_e-1); % index of the current (a,z,e) on [N_a,N_z,N_e]
+                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_z*N_e*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_z,N_e,N_probs]
+                        aprime=Policy_aprime(currstate_ind+N_a*N_z*N_e*(probindex-1));
+                        zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                        eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
+                        currstate_a=aprime;
+                        currstate_z=zprime;
+                        currstate_e=eprime;
+                    end
                 end
             end
+            SimPanel=gather(permute(SimPanel,[3,2,1])); % [3,simperiodsfinal,numbersims]
 
             if simoptions.simpanelindexkron==0 % Convert results out of kron
                 SimPanelKron=reshape(SimPanel,[3,simoptions.simperiodsfinal*simoptions.numbersims]);
@@ -512,51 +734,52 @@ else
     % Get seedpoints from InitialDist
     [~,seedpointvec]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims));
 
-    endogenousexit=simoptions.endogenousexit; % reduce overhead with parfor
-    if endogenousexit==2
+    if simoptions.endogenousexit==2
         exitprobabilities=CreateVectorFromParams(Parameters, simoptions.exitprobabilities);
         exitprobs=[1-sum(exitprobabilities),exitprobabilities];
-    else
-        exitprobs=0; % Not sure why, but Matlab was throwing error if this did not exist even when endogenousexit~=2, presumably something to do with figuring out the parallelization for parfor???
     end
 
     if isscalar(n_a)
         if N_d==0
-            Policy_aprime=gather(squeeze(Policy));
+            Policy_aprime=gpuArray(reshape(Policy,[N_a,N_z]));
         else
-            Policy_aprime=gather(squeeze(Policy(2,:,:)));
+            Policy_aprime=gpuArray(reshape(Policy(2,:,:),[N_a,N_z]));
         end
     else
         error('Entry/exit not yet impelemented for length(n_a)>1, ask on forum if you need this')
     end
+    CondlProbOfSurvival=gpuArray(CondlProbOfSurvival);
 
-    parfor ii=1:simoptions.numbersims % Parallel CPUs for the simulations
-        seedpoint_ii=ind2sub_homemade([N_a,N_z],seedpointvec(ii));
-        seedpoint_ii=round(seedpoint_ii); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-
-        if endogenousexit==2 % Mixture of endogenous and exogenous exit
-            SimTimeSeriesKron=SimTimeSeriesIndexes_InfHorz_Exit2_raw(Policy_aprime, CondlProbOfSurvival,cumsumpi_z,seedpoint_ii,simoptions.burnin+simoptions.simperiods,exitprobs);
+    seedpoints=round(ind2sub_vec_homemade([N_a,N_z],seedpointvec')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+    % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations.
+    % Once a simulation exits it is no longer recorded (stays NaN).
+    currstate_a=gpuArray(seedpoints(:,1));
+    currstate_z=gpuArray(seedpoints(:,2));
+    alive=true(simoptions.numbersims,1,'gpuArray');
+    SimPanelKron=nan(simoptions.numbersims,simoptions.simperiodsfinal,2,'gpuArray'); % (ii,t,[a,z])
+    for tt=1:simoptions.burnin+simoptions.simperiodsfinal
+        if tt>simoptions.burnin
+            SimPanelKron(alive,tt-simoptions.burnin,1)=currstate_a(alive);
+            SimPanelKron(alive,tt-simoptions.burnin,2)=currstate_z(alive);
+        end
+        currstate_ind=currstate_a+N_a*(currstate_z-1);
+        if simoptions.endogenousexit==2 % Mixture of endogenous and exogenous exit
+            exitdraw=rand(simoptions.numbersims,1,'gpuArray');
+            % exog exit; or endog exit (maybe, agent has to make decision: CondlProbOfSurvival contains 1-ExitPolicy, so >0 is checking for ExitPolicy==1)
+            alive=alive & ~(exitdraw>exitprobs(1)+exitprobs(2)) & ~(exitdraw>exitprobs(1) & exitdraw<=exitprobs(1)+exitprobs(2) & CondlProbOfSurvival(currstate_ind)>0);
         else % Otherwise (either one of endogenous or exogenous exit; but not mixture)
-            SimTimeSeriesKron=SimTimeSeriesIndexes_InfHorz_Exit_raw(Policy_aprime, CondlProbOfSurvival,cumsumpi_z,seedpoint_ii,simoptions.burnin+simoptions.simperiods);
+            alive=alive & ~(rand(simoptions.numbersims,1,'gpuArray')>CondlProbOfSurvival(currstate_ind)); % Death/Exit
         end
-
-        SimPanel_ii=nan(l_a+l_z,simoptions.simperiodsfinal);
-
-        for t=1:simoptions.simperiodsfinal
-            temp=SimTimeSeriesKron(:,simoptions.burnin+t);
-            if ~isnan(temp)
-                a_c_vec=ind2sub_homemade([n_a],temp(1));
-                z_c_vec=ind2sub_homemade([n_z],temp(2));
-                for kk=1:l_a
-                    SimPanel_ii(kk,t)=a_c_vec(kk);
-                end
-                for kk=1:l_z
-                    SimPanel_ii(l_a+kk,t)=z_c_vec(kk);
-                end
-            end
-        end
-        SimPanel(:,:,ii)=SimPanel_ii;
+        currstate_a=Policy_aprime(currstate_ind);
+        currstate_z=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
     end
+    % Convert out of kron (the exit branch always returns subscripts)
+    SimPanelKron=reshape(gather(permute(SimPanelKron,[3,2,1])),[2,simoptions.simperiodsfinal*simoptions.numbersims]);
+    recorded=~isnan(SimPanelKron(1,:));
+    SimPanel=nan(l_a+l_z,simoptions.simperiodsfinal*simoptions.numbersims); % (a,z)
+    SimPanel(1:l_a,recorded)=ind2sub_vec_homemade(n_a,SimPanelKron(1,recorded)')'; % a
+    SimPanel(l_a+1:l_a+l_z,recorded)=ind2sub_vec_homemade(n_z,SimPanelKron(2,recorded)')'; % z
+    SimPanel=reshape(SimPanel,[l_a+l_z,simoptions.simperiodsfinal,simoptions.numbersims]);
 end
 
 

@@ -106,74 +106,32 @@ end
 
 cumsumpi_z_semiendog=cumsum(permute(pi_z_semiendog,[2,3,1]),2); % cumulative some over zprime; has dimensions z-zprime-k
 
-%%
-MoveOutputtoGPU=0;
-if simoptions.parallel==2
-    % Simulation on GPU is really slow. So instead, switch to parallel CPU, and then switch back.
-    % For anything but ridiculously short simulations it is more than worth the overhead.
-    simoptions.parallel=1;
-    PolicyIndexesKron=gather(PolicyIndexesKron);
-    cumsumpi_z_semiendog=gather(cumsumpi_z_semiendog);
-    seedpoints=gather(seedpoints);
-    MoveOutputtoGPU=1;
-    simoptions.simperiods=gather(simoptions.simperiods);
-end
-
-
-%%
-SimPanel=nan(l_a+l_z,simoptions.simperiods,simoptions.numbersims); % (a,z)
-if simoptions.parallel==0
-    for ii=1:simoptions.numbersims
-        seedpoint=seedpoints(ii,:);
-        SimTimeSeriesKron=SimTimeSeriesIndexes_InfHorz_SemiEndog_raw(PolicyIndexesKron,N_d,N_a,N_z,cumsumpi_z_semiendog,0,seedpoint,simoptions.simperiods,0); % 0: burnin, 0: use single CPU
-
-        SimPanel_ii=nan(l_a+l_z,simoptions.simperiods);
-
-        for t=1:simoptions.simperiods
-            temp=SimTimeSeriesKron(:,t);
-            if ~isnan(temp)
-                a_c_vec=ind2sub_homemade([n_a],temp(1));
-                z_c_vec=ind2sub_homemade([n_z],temp(2));
-                for kk=1:l_a
-                    SimPanel_ii(kk,t)=a_c_vec(kk);
-                end
-                for kk=1:l_z
-                    SimPanel_ii(l_a+kk,t)=z_c_vec(kk);
-                end
-            end
-        end
-        SimPanel(:,:,ii)=SimPanel_ii;
-    end
-else
-    simperiods=simoptions.simperiods; % reduce overhead with parfor
-    parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-        seedpoint=seedpoints(ii,:);
-        SimTimeSeriesKron=SimTimeSeriesIndexes_InfHorz_SemiEndog_raw(PolicyIndexesKron,N_d,N_a,N_z,cumsumpi_z_semiendog,0,seedpoint,simperiods,0); % 0: burnin, 0: use single CPU
-
-        SimPanel_ii=nan(l_a+l_z,simperiods);
-
-        for t=1:simperiods
-            temp=SimTimeSeriesKron(:,t);
-            if ~isnan(temp)
-                a_c_vec=ind2sub_homemade([n_a],temp(1));
-                z_c_vec=ind2sub_homemade([n_z],temp(2));
-                for kk=1:l_a
-                    SimPanel_ii(kk,t)=a_c_vec(kk);
-                end
-                for kk=1:l_z
-                    SimPanel_ii(l_a+kk,t)=z_c_vec(kk);
-                end
-            end
-        end
-        SimPanel(:,:,ii)=SimPanel_ii;
+%% Simulate on gpu: loop over periods, vectorised over the simulations
+% The transition matrix of z depends on the (new) value of the endogenous state, so aprime first, then zprime given aprime
+PolicyIndexesKron=gpuArray(PolicyIndexesKron);
+cumsumpi_z_semiendog=gpuArray(cumsumpi_z_semiendog); % [N_z,N_zprime,N_a]
+optaprime=1+(N_d>0); % row of aprime in PolicyIndexesKron: 1 if no d, 2 if d
+N_rows=size(PolicyIndexesKron,1);
+currstate_a=gpuArray(seedpoints(:,1));
+currstate_z=gpuArray(seedpoints(:,2));
+SimPanelKron=nan(simoptions.numbersims,simoptions.simperiods,2,'gpuArray'); % (ii,t,[a,z])
+for tt=1:simoptions.simperiods
+    SimPanelKron(:,tt,1)=currstate_a;
+    SimPanelKron(:,tt,2)=currstate_z;
+    if tt<simoptions.simperiods
+        currstate_a=PolicyIndexesKron(optaprime+N_rows*(currstate_a-1)+N_rows*N_a*(currstate_z-1));
+        currstate_z=min(1+sum(cumsumpi_z_semiendog(currstate_z+N_z*(0:1:N_z-1)+N_z*N_z*(currstate_a-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
     end
 end
 
-if MoveOutputtoGPU==1
-    SimPanel=gpuArray(SimPanel);
+% Convert out of kron
+SimPanelKron=reshape(permute(SimPanelKron,[3,2,1]),[2,simoptions.simperiods*simoptions.numbersims]);
+SimPanel=zeros(l_a+l_z,simoptions.simperiods*simoptions.numbersims,'gpuArray'); % (a,z)
+SimPanel(1:l_a,:)=ind2sub_vec_homemade(n_a,SimPanelKron(1,:)')'; % a
+SimPanel(l_a+1:l_a+l_z,:)=ind2sub_vec_homemade(n_z,SimPanelKron(2,:)')'; % z
+SimPanel=reshape(SimPanel,[l_a+l_z,simoptions.simperiods,simoptions.numbersims]);
+if simoptions.parallel~=2
+    SimPanel=gather(SimPanel); % output is on gpu only when simoptions.parallel=2 (as before)
 end
 
 end
-
-
-

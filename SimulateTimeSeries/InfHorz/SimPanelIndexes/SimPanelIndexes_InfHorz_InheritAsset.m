@@ -1,5 +1,6 @@
 function SimPanel=SimPanelIndexes_InfHorz_InheritAsset(InitialDist,Policy,n_d,n_a,n_z,pi_z, Parameters, simoptions, CondlProbOfSurvival)
-% Input must already be on CPU
+% Input must already be on CPU, output is on cpu
+% The simulation is done on the gpu: loop over periods, vectorised over the simoptions.numbersims simulations
 % Simulates a panel based on PolicyIndexes of 'numbersims' agents of length 'simperiods' beginning from randomly drawn InitialDist.
 %
 % CondlProbOfSurvival is an optional input. Only needed when using: simoptions.exitinpanel=1, there there is exit, either exog, endog or mix of both.
@@ -26,14 +27,14 @@ l_a=length(n_a);
 
 N_z=prod(n_z);
 l_z=length(n_z); % Inheritanceasset, so there must be a z
-cumsumpi_z=cumsum(pi_z,2);
+cumsumpi_z=cumsum(gpuArray(pi_z),2);
 
 N_e=prod(simoptions.n_e);
 if N_e==0
     l_e=0;
 else
     l_e=length(simoptions.n_e);
-    cumsumpi_e=gather(cumsum(simoptions.pi_e,1));
+    cumsumpi_e=cumsum(gpuArray(simoptions.pi_e),1);
 end
 
 cumsumInitialDistVec=cumsum(InitialDist(:))/sum(InitialDist(:)); % Note: by using (:) I can ignore what the original dimensions were
@@ -161,15 +162,28 @@ if N_z>0
         Policy_aprime=reshape(Policy_aprime,[N_a,N_z,N_zprime,N_probs]);
         CumPolicyProbs=reshape(CumPolicyProbs,[N_a,N_z,N_zprime,N_probs]);
 
-        SimPanel=nan(2,simoptions.simperiods,simoptions.numbersims); % (a,z)
-        parfor ii=1:simoptions.numbersims
-            [~,seedpoint]=max(cumsumInitialDistVec>rand(1,1));
-            seedpoint=ind2sub_homemade([N_a,N_z],seedpoint);
-            seedpoint=round(seedpoint); % For some reason seedpoint had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
-
-            SimLifeCycleKron=SimTimeSeriesIndexes_InfHorz_zprime_PolicyProbs_raw(Policy_aprime,CumPolicyProbs,cumsumpi_z, simoptions, seedpoint);
-            SimPanel(:,:,ii)=SimLifeCycleKron;
+        % Get seedpoints from InitialDist
+        [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+        seedpoints=round(ind2sub_vec_homemade([N_a,N_z],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
+        % Simulate: loop over periods, vectorised over the simulations. zprime is drawn first, as the inheritance asset
+        % aprime depends on it.
+        Policy_aprime=gpuArray(Policy_aprime);
+        CumPolicyProbs=gpuArray(CumPolicyProbs);
+        currstate_a=gpuArray(seedpoints(:,1));
+        currstate_z=gpuArray(seedpoints(:,2));
+        SimPanel=nan(simoptions.numbersims,simoptions.simperiods,2,'gpuArray'); % (ii,t,[a,z])
+        for tt=1:simoptions.simperiods
+            SimPanel(:,tt,1)=currstate_a;
+            SimPanel(:,tt,2)=currstate_z;
+            if tt<simoptions.simperiods
+                zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                currstate_ind=currstate_a+N_a*(currstate_z-1)+N_a*N_z*(zprime-1); % index of (a,z,zprime) on [N_a,N_z,N_zprime]
+                probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_z*N_zprime*(0:1:N_probs-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs); % CumPolicyProbs is [N_a,N_z,N_zprime,N_probs]
+                currstate_a=Policy_aprime(currstate_ind+N_a*N_z*N_zprime*(probindex-1));
+                currstate_z=zprime;
+            end
         end
+        SimPanel=gather(permute(SimPanel,[3,2,1])); % [2,simperiods,numbersims]
 
         if simoptions.simpanelindexkron==0 % Convert results out of kron
             SimPanelKron=reshape(SimPanel,[2,simoptions.simperiods*simoptions.numbersims]);
