@@ -74,6 +74,12 @@ function [PricePathTree, UncertainTPathSummary]=UncertainTransitionPath_InfHorz(
 %   the answer, and everything in the summary, is from a standard sweep. UncertainTPathSummary.localsearch reports
 %   the counts.
 %
+% SEMI-EXOGENOUS STATES (vfoptions.n_semiz, semiz_grid, SemiExoStateFn, and the same in simoptions), as in
+%   TransitionPath_InfHorz: the distributions and value fns are then [n_a,n_semiz,n_z]. The parameters of
+%   SemiExoStateFn can be on the ParamPath, so the semi-exogenous transitions can depend on S; the transition out of a
+%   node uses the node's own parameters, so every child of a node starts from the same distribution. Not implemented
+%   with a semi-exogenous state on the tree: local search.
+%
 % Not yet: stockvars, permanent types.
 
 %% Options
@@ -187,6 +193,21 @@ elseif vfoptions.localsearch==1
 end
 if isfield(transpathoptions,'stockvars') && ~isempty(transpathoptions.stockvars)
     error('UncertainTransitionPath_InfHorz: transpathoptions.stockvars is not yet implemented for uncertain transition paths')
+end
+% SEMI-EXOGENOUS STATES, as in TransitionPath_InfHorz (vfoptions and simoptions both need n_semiz, semiz_grid and
+% SemiExoStateFn; the parameters of SemiExoStateFn can be on the ParamPath, and so can depend on S). Local search with
+% it is refused above.
+if ~isfield(vfoptions,'n_semiz')
+    vfoptions.n_semiz=0;
+end
+if ~isfield(simoptions,'n_semiz')
+    simoptions.n_semiz=0;
+end
+if prod(vfoptions.n_semiz)>0
+    if prod(simoptions.n_semiz)==0
+        error('UncertainTransitionPath_InfHorz: vfoptions.n_semiz is set, so simoptions needs the semi-exogenous state too (simoptions.n_semiz, semiz_grid and SemiExoStateFn)')
+    end
+    simoptions.d_grid=d_grid; % the semi-exogenous agent dist and AggVars read d_grid from simoptions
 end
 GEeqnNames=fieldnames(GeneralEqmEqns_Transition);
 nGEeqns=length(GEeqnNames);

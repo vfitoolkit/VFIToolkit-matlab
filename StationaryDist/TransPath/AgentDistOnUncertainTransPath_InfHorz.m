@@ -10,6 +10,10 @@ function AgentDistPathTree=AgentDistOnUncertainTransPath_InfHorz(AgentDist_initi
 %
 % AgentDistPathTree is the same shape as the output of AgentDistOnTransPath_InfHorz, with the last dimension being
 % the nodes of the tree instead of the periods.
+%
+% Semi-exogenous states are given in simoptions (n_semiz, semiz_grid, SemiExoStateFn, d_grid), as for
+% AgentDistOnTransPath_InfHorz; the distribution is then [n_a,n_semiz,n_z]. The semi-exogenous transition out of a node
+% uses the node's own parameters (it is chosen there), so every child of a node starts from the same distribution.
 
 if ~exist('transpathoptions','var')
     transpathoptions=struct();

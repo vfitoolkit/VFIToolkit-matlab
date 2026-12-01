@@ -22,6 +22,10 @@ function [VPathTree,PolicyPathTree,aprimeReferenceTree,lsdiag]=ValueFnOnUncertai
 % Outputs are the same shape as those of ValueFnOnTransPath_InfHorz, with the last dimension being the nodes of the
 % tree instead of the periods: e.g. VPathTree is [n_a,n_z,nNodes]. The value fn of history h in period t is
 % VPathTree(:,:,Tree.histories(h,t)), where Tree=UncertainTransPathTree(T,T1,T2,pi_S,S_initial).
+%
+% Semi-exogenous states (vfoptions.n_semiz, semiz_grid, SemiExoStateFn), as for ValueFnOnTransPath_InfHorz: VPathTree
+% is then [n_a,n_semiz,n_z,nNodes]. At a branching node the semi-exogenous transition is the node's, and the expectation
+% over the children is of the children's [n_a,n_semiz,n_z] value fns. Local search is not implemented with them.
 
 if ~exist('transpathoptions','var')
     transpathoptions=struct();
