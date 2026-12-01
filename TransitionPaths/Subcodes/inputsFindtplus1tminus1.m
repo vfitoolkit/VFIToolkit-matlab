@@ -38,6 +38,13 @@ elseif ~isempty(Names_i)
     end
 end
 
+%% Outputs of transpathoptions.CustomModelStats (FHorz transition paths) can be used with _tminus1 exactly as AggVars are
+% (they are put into Parameters each period, just after the AggVars). Their names are only known once the fn has been
+% run, so the user lists them in transpathoptions.CustomModelStatsNames.
+if isfield(transpathoptions,'CustomModelStatsNames')
+    AggVarNames=[AggVarNames(:); transpathoptions.CustomModelStatsNames(:)];
+end
+
 %% Get all the input names for GeneralEqmEqns [these are where we might find _tplus1, _tminus1 being used]
 GEeqnNames=fieldnames(GeneralEqmEqns);
 for gg=1:length(GEeqnNames)

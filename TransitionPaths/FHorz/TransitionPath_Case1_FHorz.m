@@ -36,6 +36,7 @@ if exist('transpathoptions','var')==0
     transpathoptions.graphGEcondns=0;  % 1: creates a graph of the 'current' general eqm conditions which updates each iteration.
     transpathoptions.historyofpricepath=0;
     transpathoptions.stockvars={}; % 'stockvars' are prices where you write '_tminus1' and it should cumulate (to there will be a general eqm eqn that relates the _tminus1 to the t for a price in PricePath)
+    transpathoptions.GE_by_age={}; % names of general eqm eqns that depend on age: each is paired with an N_j-by-T price, and returns N_j conditions per period
     % Update rule options
     transpathoptions.oldpathweight=0.9; % default =0.9
     transpathoptions.weightscheme=1; % default =1
@@ -153,6 +154,9 @@ else
     end
     if ~isfield(transpathoptions,'stockvars')
         transpathoptions.stockvars={}; % 'stockvars' are prices where you write '_tminus1' and it should cumulate (to there will be a general eqm eqn that relates the _tminus1 to the t for a price in PricePath)
+    end
+    if ~isfield(transpathoptions,'GE_by_age')
+        transpathoptions.GE_by_age={}; % names of general eqm eqns that depend on age: each is paired with an N_j-by-T price, and returns N_j conditions per period
     end
     % Update rule options
     if ~isfield(transpathoptions,'oldpathweight')
@@ -348,6 +352,52 @@ if strcmp(vfoptions.exoticpreferences,'QuasiHyperbolic')
     if prod(vfoptions.n_semiz)>0
         error('Quasi-hyperbolic discounting together with a semi-exogenous state is not yet implemented on a transition path (email me if you want this)')
     end
+end
+
+%% CustomModelStats
+% transpathoptions.CustomModelStats is a fn, with the same inputs as heteroagentoptions.CustomModelStats in stationary
+% general eqm, so the same fn can be used for both:
+%     CustomStats=CustomModelStats(V,Policy,AgentDist,Parameters,FnsToEvaluate,n_d,n_a,n_z,N_j,d_grid,a_grid,z_gridvals_J,pi_z_J,transpathoptions,vfoptions,simoptions)
+% It is evaluated once per period, after the AggVars, and every field of CustomStats is put into Parameters, so the
+% intermediateEqns and GeneralEqmEqns can use them (and GE_by_age eqns can use one that is 1-by-N_j). V, Policy and
+% AgentDist are that period's, in the standard shapes (AgentDist includes the age weights, as StationaryDist does).
+% As in stationary general eqm, transpathoptions.CustomModelStats_usergrids
+%    =0 (default): z_gridvals_J and pi_z_J are the internal joint-grid forms, [N_z,l_z,N_j] and [N_z,N_z,N_j-1], of that
+%        period (as in stationary general eqm, pi_z_J has no final-age slice: slice j is the transition from age j to j+1)
+%    =1: they are exactly the z_grid and pi_z the user input (grids that change over the path can be rebuilt from
+%        Parameters, which holds that period's prices and ParamPath)
+% vfoptions and simoptions are exactly what the user input.
+% transpathoptions.CustomModelStatsNames (optional) lists the names of the fields of CustomStats, which is needed to
+% use them with _tminus1 (they then work exactly as AggVars do with _tminus1, including transpathoptions.initialvalues)
+transpathoptions.useCustomModelStats=0; % internal
+if isfield(transpathoptions,'CustomModelStats')
+    transpathoptions.useCustomModelStats=1;
+    if transpathoptions.GEnewprice==1
+        error('transpathoptions.CustomModelStats cannot be used with transpathoptions.GEnewprice=1 (quasi-Newton), as its Jacobians evaluate the general eqm eqns without it. Use GEnewprice=2 (Anderson acceleration) or =3 (the shooting algorithm)')
+    end
+    if vfoptions.experienceasset>=1 || vfoptions.experienceassetz>=1
+        error('transpathoptions.CustomModelStats is not yet implemented with an experience asset on a transition path (email me if you want this)')
+    end
+    if strcmp(vfoptions.exoticpreferences,'QuasiHyperbolic')
+        error('transpathoptions.CustomModelStats is not yet implemented with quasi-hyperbolic discounting on a transition path (email me if you want this)')
+    end
+    if ~isfield(transpathoptions,'CustomModelStats_usergrids')
+        transpathoptions.CustomModelStats_usergrids=0; % =0: pass internal z_gridvals_J & pi_z_J of the period; =1: pass exactly the z_grid & pi_z the user input
+    end
+    % Stash the inputs that are passed to CustomModelStats, so that user gets exactly what they input, not any internally reworked things
+    % (with CustomModelStats_usergrids=0 the internal z_gridvals_J and pi_z_J are added when the shocks are set up, below)
+    transpathoptions.CustomModelStatsInputs.FnsToEvaluate=FnsToEvaluate;
+    transpathoptions.CustomModelStatsInputs.n_d=n_d;
+    transpathoptions.CustomModelStatsInputs.n_a=n_a;
+    transpathoptions.CustomModelStatsInputs.n_z=n_z;
+    transpathoptions.CustomModelStatsInputs.d_grid=d_grid;
+    transpathoptions.CustomModelStatsInputs.a_grid=a_grid;
+    transpathoptions.CustomModelStatsInputs.z_grid=z_grid;
+    transpathoptions.CustomModelStatsInputs.pi_z=pi_z;
+    transpathoptions.CustomModelStatsInputs.vfoptions=vfoptions;
+    transpathoptions.CustomModelStatsInputs.simoptions=simoptions;
+elseif isfield(transpathoptions,'CustomModelStatsNames')
+    error('transpathoptions.CustomModelStatsNames is only for use with transpathoptions.CustomModelStats')
 end
 
 %% Epstein-Zin preferences
@@ -708,6 +758,14 @@ if transpathoptions.fullsweepslowOLG==1
     simoptionsslowOLG=simoptions;
     simoptionsslowOLG.fastOLG=0;
 end
+if transpathoptions.useCustomModelStats==1 && transpathoptions.CustomModelStats_usergrids==0
+    % CustomModelStats is given z in the standard joint-grid form, which is the slowOLG one, whatever the fastOLG of
+    % the path. Copies taken BEFORE the setup, for the same reason as for fastOLG=2 just above.
+    transpathoptionsCMS=transpathoptions;
+    transpathoptionsCMS.fastOLG=0;
+    simoptionsCMS=simoptions;
+    simoptionsCMS.fastOLG=0;
+end
 [z_gridvals_J, pi_z_J, pi_z_J_sim, e_gridvals_J, pi_e_J, pi_e_J_sim, ze_gridvals_J_fastOLG, transpathoptions, simoptions]=ExogShockSetup_FHorz_TPath(n_z,z_grid,pi_z,N_a,N_j,T,Parameters,PricePathNames,ParamPath,ParamPathNames,ParamPathSizeVec,transpathoptions,simoptions,4);
 if transpathoptions.fullsweepslowOLG==1
     [transpathoptions.fullsweep.z_gridvals_J, transpathoptions.fullsweep.pi_z_J, ~, transpathoptions.fullsweep.e_gridvals_J, transpathoptions.fullsweep.pi_e_J, ~, ~, transpathoptionsslowOLG]=ExogShockSetup_FHorz_TPath(n_z,z_grid,pi_z,N_a,N_j,T,Parameters,PricePathNames,ParamPath,ParamPathNames,ParamPathSizeVec,transpathoptionsslowOLG,simoptionsslowOLG,3);
@@ -720,6 +778,15 @@ if transpathoptions.fullsweepslowOLG==1
         transpathoptions.fullsweep.pi_e_J_T=transpathoptionsslowOLG.pi_e_J_T;
     end
     clear transpathoptionsslowOLG simoptionsslowOLG
+end
+if transpathoptions.useCustomModelStats==1 && transpathoptions.CustomModelStats_usergrids==0
+    % z_gridvals_J [N_z,l_z,N_j] and pi_z_J [N_z,N_z,N_j-1] for CustomModelStats, and their paths [...,T] when z varies over the path
+    [transpathoptions.CustomModelStatsInputs.z_gridvals_J, transpathoptions.CustomModelStatsInputs.pi_z_J, ~, ~, ~, ~, ~, transpathoptionsCMS]=ExogShockSetup_FHorz_TPath(n_z,z_grid,pi_z,N_a,N_j,T,Parameters,PricePathNames,ParamPath,ParamPathNames,ParamPathSizeVec,transpathoptionsCMS,simoptionsCMS,3);
+    if transpathoptions.zpathtrivial==0
+        transpathoptions.CustomModelStatsInputs.z_gridvals_J_T=transpathoptionsCMS.z_gridvals_J_T;
+        transpathoptions.CustomModelStatsInputs.pi_z_J_T=transpathoptionsCMS.pi_z_J_T;
+    end
+    clear transpathoptionsCMS simoptionsCMS
 end
 % Convert z and e to age-dependent joint-grids and transition matrix
 % output: z_gridvals_J, pi_z_J, e_gridvals_J, pi_e_J, transpathoptions,vfoptions,simoptions
@@ -871,75 +938,97 @@ end
 
 %% Get the age weights, check if they depend on path, and make sure they are the right shape
 % It is assumed there is only one Age Weight Parameter (name))
-try
-    AgeWeights=gpuArray(Parameters.(AgeWeightsParamNames{1}));
-catch
-    error(['Failed to find parameter ', AgeWeightsParamNames{1}])
+% The age weights can be a price (an N_j-by-T PricePath, solved for along with the other prices, e.g. a population
+% that depends on fertility). Then they change with every iteration, so there is no AgeWeights_T: singlepathiter
+% builds each period's age weights from that period's price, in the shape AgentDist needs, just before the AggVars.
+% transpathoptions.endogenousageweights and transpathoptions.ageweightsname are internal only.
+transpathoptions.endogenousageweights=0;
+transpathoptions.ageweightsname=AgeWeightsParamNames{1};
+if any(strcmp(PricePathNames,AgeWeightsParamNames{1}))
+    transpathoptions.endogenousageweights=1;
+    [~,kk]=max(strcmp(PricePathNames,AgeWeightsParamNames{1}));
+    if PricePathSizeVec(2,kk)-PricePathSizeVec(1,kk)+1~=N_j
+        error('The age weights, %s, are in PricePath, so they must be N_j-by-T',AgeWeightsParamNames{1})
+    end
+    if any(strcmp(ParamPathNames,AgeWeightsParamNames{1}))
+        error('The age weights, %s, are in both PricePath and ParamPath; they can only be in one of them',AgeWeightsParamNames{1})
+    end
 end
-% If the AgeWeights do not vary over the transition, then we will just set them up now.
-transpathoptions.ageweightstrivial=1;
-if all(size(AgeWeights)==[N_j,1])
-    % Does not depend on transition path period
-elseif all(size(AgeWeights)==[1,N_j])
-    % Does not depend on transition path period
-    % Make AgeWeights a column vector
-    AgeWeights=AgeWeights';
-end
-AgeWeights_T=repelem(AgeWeights,1,T); % N_j-by-T
-% Check ParamPath to see if the AgeWeights vary over the transition
-temp=strcmp(ParamPathNames,AgeWeightsParamNames{1});
-if any(temp)
+if transpathoptions.endogenousageweights==0
+    try
+        AgeWeights=gpuArray(Parameters.(AgeWeightsParamNames{1}));
+    catch
+        error(['Failed to find parameter ', AgeWeightsParamNames{1}])
+    end
+    % If the AgeWeights do not vary over the transition, then we will just set them up now.
+    transpathoptions.ageweightstrivial=1;
+    if all(size(AgeWeights)==[N_j,1])
+        % Does not depend on transition path period
+    elseif all(size(AgeWeights)==[1,N_j])
+        % Does not depend on transition path period
+        % Make AgeWeights a column vector
+        AgeWeights=AgeWeights';
+    end
+    AgeWeights_T=repelem(AgeWeights,1,T); % N_j-by-T
+    % Check ParamPath to see if the AgeWeights vary over the transition
+    temp=strcmp(ParamPathNames,AgeWeightsParamNames{1});
+    if any(temp)
+        transpathoptions.ageweightstrivial=0; % AgeWeights vary over the transition
+        [~,kk]=max(temp); % Get index for the AgeWeightsParamNames{1} in ParamPathNames
+        % Create AgeWeights_T
+        AgeWeights_T=ParamPath(:,ParamPathSizeVec(1,kk):ParamPathSizeVec(2,kk))'; % N_j-by-T
+    end
+    AgeWeights_path1=AgeWeights_T(:,1); % period 1 of the age weights, kept for the check against the initial agent distribution (AgeWeights_T is reshaped below)
+
+
+    % Turn AgeWeights_T into appropriate size so that we can always just do AgentDist.*AgeWeights
+    % Currently it is N_j-by-T
+    if N_semiz==0
+        if simoptions.fastOLG==0
+            if N_e==0
+                if N_z==0
+                    AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a,1,1); % [N_a,N_j,T]
+                else
+                    AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a*N_z,1,1); % [N_a*N_z,N_j,T]
+                end
+            else % N_e>0
+                if N_z==0
+                    AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a*N_e,1,1); % [N_a*N_e,N_j,T]
+                else
+                    AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a*N_z*N_e,1,1); % [N_a*N_z*N_e,N_j,T]
+                end
+            end
+        elseif simoptions.fastOLG==1
+            if N_e==0
+                if N_z==0
+                    AgeWeights_T=repelem(AgeWeights_T,N_a,1); % [N_a*N_j,T]
+                else
+                    AgeWeights_T=repmat(repelem(AgeWeights_T,N_a,1),N_z,1); % [N_a*N_j*N_z,T]
+                end
+            else % N_e>0
+                if N_z==0
+                    AgeWeights_T=repelem(reshape(AgeWeights_T,[N_j,1,T]),N_a,N_e); % [N_a*N_j,N_e,T]
+                else
+                    AgeWeights_T=repmat(repelem(reshape(AgeWeights_T,[N_j,1,T]),N_a,1),N_z,N_e); % [N_a*N_j*N_z,N_e,T]
+                end
+            end
+        end
+    else % semiz: dist carries the composite bothze=(semiz,z,e); shaped as without semiz, with bothz=(semiz,z) in place of z
+        if simoptions.fastOLG==0
+            AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a*N_bothze,1,1); % [N_a*N_bothze,N_j,T]
+        elseif simoptions.fastOLG==1
+            % fastOLG dist is (a,j,bothz) with e trailing, the same as without semiz but with bothz=(semiz,z) in place of z
+            if N_e==0
+                AgeWeights_T=repmat(repelem(AgeWeights_T,N_a,1),N_bothz,1); % [N_a*N_j*N_bothz,T]
+            else % N_e>0
+                AgeWeights_T=repmat(repelem(reshape(AgeWeights_T,[N_j,1,T]),N_a,1),N_bothz,N_e); % [N_a*N_j*N_bothz,N_e,T]
+            end
+        end
+    end
+else % endogenousageweights==1, the age weights are a price
     transpathoptions.ageweightstrivial=0; % AgeWeights vary over the transition
-    [~,kk]=max(temp); % Get index for the AgeWeightsParamNames{1} in ParamPathNames
-    % Create AgeWeights_T
-    AgeWeights_T=ParamPath(:,ParamPathSizeVec(1,kk):ParamPathSizeVec(2,kk))'; % N_j-by-T
-end
-AgeWeights_path1=AgeWeights_T(:,1); % period 1 of the age weights, kept for the check against the initial agent distribution (AgeWeights_T is reshaped below)
-
-
-% Turn AgeWeights_T into appropriate size so that we can always just do AgentDist.*AgeWeights
-% Currently it is N_j-by-T
-if N_semiz==0
-    if simoptions.fastOLG==0
-        if N_e==0
-            if N_z==0
-                AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a,1,1); % [N_a,N_j,T]
-            else
-                AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a*N_z,1,1); % [N_a*N_z,N_j,T]
-            end
-        else % N_e>0
-            if N_z==0
-                AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a*N_e,1,1); % [N_a*N_e,N_j,T]
-            else
-                AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a*N_z*N_e,1,1); % [N_a*N_z*N_e,N_j,T]
-            end
-        end
-    elseif simoptions.fastOLG==1
-        if N_e==0
-            if N_z==0
-                AgeWeights_T=repelem(AgeWeights_T,N_a,1); % [N_a*N_j,T]
-            else
-                AgeWeights_T=repmat(repelem(AgeWeights_T,N_a,1),N_z,1); % [N_a*N_j*N_z,T]
-            end
-        else % N_e>0
-            if N_z==0
-                AgeWeights_T=repelem(reshape(AgeWeights_T,[N_j,1,T]),N_a,N_e); % [N_a*N_j,N_e,T]
-            else
-                AgeWeights_T=repmat(repelem(reshape(AgeWeights_T,[N_j,1,T]),N_a,1),N_z,N_e); % [N_a*N_j*N_z,N_e,T]
-            end
-        end
-    end
-else % semiz: dist carries the composite bothze=(semiz,z,e); shaped as without semiz, with bothz=(semiz,z) in place of z
-    if simoptions.fastOLG==0
-        AgeWeights_T=repelem(shiftdim(AgeWeights_T,-1),N_a*N_bothze,1,1); % [N_a*N_bothze,N_j,T]
-    elseif simoptions.fastOLG==1
-        % fastOLG dist is (a,j,bothz) with e trailing, the same as without semiz but with bothz=(semiz,z) in place of z
-        if N_e==0
-            AgeWeights_T=repmat(repelem(AgeWeights_T,N_a,1),N_bothz,1); % [N_a*N_j*N_bothz,T]
-        else % N_e>0
-            AgeWeights_T=repmat(repelem(reshape(AgeWeights_T,[N_j,1,T]),N_a,1),N_bothz,N_e); % [N_a*N_j*N_bothz,N_e,T]
-        end
-    end
+    AgeWeights_T=[]; % not used, singlepathiter builds each period's age weights from the price
+    AgeWeights_path1=reshape(PricePath0(1,PricePathSizeVec(1,kk):PricePathSizeVec(2,kk)),[N_j,1]); % period 1 of the age weights, kept for the check against the initial agent distribution
 end
 
 
@@ -1197,8 +1286,60 @@ if isfield(transpathoptions,'intermediateEqns')
 end
 
 
+%% General eqm eqns that depend on age (transpathoptions.GE_by_age)
+% A GE_by_age eqn is evaluated once per period with every input passed whole (scalar, or a 1-by-N_j row), and
+% returns N_j conditions, one for each column of its N_j-by-T price. So GEcondnPath has one column for each
+% ordinary eqn and N_j columns for each GE_by_age eqn, in eqn order.
+% Reformat transpathoptions.GE_by_age from cell of names into vector of 1s and 0s
+temp=transpathoptions.GE_by_age;
+transpathoptions.GE_by_age=zeros(1,nGeneralEqmEqns); % 1 indicates that this general eqm condition depends on age
+for gg1=1:length(temp)
+    if ~any(strcmp(temp{gg1},GEeqnNames))
+        error('transpathoptions.GE_by_age contains %s, which is not one of the GeneralEqmEqns',temp{gg1})
+    end
+    transpathoptions.GE_by_age(strcmp(temp{gg1},GEeqnNames))=1;
+end
+if transpathoptions.GEnewprice==1
+    if any(transpathoptions.GE_by_age==1)
+        error('transpathoptions.GE_by_age cannot be used with transpathoptions.GEnewprice=1 (quasi-Newton). Use GEnewprice=2 (Anderson acceleration) or =3 (the shooting algorithm)')
+    end
+    for pp=1:length(PricePathNames)
+        if PricePathSizeVec(2,pp)-PricePathSizeVec(1,pp)+1==N_j && N_j>1
+            error('PricePath.%s is N_j-by-T, which needs a general eqm eqn in transpathoptions.GE_by_age, and that cannot be used with transpathoptions.GEnewprice=1 (quasi-Newton). Use GEnewprice=2 or 3',PricePathNames{pp})
+        end
+    end
+elseif any(transpathoptions.GE_by_age==1) || any(PricePathSizeVec(2,:)-PricePathSizeVec(1,:)+1>1)
+    % Each GE_by_age eqn must be paired (in howtoupdate) with an N_j-by-T price, and each N_j-by-T price with a GE_by_age eqn
+    if transpathoptions.GEnewprice==2
+        temp=transpathoptions.GEnewprice2.howtoupdate;
+    else
+        temp=transpathoptions.GEnewprice3.howtoupdate;
+    end
+    for gg=1:nGeneralEqmEqns
+        for jj=1:size(temp,1)
+            if strcmp(temp{jj,1},GEeqnNames{gg})
+                for pp=1:length(PricePathNames)
+                    if strcmp(temp{jj,2},PricePathNames{pp})
+                        if transpathoptions.GE_by_age(gg)==1 && PricePathSizeVec(2,pp)-PricePathSizeVec(1,pp)+1~=N_j
+                            error('General eqm eqn %s is in transpathoptions.GE_by_age, but the price it updates (in howtoupdate), %s, is not N_j-by-T',GEeqnNames{gg},PricePathNames{pp})
+                        elseif transpathoptions.GE_by_age(gg)==0 && PricePathSizeVec(2,pp)-PricePathSizeVec(1,pp)+1~=1
+                            error('The price %s is N_j-by-T, so the general eqm eqn that updates it (in howtoupdate), %s, must be in transpathoptions.GE_by_age',PricePathNames{pp},GEeqnNames{gg})
+                        end
+                    end
+                end
+            end
+        end
+    end
+end
+% transpathoptions.multiGEweights is one weight per general eqm eqn. A GE_by_age eqn occupies N_j consecutive
+% columns of GEcondnPath, in eqn order, so duplicate its weight N_j times to line the two up.
+if any(transpathoptions.GE_by_age==1)
+    transpathoptions.multiGEweights=repelem(transpathoptions.multiGEweights,1+(N_j-1)*(transpathoptions.GE_by_age==1));
+end
+
+
 %% If using a shooting algorithm, set that up
-transpathoptions=setupGEnewprice3_shooting(transpathoptions,GeneralEqmEqns,PricePathNames);
+transpathoptions=setupGEnewprice3_shooting(transpathoptions,GeneralEqmEqns,PricePathNames,N_j,PricePathSizeVec); % N_j goes in the N_i input, it is only used by GE_by_age
 
 
 %% Check if using _tminus1 and/or _tplus1 variables.
@@ -1292,11 +1433,19 @@ else
 end
 
 % Switch the solution into structure for output.
+% A price that depends on age is N_j-by-T, and a GE_by_age eqn is N_j-by-(T-1)
 for pp=1:length(PricePathNames)
-    PricePathStruct.(PricePathNames{pp})=PricePath(:,pp)';
+    PricePathStruct.(PricePathNames{pp})=PricePath(:,PricePathSizeVec(1,pp):PricePathSizeVec(2,pp))';
 end
+gg_c=0;
 for gg=1:length(GEeqnNames)
-    GEcondnPath.(GEeqnNames{gg})=GEcondnPathmatrix(:,gg)';
+    if transpathoptions.GE_by_age(gg)==0
+        gg_c=gg_c+1;
+        GEcondnPath.(GEeqnNames{gg})=GEcondnPathmatrix(:,gg_c)';
+    else
+        GEcondnPath.(GEeqnNames{gg})=GEcondnPathmatrix(:,gg_c+1:gg_c+N_j)';
+        gg_c=gg_c+N_j;
+    end
 end
 
 if nargout==1

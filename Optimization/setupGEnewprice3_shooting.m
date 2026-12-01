@@ -9,6 +9,8 @@ function options=setupGEnewprice3_shooting(options,GeneralEqmEqns,PriceParamName
 %
 % N_i is an optional input, only needed for models with permanent types
 % PricePathSizeVec is an optional input, only needed for models with permanent types
+% FHorz transition paths with general eqm eqns that depend on age (options.GE_by_age, a vector of 1s and 0s) input N_j
+% in place of N_i, and PricePathSizeVec
 
 % Note: order of rows in the output options.GEnewprice3.howtoupdate will
 % follow the order of PriceParamNames, as it will be used to update the
@@ -94,7 +96,95 @@ options.GEnewprice3.howtoupdate(:,6)=num2cell(options.GEnewprice3.additionalfact
 options.GEnewprice3.howtoupdate(:,7)=num2cell(options.GEnewprice3.additionalfactor(:,3)); % t2_add
 
 %%
-if ~isfield(options,'GEptype') % For models without permanent type
+if isfield(options,'GE_by_age') && any(options.GE_by_age==1) % FHorz transition path with general eqm eqns that depend on age
+    N_j=N_i; % the input N_i holds N_j here
+    nGeneralEqmEqns_acrossages=sum(options.GE_by_age==0)+N_j*sum(options.GE_by_age==1);
+
+    % Which prices depend on age: those updated by a GE_by_age eqn (the top-level command checked that these, and only these, are N_j-by-T)
+    options.Priceage=zeros(length(PriceParamNames),1);
+    for gg=1:nGeneralEqmEqns
+        if options.GE_by_age(gg)==1
+            for gg2=1:size(options.GEnewprice3.howtoupdate,1)
+                if strcmp(options.GEnewprice3.howtoupdate{gg2,1},GEeqnNames{gg})
+                    pricename_gg=options.GEnewprice3.howtoupdate{gg2,2};
+                end
+            end
+            for pp=1:length(PriceParamNames)
+                if strcmp(pricename_gg,PriceParamNames{pp})
+                    options.Priceage(pp)=1; % this price depends on age
+                end
+            end
+        end
+    end
+
+    % One row of howtoupdate for each column of the price path (so N_j rows for a price that depends on age)
+    temp=options.GEnewprice3.howtoupdate;
+    pp_c=0;
+    for pp=1:length(PriceParamNames)
+        for jj=1:size(temp,1)
+            if strcmp(temp{jj,2},PriceParamNames{pp}) % Names match
+                for jjage=1:(1+options.Priceage(pp)*(N_j-1)) % Note: 1 or N_j
+                    pp_c=pp_c+1;
+                    options.GEnewprice3.howtoupdate{pp_c,1}=temp{jj,1};
+                    options.GEnewprice3.howtoupdate{pp_c,2}=temp{jj,2};
+                    options.GEnewprice3.howtoupdate{pp_c,3}=temp{jj,3};
+                    options.GEnewprice3.howtoupdate{pp_c,4}=temp{jj,4};
+                    options.GEnewprice3.howtoupdate{pp_c,5}=temp{jj,5};
+                    options.GEnewprice3.howtoupdate{pp_c,6}=temp{jj,6};
+                    options.GEnewprice3.howtoupdate{pp_c,7}=temp{jj,7};
+                end
+            end
+        end
+    end
+    if pp_c~=nGeneralEqmEqns_acrossages
+        error('options.GEnewprice3.howtoupdate does not fit with GeneralEqmEqns (different number of conditions, counting N_j for each eqn in GE_by_age) \n')
+    end
+
+    options.GEnewprice3.add=[options.GEnewprice3.howtoupdate{:,3}];
+    options.GEnewprice3.factor=[options.GEnewprice3.howtoupdate{:,4}];
+    options.GEnewprice3.f_add=[options.GEnewprice3.howtoupdate{:,5}];
+    options.GEnewprice3.t1_add=[options.GEnewprice3.howtoupdate{:,6}];
+    options.GEnewprice3.t2_add=[options.GEnewprice3.howtoupdate{:,7}];
+    options.GEnewprice3.keepold=ones(size(options.GEnewprice3.factor));
+    tempweight=options.oldpathweight;
+    options.oldpathweight=zeros(size(options.GEnewprice3.factor));
+    for ii=1:length(options.GEnewprice3.factor)
+        if options.GEnewprice3.factor(ii)==Inf
+            if options.GEnewprice3.f_add(ii)~=1
+                error('options.GEnewprice3.howtoupdate row %i: factor (column 4) is Inf, so the price is replaced outright rather than stepped toward, and there is no step for f_add (column 5) to scale. Leave f_add at 1 on this row.',ii)
+            end
+            options.GEnewprice3.factor(ii)=1;
+            options.GEnewprice3.keepold(ii)=0;
+            options.oldpathweight(ii)=tempweight;
+        end
+    end
+
+    % permute(c) is the column of GEcondnPath that updates column c of the price path. GEcondnPath has one column
+    % for each ordinary eqn and N_j for each GE_by_age eqn, in eqn order; the price path has one column for each
+    % scalar price and N_j for each price that depends on age, in price order.
+    options.GEnewprice3.permute=zeros(nGeneralEqmEqns_acrossages,1);
+    gg_c=1;
+    for gg=1:nGeneralEqmEqns
+        for jj=1:size(options.GEnewprice3.howtoupdate,1)
+            if strcmp(options.GEnewprice3.howtoupdate{jj,1},GEeqnNames{gg})
+                pricename_gg = options.GEnewprice3.howtoupdate{jj,2};
+                break % avoid that for age eqns it re-overwrites pricename_gg N_j times with the same value
+            end
+        end
+        for pp=1:length(PriceParamNames)
+            if strcmp(PriceParamNames{pp},pricename_gg)
+                if options.GE_by_age(gg)==0
+                    options.GEnewprice3.permute(PricePathSizeVec(1,pp)) = gg_c;
+                    gg_c=gg_c+1;
+                else
+                    options.GEnewprice3.permute(PricePathSizeVec(1,pp):PricePathSizeVec(2,pp)) = gg_c + (0:1:N_j-1);
+                    gg_c=gg_c+N_j;
+                end
+            end
+        end
+    end
+
+elseif ~isfield(options,'GEptype') % For models without permanent type
 
     % Need to make sure that order of rows in options.GEnewprice3.howtoupdate
     % Is same as order of PriceParamNames

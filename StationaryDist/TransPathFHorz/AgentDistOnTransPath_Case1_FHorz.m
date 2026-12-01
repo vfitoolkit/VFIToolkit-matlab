@@ -1,5 +1,5 @@
 function AgentDistPath=AgentDistOnTransPath_Case1_FHorz(AgentDist_initial, jequaloneDist, PricePath, ParamPath, PolicyPath, AgeWeightsParamNames,n_d,n_a,n_z,N_j,pi_z, T,Parameters, transpathoptions, simoptions)
-% Note: PricePath is not used, it is just there for legacy compatibility
+% Note: PricePath also gives the age weights, when they are a price (N_j-by-T PricePath)
 % jequalOneDist can be a jequalOneDistPath
 
 %% Check which transpathoptions have been used, set all others to defaults
@@ -146,6 +146,15 @@ if any(temp)
     [~,kk]=max(temp); % Get index for the AgeWeightsParamNames{1} in ParamPathNames
     % Create AgeWeights_T
     AgeWeights_T=ParamPath(:,ParamPathSizeVec(1,kk):ParamPathSizeVec(2,kk))'; % N_j-by-T
+end
+% Check PricePath too: the age weights can be a price (TransitionPath_Case1_FHorz solves for them along with the
+% other prices). Here the path is given, so they are used exactly as if they were on the ParamPath.
+temp=strcmp(PricePathNames,AgeWeightsParamNames{1});
+if any(temp)
+    transpathoptions.ageweightstrivial=0; % AgeWeights vary over the transition
+    [~,kk]=max(temp); % Get index for the AgeWeightsParamNames{1} in PricePathNames
+    % Create AgeWeights_T
+    AgeWeights_T=PricePath(:,PricePathSizeVec(1,kk):PricePathSizeVec(2,kk))'; % N_j-by-T
 end
 AgeWeights_path1=AgeWeights_T(:,1); % period 1 of the age weights, kept for the check against the initial agent distribution (AgeWeights_T is reshaped below)
 

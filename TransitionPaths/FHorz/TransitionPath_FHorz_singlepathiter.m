@@ -27,7 +27,20 @@ end
 PricePathNew=zeros(size(PricePathOld),'gpuArray');
 PricePathNew(T,:)=PricePathOld(T,:);
 AggVarsPath=zeros(T-1,length(AggVarNames),'gpuArray'); % Note: does not include the final AggVars
-GEcondnPath=zeros(T-1,length(GeneralEqmEqnsCell),'gpuArray');
+% A general eqm eqn that depends on age (transpathoptions.GE_by_age) is N_j conditions, so occupies N_j consecutive
+% columns of GEcondnPath, in eqn order
+if ~isfield(transpathoptions,'GE_by_age')
+    transpathoptions.GE_by_age=zeros(1,length(GeneralEqmEqnsCell));
+end
+% transpathoptions.endogenousageweights=1 when the age weights are a price (internal only, set by TransitionPath_Case1_FHorz)
+if ~isfield(transpathoptions,'endogenousageweights')
+    transpathoptions.endogenousageweights=0;
+end
+% transpathoptions.useCustomModelStats=1 when there is a transpathoptions.CustomModelStats (internal only, set by TransitionPath_Case1_FHorz)
+if ~isfield(transpathoptions,'useCustomModelStats')
+    transpathoptions.useCustomModelStats=0;
+end
+GEcondnPath=zeros(T-1,sum(1+(N_j-1)*(transpathoptions.GE_by_age==1)),'gpuArray');
 
 %%
 % interpret jequalOneDist input
@@ -42,14 +55,15 @@ end
 % PolicyIndexesPath. Only the triangular Jacobian build does that: it solves the backward pass for
 % the periods a perturbed price can reach and reuses the baseline solve for the rest.
 lsdiag=[]; % Step1 sets it (both the standard and the SemiExo one); this covers the skip path
+VPath=[]; % Step1 fills it when transpathoptions.useCustomModelStats=1, [N_a*N_semiz*N_z*N_e*N_j,T] in the standard (a,semiz,z,e,j) order
 if ~isfield(transpathoptions,'skipStep1ValueFnIter')
     transpathoptions.skipStep1ValueFnIter=0;
 end
 if transpathoptions.skipStep1ValueFnIter==0
     if N_semiz==0
-        [~,PolicyIndexesPath,aprimeReferencePath,lsdiag]=TransitionPath_FHorz_substeps_Step1_ValueFnIter(T,PolicyIndexesPath,aprimeReferencePath,V_final,Parameters,PricePathOld,ParamPath,PricePathSizeVec,ParamPathSizeVec,PricePathNames,ParamPathNames,n_d,n_a,n_z,n_e,N_j,N_z,N_e,d_gridvals, a_grid, z_gridvals_J,e_gridvals_J,pi_z_J,pi_e_J,ReturnFn,DiscountFactorParamNames, ReturnFnParamNames, transpathoptions,vfoptions);
+        [VPath,PolicyIndexesPath,aprimeReferencePath,lsdiag]=TransitionPath_FHorz_substeps_Step1_ValueFnIter(T,PolicyIndexesPath,aprimeReferencePath,V_final,Parameters,PricePathOld,ParamPath,PricePathSizeVec,ParamPathSizeVec,PricePathNames,ParamPathNames,n_d,n_a,n_z,n_e,N_j,N_z,N_e,d_gridvals, a_grid, z_gridvals_J,e_gridvals_J,pi_z_J,pi_e_J,ReturnFn,DiscountFactorParamNames, ReturnFnParamNames, transpathoptions,vfoptions);
     else
-        [~,PolicyIndexesPath,aprimeReferencePath,lsdiag]=TransitionPath_FHorz_substeps_Step1_ValueFnIter_SemiExo(T,PolicyIndexesPath,aprimeReferencePath,V_final,Parameters,PricePathOld,ParamPath,PricePathSizeVec,ParamPathSizeVec,PricePathNames,ParamPathNames,simoptions.setup_semiexo.n_d1,simoptions.setup_semiexo.n_d2,n_a,simoptions.n_semiz,n_z,n_e,N_j,N_z,N_e,simoptions.setup_semiexo.d1_gridvals,simoptions.setup_semiexo.d2_gridvals,a_grid,z_gridvals_J,semiz_gridvals_J,e_gridvals_J,pi_z_J,pi_semiz_J,pi_e_J_vf,ReturnFn,DiscountFactorParamNames, ReturnFnParamNames, transpathoptions,vfoptions);
+        [VPath,PolicyIndexesPath,aprimeReferencePath,lsdiag]=TransitionPath_FHorz_substeps_Step1_ValueFnIter_SemiExo(T,PolicyIndexesPath,aprimeReferencePath,V_final,Parameters,PricePathOld,ParamPath,PricePathSizeVec,ParamPathSizeVec,PricePathNames,ParamPathNames,simoptions.setup_semiexo.n_d1,simoptions.setup_semiexo.n_d2,n_a,simoptions.n_semiz,n_z,n_e,N_j,N_z,N_e,simoptions.setup_semiexo.d1_gridvals,simoptions.setup_semiexo.d2_gridvals,a_grid,z_gridvals_J,semiz_gridvals_J,e_gridvals_J,pi_z_J,pi_semiz_J,pi_e_J_vf,ReturnFn,DiscountFactorParamNames, ReturnFnParamNames, transpathoptions,vfoptions);
     end
 end
 
@@ -143,10 +157,19 @@ for tt=1:T-1
     if transpathoptions.trivialjequalonedist==0
         jequalOneDist=jequalOneDist_T(:,tt+1);  % Note: t+1 as we are about to create the next period AgentDist
     end
-    if simoptions.fastOLG==0 || N_e>0
-        AgeWeights=AgeWeights_T(:,:,tt);
-    else % simoptions.fastOLG==1
-        AgeWeights=AgeWeights_T(:,tt);
+    if transpathoptions.endogenousageweights==0
+        if simoptions.fastOLG==0 || N_e>0
+            AgeWeights=AgeWeights_T(:,:,tt);
+        else % simoptions.fastOLG==1
+            AgeWeights=AgeWeights_T(:,tt);
+        end
+    else % The age weights are a price, so build this period's from that price (already put in Parameters above)
+        AgeWeights=reshape(Parameters.(transpathoptions.ageweightsname),[N_j,1]); % N_j-by-1
+        if simoptions.fastOLG==0
+            AgeWeights=AgeWeights'; % 1-by-N_j, multiplies the [N_a*N_z*N_e,N_j] dist (semiz counted in z)
+        else % simoptions.fastOLG==1
+            AgeWeights=repmat(repelem(AgeWeights,N_a,1),max(N_semiz,1)*max(N_z,1),1); % [N_a*N_j*N_z,1], multiplies the (a,j,z) dist (with e as columns, semiz counted in z)
+        end
     end
 
     % This period's policy, in the forms the agent dist iteration and the AggVars need (see above the loop)
@@ -175,6 +198,59 @@ for tt=1:T-1
         Parameters.(AggVarNames{ff})=AggVars.(AggVarNames{ff}).Mean;
     end
 
+    %% Custom Model Stats
+    % As heteroagentoptions.CustomModelStats in stationary general eqm: this period's V, Policy and AgentDist, in the
+    % standard shapes [n_a,(n_semiz),(n_z),(n_e),N_j] (Policy with its rows first), AgentDist including the age weights
+    % (as StationaryDist does). Every field of the output is put into Parameters, for the intermediateEqns and
+    % GeneralEqmEqns (and, if listed in transpathoptions.CustomModelStatsNames, for _tminus1 next period).
+    if transpathoptions.useCustomModelStats==1
+        N_bothze=max(N_semiz,1)*max(N_z,1)*max(N_e,1); % (semiz,z,e) all together, each is 1 when absent
+        n_standard=n_a;
+        if N_semiz>0
+            n_standard=[n_standard,simoptions.n_semiz];
+        end
+        if N_z>0
+            n_standard=[n_standard,n_z];
+        end
+        if N_e>0
+            n_standard=[n_standard,n_e];
+        end
+        n_standard=[n_standard,N_j];
+        % V: Step1 already stored it in the standard order
+        V_tt=reshape(VPath(:,tt),n_standard);
+        % Policy: slowOLG is (rows,a,semiz,z,e,j) already, fastOLG is (rows,a,j,semiz,z,e)
+        if transpathoptions.fastOLG==0
+            Policy_tt=reshape(PolicyIndexes_tt,[size(PolicyIndexes_tt,1),n_standard]);
+        else
+            Policy_tt=reshape(permute(reshape(PolicyIndexes_tt,[size(PolicyIndexes_tt,1),N_a,N_j,N_bothze]),[1,2,4,3]),[size(PolicyIndexes_tt,1),n_standard]);
+        end
+        % AgentDist: put the age weights in (AgeWeights is already in the shape of AgentDist), then simoptions.fastOLG=0 is
+        % (a,semiz,z,e)-by-j already, and fastOLG=1 is (a,j,semiz,z) with e as columns
+        AgentDist_tt=full(AgentDist.*AgeWeights);
+        if simoptions.fastOLG==0
+            AgentDist_tt=reshape(AgentDist_tt,n_standard);
+        else
+            AgentDist_tt=reshape(permute(reshape(AgentDist_tt,[N_a,N_j,N_bothze]),[1,3,2]),n_standard);
+        end
+        % z: as in stationary general eqm, CustomModelStats_usergrids=0 gives this period's internal joint-grid forms
+        % [N_z,l_z,N_j] and [N_z,N_z,N_j-1] (set up by TransitionPath_Case1_FHorz), =1 gives exactly what the user input
+        if isfield(transpathoptions,'CustomModelStats_usergrids') && transpathoptions.CustomModelStats_usergrids==1
+            z_gridvals_J_CMS=transpathoptions.CustomModelStatsInputs.z_grid;
+            pi_z_J_CMS=transpathoptions.CustomModelStatsInputs.pi_z;
+        elseif isfield(transpathoptions.CustomModelStatsInputs,'z_gridvals_J_T') % z varies over the path
+            z_gridvals_J_CMS=transpathoptions.CustomModelStatsInputs.z_gridvals_J_T(:,:,:,tt);
+            pi_z_J_CMS=transpathoptions.CustomModelStatsInputs.pi_z_J_T(:,:,:,tt);
+        else
+            z_gridvals_J_CMS=transpathoptions.CustomModelStatsInputs.z_gridvals_J;
+            pi_z_J_CMS=transpathoptions.CustomModelStatsInputs.pi_z_J;
+        end
+        CustomStats=transpathoptions.CustomModelStats(V_tt,Policy_tt,AgentDist_tt,Parameters,transpathoptions.CustomModelStatsInputs.FnsToEvaluate,transpathoptions.CustomModelStatsInputs.n_d,transpathoptions.CustomModelStatsInputs.n_a,transpathoptions.CustomModelStatsInputs.n_z,N_j,transpathoptions.CustomModelStatsInputs.d_grid,transpathoptions.CustomModelStatsInputs.a_grid,z_gridvals_J_CMS,pi_z_J_CMS,transpathoptions,transpathoptions.CustomModelStatsInputs.vfoptions,transpathoptions.CustomModelStatsInputs.simoptions);
+        customstatnames=fieldnames(CustomStats);
+        for pp=1:length(customstatnames)
+            Parameters.(customstatnames{pp})=CustomStats.(customstatnames{pp});
+        end
+    end
+
     %% Intermediate Eqns
     if transpathoptions.useintermediateEqns==1
         % Note: intermediateEqns just take in things from the Parameters structure, as do GeneralEqmEqns (AggVars get put into structure), hence just use the GeneralEqmConditions_Case1_v3g().
@@ -197,9 +273,22 @@ for tt=1:T-1
         % Just evaluate the general eqm conditions for this period. Creating PricePathNew from
         % them happens after the tt loop, in updatePricePathNew_TPath_T, because the Newton
         % options need the conditions from every period before they can produce an update.
+        gg_c=0;
         for gg=1:length(GeneralEqmEqnsCell)
-            % Note: _v3 rather than _v3g, so on CPU rather than GPU
-            GEcondnPath(tt,gg)=GeneralEqmConditions_Case1_v3(GeneralEqmEqnsCell{gg}, GeneralEqmEqnParamNames(gg).Names, Parameters);
+            if transpathoptions.GE_by_age(gg)==0
+                gg_c=gg_c+1;
+                % Note: _v3 rather than _v3g, so on CPU rather than GPU
+                GEcondnPath(tt,gg_c)=GeneralEqmConditions_Case1_v3(GeneralEqmEqnsCell{gg}, GeneralEqmEqnParamNames(gg).Names, Parameters);
+            else
+                % Depends on age: every input is passed whole, as a row (so a column age-dependent parameter and a
+                % row price cannot silently broadcast to N_j-by-N_j), and the eqn returns N_j conditions
+                GEageParamsCell=cell(length(GeneralEqmEqnParamNames(gg).Names),1);
+                for pp=1:length(GeneralEqmEqnParamNames(gg).Names)
+                    GEageParamsCell{pp}=reshape(gather(Parameters.(GeneralEqmEqnParamNames(gg).Names{pp})),1,[]);
+                end
+                GEcondnPath(tt,gg_c+1:gg_c+N_j)=reshape(GeneralEqmEqnsCell{gg}(GEageParamsCell{:}),1,N_j);
+                gg_c=gg_c+N_j;
+            end
         end
     end
 

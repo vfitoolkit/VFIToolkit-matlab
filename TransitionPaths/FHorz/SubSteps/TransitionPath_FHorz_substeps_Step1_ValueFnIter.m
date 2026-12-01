@@ -48,6 +48,21 @@ if strcmp(vfoptions.exoticpreferences,'QuasiHyperbolic')
     return
 end
 
+%% Keep the path of the value fn (only when transpathoptions.CustomModelStats is used, as it is the one thing that needs it)
+% VPath is [N_a*N_z*N_e*N_j,T], each period in the standard (a,z,e,j) order whatever the layout of the sweep, so that
+% singlepathiter only has to reshape it. Period T is V_final.
+if ~isfield(transpathoptions,'useCustomModelStats')
+    transpathoptions.useCustomModelStats=0;
+end
+if transpathoptions.useCustomModelStats==1
+    VPath=zeros(prod(n_a)*max(N_z,1)*max(N_e,1)*N_j,T,'gpuArray');
+    if transpathoptions.fastOLG==0
+        VPath(:,T)=reshape(V_final,[],1); % already (a,z,e,j)
+    else % fastOLG=1, which includes the full sweeps of fastOLG=2 (V_final is in the fastOLG layout for both)
+        VPath(:,T)=reshape(permute(reshape(V_final,[prod(n_a),N_j,max(N_z,1)*max(N_e,1)]),[1,3,2]),[],1); % from (a,j,z,e) to (a,z,e,j)
+    end
+end
+
 if transpathoptions.fullsweepslowOLG==1 && vfoptions.localsearch==0
     %% transpathoptions.fastOLG=2, and this is a FULL sweep (the first of a solve, a seed or a verification sweep)
     % Everything outside this sweep is in the fastOLG layout (TransitionPath_Case1_FHorz turned fastOLG=2 into
@@ -92,6 +107,9 @@ if transpathoptions.fullsweepslowOLG==1 && vfoptions.localsearch==0
             end
             [V, Policy, aprimeRefNew]=ValueFnIter_FHorz_TPath_SingleStep_noz(V,n_d,n_a,N_j,d_gridvals, a_grid, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, [], vfoptions);
             PolicyIndexesPath(:,:,:,T-ttr)=Policy; % (a,j) in both layouts
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(V,[],1); % this sweep's V is (a,z,e,j)
+            end
             if vfoptions.localsearchseed==1
                 aprimeReferencePath(:,:,T-ttr)=reshape(aprimeRefNew,[N_dref,N_a*N_j]);
             end
@@ -111,6 +129,9 @@ if transpathoptions.fullsweepslowOLG==1 && vfoptions.localsearch==0
             end
             [V, Policy, aprimeRefNew]=ValueFnIter_FHorz_TPath_SingleStep(V,n_d,n_a,n_z,N_j,d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, [], vfoptions);
             PolicyIndexesPath(:,:,:,:,T-ttr)=permute(Policy,[1,2,4,3]); % from (a,z,j) to (a,j,z)
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(V,[],1); % this sweep's V is (a,z,e,j)
+            end
             if vfoptions.localsearchseed==1
                 aprimeReferencePath(:,:,T-ttr)=reshape(permute(reshape(aprimeRefNew,[N_dref,N_a,N_z,N_j]),[1,2,4,3]),[N_dref,N_a*N_j*N_z]);
             end
@@ -130,6 +151,9 @@ if transpathoptions.fullsweepslowOLG==1 && vfoptions.localsearch==0
             end
             [V, Policy, aprimeRefNew]=ValueFnIter_FHorz_TPath_SingleStep_noz_e(V,n_d,n_a,n_e,N_j,d_gridvals, a_grid, e_gridvals_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, [], vfoptions);
             PolicyIndexesPath(:,:,:,:,T-ttr)=permute(Policy,[1,2,4,3]); % from (a,e,j) to (a,j,e)
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(V,[],1); % this sweep's V is (a,z,e,j)
+            end
             if vfoptions.localsearchseed==1
                 aprimeReferencePath(:,:,T-ttr)=reshape(permute(reshape(aprimeRefNew,[N_dref,N_a,N_e,N_j]),[1,2,4,3]),[N_dref,N_a*N_j*N_e]);
             end
@@ -153,6 +177,9 @@ if transpathoptions.fullsweepslowOLG==1 && vfoptions.localsearch==0
             end
             [V, Policy, aprimeRefNew]=ValueFnIter_FHorz_TPath_SingleStep_e(V,n_d,n_a,n_z,n_e,N_j,d_gridvals, a_grid, z_gridvals_J, e_gridvals_J, pi_z_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, [], vfoptions);
             PolicyIndexesPath(:,:,:,:,:,T-ttr)=permute(Policy,[1,2,5,3,4]); % from (a,z,e,j) to (a,j,z,e)
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(V,[],1); % this sweep's V is (a,z,e,j)
+            end
             if vfoptions.localsearchseed==1
                 aprimeReferencePath(:,:,T-ttr)=reshape(permute(reshape(aprimeRefNew,[N_dref,N_a,N_z,N_e,N_j]),[1,2,5,3,4]),[N_dref,N_a*N_j*N_z*N_e]);
             end
@@ -194,6 +221,9 @@ elseif transpathoptions.fastOLG==0
             % Policy is kept in the form where it is just a single-value in (d,a')
 
             PolicyIndexesPath(:,:,:,T-tt)=Policy;
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-tt)=reshape(V,[],1); % this sweep's V is (a,j)
+            end
 
             if vfoptions.localsearch==1
                 % THE EDGE TEST, which drives the ratchet on nlocalsearch (as in InfHorz). The window is
@@ -277,6 +307,9 @@ elseif transpathoptions.fastOLG==0
             % Policy is kept in the form where it is just a single-value in (d,a')
 
             PolicyIndexesPath(:,:,:,:,T-ttr)=Policy;
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(V,[],1); % this sweep's V is (a,z,e,j)
+            end
 
             if vfoptions.localsearch==1
                 % THE EDGE TEST, which drives the ratchet on nlocalsearch (as in InfHorz). The window is
@@ -360,6 +393,9 @@ elseif transpathoptions.fastOLG==0
             % Policy is kept in the form where it is just a single-value in (d,a')
 
             PolicyIndexesPath(:,:,:,:,T-ttr)=Policy;
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(V,[],1); % this sweep's V is (a,z,e,j)
+            end
 
             if vfoptions.localsearch==1
                 % THE EDGE TEST, which drives the ratchet on nlocalsearch (as in InfHorz). The window is
@@ -447,6 +483,9 @@ elseif transpathoptions.fastOLG==0
             % Policy is kept in the form where it is just a single-value in (d,a')
 
             PolicyIndexesPath(:,:,:,:,:,T-ttr)=Policy;
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(V,[],1); % this sweep's V is (a,z,e,j)
+            end
 
             if vfoptions.localsearch==1
                 % THE EDGE TEST, which drives the ratchet on nlocalsearch (as in InfHorz). The window is
@@ -529,6 +568,9 @@ elseif transpathoptions.fastOLG==1
             % Policy is kept in the form where it is just a single-value in (d,a')
 
             PolicyIndexesPath(:,:,:,T-ttr)=Policy;
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(permute(reshape(V,[prod(n_a),N_j,max(N_z,1)*max(N_e,1)]),[1,3,2]),[],1); % from fastOLG (a,j,z,e) to (a,z,e,j)
+            end
 
             if vfoptions.localsearch==1
                 % THE EDGE TEST, which drives the ratchet on nlocalsearch (as in InfHorz). The window is
@@ -612,6 +654,9 @@ elseif transpathoptions.fastOLG==1
             % Policy in fastOLG is [N_a,N_j,N_z] and contains the joint-index for (d,aprime)
 
             PolicyIndexesPath(:,:,:,:,T-ttr)=Policy; % fastOLG: so a-by-j-by-z
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(permute(reshape(V,[prod(n_a),N_j,max(N_z,1)*max(N_e,1)]),[1,3,2]),[],1); % from fastOLG (a,j,z,e) to (a,z,e,j)
+            end
 
             if vfoptions.localsearch==1
                 % THE EDGE TEST, which drives the ratchet on nlocalsearch (as in InfHorz). The window is
@@ -695,6 +740,9 @@ elseif transpathoptions.fastOLG==1
             % Policy in fastOLG is [N_a,N_j,N_e] and contains the joint-index for (d,aprime)
 
             PolicyIndexesPath(:,:,:,:,T-ttr)=Policy; % fastOLG: so a-by-j-by-z
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(permute(reshape(V,[prod(n_a),N_j,max(N_z,1)*max(N_e,1)]),[1,3,2]),[],1); % from fastOLG (a,j,z,e) to (a,z,e,j)
+            end
 
             if vfoptions.localsearch==1
                 % THE EDGE TEST, which drives the ratchet on nlocalsearch (as in InfHorz). The window is
@@ -782,6 +830,9 @@ elseif transpathoptions.fastOLG==1
             % Policy in fastOLG is [N_a,N_j,N_z,N_e] and contains the joint-index for (d,aprime)
 
             PolicyIndexesPath(:,:,:,:,:,T-ttr)=Policy; % fastOLG: so a-by-j-by-z-by-e
+            if transpathoptions.useCustomModelStats==1
+                VPath(:,T-ttr)=reshape(permute(reshape(V,[prod(n_a),N_j,max(N_z,1)*max(N_e,1)]),[1,3,2]),[],1); % from fastOLG (a,j,z,e) to (a,z,e,j)
+            end
 
             if vfoptions.localsearch==1
                 % THE EDGE TEST, which drives the ratchet on nlocalsearch (as in InfHorz). The window is

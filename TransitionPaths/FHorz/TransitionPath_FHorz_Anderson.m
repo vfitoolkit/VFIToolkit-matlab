@@ -27,7 +27,11 @@ if N_semiz>0
 end
 
 nPrices=size(PricePathOld,2);
-nGEcondns=length(GeneralEqmEqnsCell);
+% A general eqm eqn that depends on age (transpathoptions.GE_by_age) is N_j conditions, N_j columns of GEcondnPath
+if ~isfield(transpathoptions,'GE_by_age')
+    transpathoptions.GE_by_age=zeros(1,length(GeneralEqmEqnsCell));
+end
+nGEcondns=sum(1+(N_j-1)*(transpathoptions.GE_by_age==1));
 
 % Anderson builds its step out of the history of iterates, which only means anything if G() is the
 % same map at every iteration. That rules out the additional-factor ramp (setupGEnewprice3_shooting

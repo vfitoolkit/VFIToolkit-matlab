@@ -5,7 +5,8 @@ function createTPathFeedbackPlots(PricePathNames,AggVarNames,GEeqnNames,PricePat
 % price can have several columns (one per ptype, or one per age for an age-dependent price), and all of
 % them are drawn in that price's subplot. Without it every price is taken to be one column.
 % GEeqnNames has one name per column of GEcondnPath (callers with general eqm conditions by ptype pass
-% the expanded names).
+% the expanded names), except with transpathoptions.GE_by_age (FHorz), where it has one name per eqn and a
+% GE_by_age eqn has N_j columns.
 if ~exist('PricePathSizeVec','var')
     PricePathSizeVec=[1:length(PricePathNames); 1:length(PricePathNames)];
 end
@@ -70,9 +71,26 @@ if transpathoptions.graphGEcondns==1
     end
     nrows=ceil(length(GEeqnNames)/ncolumns);
     figure(3)
-    for pp=1:length(GEeqnNames)
-        subplot(nrows,ncolumns,pp); plot(GEcondnPath(:,pp))
-        title(GEeqnNames{pp})
+    if isfield(transpathoptions,'GE_by_age') && any(transpathoptions.GE_by_age==1)
+        % FHorz with general eqm eqns that depend on age: GEeqnNames has one name per eqn, and a GE_by_age eqn has
+        % N_j columns of GEcondnPath (in eqn order), all drawn in its subplot
+        N_j=(size(GEcondnPath,2)-sum(transpathoptions.GE_by_age==0))/sum(transpathoptions.GE_by_age==1);
+        gg_c=0;
+        for pp=1:length(GEeqnNames)
+            if transpathoptions.GE_by_age(pp)==0
+                subplot(nrows,ncolumns,pp); plot(GEcondnPath(:,gg_c+1))
+                gg_c=gg_c+1;
+            else
+                subplot(nrows,ncolumns,pp); plot(GEcondnPath(:,gg_c+1:gg_c+N_j))
+                gg_c=gg_c+N_j;
+            end
+            title(GEeqnNames{pp})
+        end
+    else
+        for pp=1:length(GEeqnNames)
+            subplot(nrows,ncolumns,pp); plot(GEcondnPath(:,pp))
+            title(GEeqnNames{pp})
+        end
     end
     sgtitle('Current General Eqm Condns Path');
 end

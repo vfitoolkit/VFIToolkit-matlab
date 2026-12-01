@@ -2,10 +2,34 @@ function [PricePathNew_tt,GEcondnPath_tt]=updatePricePathNew_TPath_tt(Parameters
 % itercounter is the current shooting iteration (1 on the first), used for the additional-factor ramp
 % Input size: PricePathOld_tt is 1-by-prices
 
-p_i=zeros(1,length(GeneralEqmEqnsCell));
+% A general eqm eqn that depends on age (transpathoptions.GE_by_age, FHorz only) returns N_j conditions, so occupies
+% N_j consecutive entries of p_i, in eqn order. N_j is then the number of columns of the price it updates.
+if ~isfield(transpathoptions,'GE_by_age')
+    transpathoptions.GE_by_age=zeros(1,length(GeneralEqmEqnsCell));
+end
+if any(transpathoptions.GE_by_age==1)
+    N_j=(length(PricePathOld_tt)-sum(transpathoptions.GE_by_age==0))/sum(transpathoptions.GE_by_age==1); % every price is scalar except the ones updated by GE_by_age eqns, which are N_j wide
+else
+    N_j=1;
+end
+
+p_i=zeros(1,sum(1+(N_j-1)*(transpathoptions.GE_by_age==1)));
+gg_c=0;
 for gg=1:length(GeneralEqmEqnsCell)
-    % Note: _v3 rather than _v3g, so on CPU rather than GPU
-    p_i(gg)=GeneralEqmConditions_Case1_v3(GeneralEqmEqnsCell{gg}, GeneralEqmEqnParamNames(gg).Names, Parameters);
+    if transpathoptions.GE_by_age(gg)==0
+        gg_c=gg_c+1;
+        % Note: _v3 rather than _v3g, so on CPU rather than GPU
+        p_i(gg_c)=GeneralEqmConditions_Case1_v3(GeneralEqmEqnsCell{gg}, GeneralEqmEqnParamNames(gg).Names, Parameters);
+    else
+        % Depends on age: every input is passed whole, as a row (so a column age-dependent parameter and a
+        % row price cannot silently broadcast to N_j-by-N_j), and the eqn returns N_j conditions
+        GEageParamsCell=cell(length(GeneralEqmEqnParamNames(gg).Names),1);
+        for pp=1:length(GeneralEqmEqnParamNames(gg).Names)
+            GEageParamsCell{pp}=reshape(gather(Parameters.(GeneralEqmEqnParamNames(gg).Names{pp})),1,[]);
+        end
+        p_i(gg_c+1:gg_c+N_j)=reshape(GeneralEqmEqnsCell{gg}(GEageParamsCell{:}),1,N_j);
+        gg_c=gg_c+N_j;
+    end
 end
 
 if transpathoptions.GEnewprice==1 % The GeneralEqmEqns are not really general eqm eqns, but instead have been given in the form of GEprice updating formulae
