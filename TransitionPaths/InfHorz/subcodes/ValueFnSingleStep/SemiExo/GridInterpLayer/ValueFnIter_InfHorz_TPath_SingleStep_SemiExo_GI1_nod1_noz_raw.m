@@ -54,11 +54,11 @@ EV=reshape(Vnext,[N_a,N_semiz]).*permute(pi_semiz,[4,2,1,3]); % [N_a,N_semizprim
 EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
 EV=reshape(sum(EV,2),[N_a,N_semiz,N_d2]); % sum over semiz', aprime-by-semiz-by-d2
 
-% Interpolate EV over aprime_grid
-EVinterp=reshape(interp1(a_grid,reshape(EV,[N_a,numel(EV)/N_a]),aprime_grid),[n2aprime,N_semiz,N_d2]); % aprime(fine)-by-semiz-by-d2
 
 %%
 if vfoptions.lowmemory==0
+    % Interpolate EV over aprime_grid
+    EVinterp=reshape(interp1(a_grid,reshape(EV,[N_a,numel(EV)/N_a]),aprime_grid),[n2aprime,N_semiz,N_d2]); % aprime(fine)-by-semiz-by-d2
     for d2_c=1:N_d2
         d2_val=d2_gridvals(d2_c,:);
         EVinterp_d2=EVinterp(:,:,d2_c); % [n2aprime,N_semiz]
@@ -96,7 +96,7 @@ elseif vfoptions.lowmemory==1
 
         for z_c=1:N_semiz
             z_val=semiz_gridvals(z_c,:);
-            EVinterp_d2z=EVinterp(:,z_c,d2_c); % [n2aprime,1]
+            EVinterp_d2z=interp1(a_grid,EV(:,z_c,d2_c),aprime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
             ReturnMatrix_d2z=CreateReturnFnMatrix_Disc(ReturnFn, special_n_d2, n_a, special_n_semiz, d2_val, a_grid, z_val, ReturnFnParamsCell,0); % [N_a,N_a]
             entireRHS_z=ReturnMatrix_d2z+DiscountFactorParamsVec*EV(:,z_c,d2_c);

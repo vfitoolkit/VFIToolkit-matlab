@@ -55,10 +55,10 @@ EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them w
 EV=sum(EV,2); % sum over z', leaving a singular second dimension
 
 DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_a1,N_a2,1,1,N_z]);  % autoexpand (a,z)
-% Interpolate EV over aprime_grid
-DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
 
 if vfoptions.lowmemory==0
+    % Interpolate EV over aprime_grid
+    DiscountedEVinterp=interp1(a1_grid,DiscountedEV,a1prime_grid);
 
     % n-Monotonicity
     ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_gridvals, ReturnFnParamsCell,1);
@@ -120,7 +120,7 @@ elseif vfoptions.lowmemory==1
     for z_c=1:N_z
         z_val=z_gridvals(z_c,:);
         DiscountedEV_z=DiscountedEV(:,:,1,1,z_c);
-        DiscountedEVinterp_z=DiscountedEVinterp(:,:,1,1,z_c);
+        DiscountedEVinterp_z=interp1(a1_grid,DiscountedEV(:,:,1,1,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC2A_nod(ReturnFn, special_n_z, a1_grid, a2_grid, a1_grid(level1ii), a2_grid, z_val, ReturnFnParamsCell,1);

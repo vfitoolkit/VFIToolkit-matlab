@@ -42,10 +42,10 @@ EV=Vnext.*shiftdim(pi_z',-1);
 EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
 EV=sum(EV,2); % sum over z', leaving a singular second dimension
 
-% Interpolate EV over aprime_grid
-EVinterp=interp1(a_grid,EV,aprime_grid);
 
 if vfoptions.lowmemory==0
+    % Interpolate EV over aprime_grid
+    EVinterp=interp1(a_grid,EV,aprime_grid);
 
     ReturnMatrix=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, n_z, d_gridvals, a_grid, z_gridvals, ReturnFnParamsCell,1);
     % (d,aprime,a,z)
@@ -94,7 +94,7 @@ elseif vfoptions.lowmemory==1
     for z_c=1:N_z
         z_val=z_gridvals(z_c,:);
         EV_z=EV(:,:,z_c);
-        EVinterp_z=EVinterp(:,:,z_c);
+        EVinterp_z=interp1(a_grid,EV(:,:,z_c),aprime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
         ReturnMatrix_z=CreateReturnFnMatrix_Disc(ReturnFn, n_d, n_a, special_n_z, d_gridvals, a_grid, z_val, ReturnFnParamsCell,1);
 

@@ -64,10 +64,10 @@ EV=EV.*shiftdim(pi_z',-1); % [N_a,N_zprime,N_z]
 EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
 EV=sum(EV,2); % sum over z', leaving a singular second dimension, [N_a,1,N_z]
 
-% Interpolate EV over aprime_grid
-EVinterp=interp1(a_grid,EV,aprime_grid); % [n2aprime,1,N_z]
 
 if vfoptions.lowmemory==0
+    % Interpolate EV over aprime_grid
+    EVinterp=interp1(a_grid,EV,aprime_grid); % [n2aprime,1,N_z]
 
     % n-Monotonicity
     ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod_e(ReturnFn, n_z, n_e, a_grid, a_grid(level1ii), z_gridvals, e_gridvals, ReturnFnParamsCell,1);
@@ -126,6 +126,8 @@ if vfoptions.lowmemory==0
     Policy(3,:,:,:) = 2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper);
 
 elseif vfoptions.lowmemory==1 % loop over e
+    % Interpolate EV over aprime_grid
+    EVinterp=interp1(a_grid,EV,aprime_grid); % [n2aprime,1,N_z]
 
     for e_c=1:N_e
         e_val=e_gridvals(e_c,:);
@@ -192,7 +194,7 @@ elseif vfoptions.lowmemory==2 % loop over z and e
     for z_c=1:N_z
         z_val=z_gridvals(z_c,:);
         EV_z=EV(:,:,z_c); % [N_a,1]
-        EVinterp_z=EVinterp(:,:,z_c); % [n2aprime,1]
+        EVinterp_z=interp1(a_grid,EV(:,:,z_c),aprime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
         for e_c=1:N_e
             e_val=e_gridvals(e_c,:);

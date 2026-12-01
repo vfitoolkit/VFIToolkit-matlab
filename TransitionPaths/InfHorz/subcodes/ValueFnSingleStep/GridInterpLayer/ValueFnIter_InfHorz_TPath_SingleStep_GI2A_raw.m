@@ -51,10 +51,10 @@ EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them w
 EV=sum(EV,2); % sum over z', leaving a singular second dimension
 
 EV=reshape(EV,[N_a1,N_a2,1,1,N_z]);
-% Interpolate EV over a1prime_grid (only the first endogenous state is interpolated)
-EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
 if vfoptions.lowmemory==0
+    % Interpolate EV over a1prime_grid (only the first endogenous state is interpolated)
+    EVinterp=interp1(a1_grid,EV,a1prime_grid);
 
     ReturnMatrix=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,n_z,d_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, z_gridvals, ReturnFnParamsCell,1,0);
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*shiftdim(EV,-1);
@@ -96,7 +96,7 @@ elseif vfoptions.lowmemory==1
     for z_c=1:N_z
         z_val=z_gridvals(z_c,:);
         EV_z=EV(:,:,:,:,z_c);
-        EVinterp_z=EVinterp(:,:,:,:,z_c);
+        EVinterp_z=interp1(a1_grid,EV(:,:,:,:,z_c),a1prime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
         ReturnMatrix_z=CreateReturnFnMatrix_Disc_DC2A(ReturnFn,n_d,special_n_z,d_gridvals, a1_grid, a2_grid, a1_grid, a2_grid, z_val, ReturnFnParamsCell,1,0);
         entireRHS_z=ReturnMatrix_z+DiscountFactorParamsVec*shiftdim(EV_z,-1);
