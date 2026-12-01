@@ -36,17 +36,20 @@ ReturnFnParamsAgeMatrix=CreateAgeMatrixFromParams(Parameters, ReturnFnParamNames
 
 EVpre=[sum(V(N_a+1:end,:,:).*pi_e_J(N_a+1:end,:,:),3); zeros(N_a,N_z,'gpuArray')]; % I use zeros in j=N_j so that can just use pi_z_J to create expectations
 EVpre=reshape(EVpre,[N_a,1,N_j,N_z]);
-EV=EVpre.*shiftdim(pi_z_J,-2);
-EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-EV=reshape(sum(EV,4),[N_a,1,N_j,N_z]); % (aprime,1,j,z), 2nd dim will be autofilled with a
+EVinf=(EVpre==-Inf);
+EV=EVpre;
+EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+EV=pagemtimes(permute(reshape(EV,[N_a,N_j,N_z]),[1,3,2]),permute(pi_z_J,[2,3,1])); % one matmul per age: (rows,z,j)
+EV(pagemtimes(permute(reshape(cast(EVinf,'like',EV),[N_a,N_j,N_z]),[1,3,2]),cast(permute(pi_z_J,[2,3,1])>0,'like',EV))>0)=-Inf; % exact -Inf restoration
+EV=reshape(permute(EV,[1,3,2]),[N_a,1,N_j,N_z]); % (aprime,1,j,z), 2nd dim will be autofilled with a
 
-% Interpolate EV over aprime_grid
-EVinterp=interp1(a_grid,EV,aprime_grid);
 
 DiscountedEV=reshape(beta0beta_J,[1,1,N_j]).*EV;
-DiscountedEVinterp=reshape(beta0beta_J,[1,1,N_j]).*EVinterp;
 
 if vfoptions.lowmemory==0
+    % Interpolate EV over aprime_grid
+    EVinterp=interp1(a_grid,EV,aprime_grid);
+    DiscountedEVinterp=reshape(beta0beta_J,[1,1,N_j]).*EVinterp;
 
     Policy=zeros(3,N_a,N_j,N_z,N_e,'gpuArray'); %first dim indexes the optimal choice for aprime (midpoint, aprimeL2ind, L2flag)
 
@@ -79,6 +82,9 @@ if vfoptions.lowmemory==0
     Vhat=reshape(Vhatii,[N_a*N_j,N_z,N_e]); % snapshot pre-Vunderbar
 
 elseif vfoptions.lowmemory==1
+    % Interpolate EV over aprime_grid
+    EVinterp=interp1(a_grid,EV,aprime_grid);
+    DiscountedEVinterp=reshape(beta0beta_J,[1,1,N_j]).*EVinterp;
 
     special_n_e=ones(1,length(n_e));
     V=zeros(N_a*N_j,N_z,N_e,'gpuArray');
@@ -126,8 +132,8 @@ elseif vfoptions.lowmemory==2
     for z_c=1:N_z
         z_vals=z_gridvals_J(1,1,:,z_c,:);
         DiscountedEV_z=DiscountedEV(:,:,:,z_c);
-        DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,z_c);
-        EVinterp_z=EVinterp(:,:,:,z_c);
+        DiscountedEVinterp_z=reshape(beta0beta_J,[1,1,N_j]).*interp1(a_grid,EV(:,:,:,z_c),aprime_grid(:)); % this shock only (lowmemory never holds every shock at once)
+        EVinterp_z=interp1(a_grid,EV(:,:,:,z_c),aprime_grid(:)); % interpolate this shock only (lowmemory never holds every shock at once)
 
         for e_c=1:N_e
             e_vals=e_gridvals_J(1,1,:,1,e_c,:);
