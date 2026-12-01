@@ -233,7 +233,7 @@ if N_z==0
 
         % Get seedpoints from InitialDist
         if simoptions.lowmemory==0
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
         else % simoptions.lowmemory==1
             seedpointind=zeros(1,simoptions.numbersims);
             parfor ii=1:simoptions.numbersims
@@ -290,7 +290,7 @@ if N_z==0
 
         % Get seedpoints from InitialDist
         if simoptions.lowmemory==0
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
         else % simoptions.lowmemory==1
             seedpointind=zeros(1,simoptions.numbersims);
             parfor ii=1:simoptions.numbersims
@@ -356,7 +356,7 @@ else % N_z>0
 
         % Get seedpoints from InitialDist
         if simoptions.lowmemory==0
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
         else % simoptions.lowmemory==1
             seedpointind=zeros(1,simoptions.numbersims);
             parfor ii=1:simoptions.numbersims
@@ -422,7 +422,7 @@ else % N_z>0
 
         % Get seedpoints from InitialDist
         if simoptions.lowmemory==0
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
         else % simoptions.lowmemory==1
             seedpointind=zeros(1,simoptions.numbersims);
             parfor ii=1:simoptions.numbersims

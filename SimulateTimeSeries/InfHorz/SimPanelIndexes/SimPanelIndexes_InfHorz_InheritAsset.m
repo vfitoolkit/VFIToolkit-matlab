@@ -163,7 +163,7 @@ if N_z>0
         CumPolicyProbs=reshape(CumPolicyProbs,[N_a,N_z,N_zprime,N_probs]);
 
         % Get seedpoints from InitialDist
-        [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+        seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
         seedpoints=round(ind2sub_vec_homemade([N_a,N_z],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
         % Simulate: loop over periods, vectorised over the simulations. zprime is drawn first, as the inheritance asset
         % aprime depends on it.

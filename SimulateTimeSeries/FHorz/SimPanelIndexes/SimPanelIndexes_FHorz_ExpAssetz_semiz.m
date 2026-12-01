@@ -221,7 +221,7 @@ if N_e==0 % z, no e
     end
 
     % Get seedpoints from InitialDist (the last column, of ones, is j when InitialDist is only for j=1)
-    [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+    seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
     seedpoints=[ind2sub_vec_homemade(seedpointdim,seedpointind'),ones(simoptions.numbersims,1)];
     seedpoints=gather(floor(seedpoints)); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
 
@@ -287,7 +287,7 @@ else % z, e
     end
 
     % Get seedpoints from InitialDist (the last column, of ones, is j when InitialDist is only for j=1)
-    [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+    seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
     seedpoints=[ind2sub_vec_homemade(seedpointdim,seedpointind'),ones(simoptions.numbersims,1)];
     seedpoints=gather(floor(seedpoints)); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
 

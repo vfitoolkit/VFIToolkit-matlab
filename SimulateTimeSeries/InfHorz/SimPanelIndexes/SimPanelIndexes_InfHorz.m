@@ -187,7 +187,7 @@ if exitinpanel==0
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
             % Get seedpoints from InitialDist
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
             seedpoints=round(ind2sub_vec_homemade([N_a,N_semiz,N_e],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
             % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
             currstate_a=gpuArray(seedpoints(:,1));
@@ -258,7 +258,7 @@ if exitinpanel==0
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
             % Get seedpoints from InitialDist
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
             seedpoints=round(ind2sub_vec_homemade([N_a,N_semiz,N_z,N_e],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
             % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
             currstate_a=gpuArray(seedpoints(:,1));
@@ -337,7 +337,7 @@ if exitinpanel==0
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
             % Get seedpoints from InitialDist
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
             seedpoints=round(ind2sub_vec_homemade([N_a,N_semiz],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
             % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
             currstate_a=gpuArray(seedpoints(:,1));
@@ -399,7 +399,7 @@ if exitinpanel==0
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
             % Get seedpoints from InitialDist
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
             seedpoints=round(ind2sub_vec_homemade([N_a,N_semiz,N_z],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
             % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
             currstate_a=gpuArray(seedpoints(:,1));
@@ -477,7 +477,7 @@ if exitinpanel==0
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
             % Get seedpoints from InitialDist
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
             seedpoints=round(ind2sub_vec_homemade(N_a,seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
             % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
             currstate_a=gpuArray(seedpoints(:,1));
@@ -530,7 +530,7 @@ if exitinpanel==0
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
             % Get seedpoints from InitialDist
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
             seedpoints=round(ind2sub_vec_homemade([N_a,N_e],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
             % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
             currstate_a=gpuArray(seedpoints(:,1));
@@ -595,7 +595,7 @@ if exitinpanel==0
 
             % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
             % Get seedpoints from InitialDist
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
             seedpoints=round(ind2sub_vec_homemade([N_a,N_z],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
             % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
             currstate_a=gpuArray(seedpoints(:,1));
@@ -659,7 +659,7 @@ if exitinpanel==0
             end
 
             % Get seedpoints from InitialDist
-            [~,seedpointind]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims)); % will end up with simoptions.numbersims random draws from cumsumInitialDistVec
+            seedpointind=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
             seedpoints=round(ind2sub_vec_homemade([N_a,N_z,N_e],seedpointind')); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
             % Simulate: loop over periods (burnin, then simperiodsfinal recorded), vectorised over the simulations
             currstate_a=gpuArray(seedpoints(:,1));
@@ -732,7 +732,7 @@ else
     end
 
     % Get seedpoints from InitialDist
-    [~,seedpointvec]=max(cumsumInitialDistVec>rand(1,simoptions.numbersims));
+    seedpointvec=discretize(rand(1,simoptions.numbersims),[0;cumsumInitialDistVec(1:end-1);max(cumsumInitialDistVec(end),1)]); % simoptions.numbersims random draws from cumsumInitialDistVec (last edge at least 1, so rounding in cumsumInitialDistVec(end) cannot leave a draw outside every bin)
 
     if simoptions.endogenousexit==2
         exitprobabilities=CreateVectorFromParams(Parameters, simoptions.exitprobabilities);
