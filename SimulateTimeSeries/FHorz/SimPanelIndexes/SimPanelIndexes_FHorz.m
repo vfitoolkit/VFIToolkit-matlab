@@ -1,5 +1,6 @@
 function SimPanel=SimPanelIndexes_FHorz(InitialDist,Policy,n_d,n_a,n_z,N_j,pi_z_J, simoptions)
-% Inputs should already be on cpu, output is on cpu
+% InitialDist should be on cpu, output is on cpu
+% The simulation is done on the gpu: loop over ages, vectorised over the simoptions.numbersims simulations
 %
 % Intended to be called from SimPanelValues_FHorz_Case1()
 
@@ -9,7 +10,7 @@ l_a=length(n_a);
 N_z=prod(n_z);
 if N_z>0
     l_z=length(n_z);
-    cumsumpi_z_J=cumsum(pi_z_J,2);
+    cumsumpi_z_J=cumsum(gpuArray(pi_z_J),2); % [N_z,N_zprime,N_j]
 else
     l_z=0;
 end
@@ -18,7 +19,7 @@ if N_e==0
     l_e=0;
 else
     l_e=length(simoptions.n_e);
-    cumsumpi_e_J=gather(cumsum(simoptions.pi_e_J,1));
+    cumsumpi_e_J=cumsum(gpuArray(simoptions.pi_e_J),1); % [N_e,N_j]
 end
 
 cumsumInitialDistVec=cumsum(InitialDist(:))/sum(InitialDist(:)); % Note: by using (:) I can ignore what the original dimensions were
@@ -69,10 +70,10 @@ else
 end
 
 
-%% Simulations are done on cpu
-Policy_aprime=gather(Policy_aprime);
+%% Simulations are done on gpu
+Policy_aprime=gpuArray(Policy_aprime);
 if simoptions.gridinterplayer==1
-    CumPolicyProbs=gather(CumPolicyProbs);
+    CumPolicyProbs=gpuArray(CumPolicyProbs);
 end
 
 %% First do the case without e variables, otherwise do with e variables
@@ -103,20 +104,39 @@ if N_z==0
         seedpoints=gather(floor(seedpoints)); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
 
         % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-        SimPanel=nan(2,N_j,simoptions.numbersims); % (a,j)
+        % Simulate: loop over ages, vectorised over the simulations. Each simulation is recorded from its initial age for
+        % simoptions.simperiods periods (or to N_j); before its initial age it just holds its seedpoint.
+        initialage=seedpoints(:,2); % j in (a,j)
+        lastage=min(initialage+simoptions.simperiods,N_j);
+        jjstart=min(initialage);
+        jjend=max(lastage);
+        initialage=gpuArray(initialage);
+        lastage=gpuArray(lastage);
+        currstate_a=gpuArray(seedpoints(:,1));
+        SimPanel=nan(simoptions.numbersims,N_j,2,'gpuArray'); % (ii,j,[a,j])
         if simoptions.gridinterplayer==0
-            parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                seedpoint=seedpoints(ii,:);
-                SimLifeCycleKron=SimLifeCycleIndexes_FHorz_noz_raw(Policy_aprime,N_j, simoptions, seedpoint);
-                SimPanel(:,:,ii)=SimLifeCycleKron;
+            for jj=jjstart:jjend
+                SimPanel(:,jj,1)=currstate_a;
+                if jj<jjend
+                    started=(initialage<=jj);
+                    aprime=Policy_aprime(currstate_a+N_a*(jj-1));
+                    currstate_a(started)=aprime(started);
+                end
             end
         elseif simoptions.gridinterplayer==1
-            parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                seedpoint=seedpoints(ii,:);
-                SimLifeCycleKron=SimLifeCycleIndexes_FHorz_PolicyProbs_noz_raw(Policy_aprime,CumPolicyProbs,N_j, simoptions, seedpoint);
-                SimPanel(:,:,ii)=SimLifeCycleKron;
+            for jj=jjstart:jjend
+                SimPanel(:,jj,1)=currstate_a;
+                if jj<jjend
+                    started=(initialage<=jj);
+                    probindex=1+(CumPolicyProbs(currstate_a+N_a*2*(jj-1))<=rand(simoptions.numbersims,1,'gpuArray')); % CumPolicyProbs is [N_a,2,N_j]; lower grid point if the draw is below the prob of the lower index
+                    aprime=Policy_aprime(currstate_a+N_a*(probindex-1)+N_a*2*(jj-1));
+                    currstate_a(started)=aprime(started);
+                end
             end
         end
+        SimPanel(:,:,2)=repmat(1:N_j,simoptions.numbersims,1); % j
+        SimPanel(repmat((1:N_j)<initialage | (1:N_j)>lastage,1,1,2))=NaN; % only ages initialage to lastage are recorded
+        SimPanel=gather(permute(SimPanel,[3,2,1])); % [2,N_j,numbersims]
 
         if simoptions.simpanelindexkron==0 % Convert results out of kron
             SimPanelKron=reshape(SimPanel,[2,N_j*simoptions.numbersims]);
@@ -154,20 +174,46 @@ if N_z==0
         seedpoints=gather(floor(seedpoints)); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
 
         % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-        SimPanel=nan(3,N_j,simoptions.numbersims); % (a,e,j)
+        % Simulate: loop over ages, vectorised over the simulations. Each simulation is recorded from its initial age for
+        % simoptions.simperiods periods (or to N_j); before its initial age it just holds its seedpoint.
+        initialage=seedpoints(:,3); % j in (a,e,j)
+        lastage=min(initialage+simoptions.simperiods,N_j);
+        jjstart=min(initialage);
+        jjend=max(lastage);
+        initialage=gpuArray(initialage);
+        lastage=gpuArray(lastage);
+        currstate_a=gpuArray(seedpoints(:,1));
+        currstate_e=gpuArray(seedpoints(:,2));
+        SimPanel=nan(simoptions.numbersims,N_j,3,'gpuArray'); % (ii,j,[a,e,j])
         if simoptions.gridinterplayer==0
-            parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                seedpoint=seedpoints(ii,:);
-                SimLifeCycleKron=SimLifeCycleIndexes_FHorz_noz_e_raw(Policy_aprime,N_j,cumsumpi_e_J, simoptions, seedpoint);
-                SimPanel(:,:,ii)=SimLifeCycleKron;
+            for jj=jjstart:jjend
+                SimPanel(:,jj,1)=currstate_a;
+                SimPanel(:,jj,2)=currstate_e;
+                if jj<jjend
+                    started=(initialage<=jj);
+                    aprime=Policy_aprime(currstate_a+N_a*(currstate_e-1)+N_a*N_e*(jj-1));
+                    eprime=min(1+sum(cumsumpi_e_J(:,jj+1)'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e); % the e realized in period jj+1
+                    currstate_a(started)=aprime(started);
+                    currstate_e(started)=eprime(started);
+                end
             end
         elseif simoptions.gridinterplayer==1
-            parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                seedpoint=seedpoints(ii,:);
-                SimLifeCycleKron=SimLifeCycleIndexes_FHorz_PolicyProbs_noz_e_raw(Policy_aprime,CumPolicyProbs,N_j,cumsumpi_e_J, simoptions, seedpoint);
-                SimPanel(:,:,ii)=SimLifeCycleKron;
+            for jj=jjstart:jjend
+                SimPanel(:,jj,1)=currstate_a;
+                SimPanel(:,jj,2)=currstate_e;
+                if jj<jjend
+                    started=(initialage<=jj);
+                    probindex=1+(CumPolicyProbs(currstate_a+N_a*(currstate_e-1)+N_a*N_e*2*(jj-1))<=rand(simoptions.numbersims,1,'gpuArray')); % CumPolicyProbs is [N_a,N_e,2,N_j]; lower grid point if the draw is below the prob of the lower index
+                    aprime=Policy_aprime(currstate_a+N_a*(currstate_e-1)+N_a*N_e*(probindex-1)+N_a*N_e*2*(jj-1));
+                    eprime=min(1+sum(cumsumpi_e_J(:,jj+1)'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e); % the e realized in period jj+1
+                    currstate_a(started)=aprime(started);
+                    currstate_e(started)=eprime(started);
+                end
             end
         end
+        SimPanel(:,:,3)=repmat(1:N_j,simoptions.numbersims,1); % j
+        SimPanel(repmat((1:N_j)<initialage | (1:N_j)>lastage,1,1,3))=NaN; % only ages initialage to lastage are recorded
+        SimPanel=gather(permute(SimPanel,[3,2,1])); % [3,N_j,numbersims]
 
         if simoptions.simpanelindexkron==0 % Convert results out of kron
             SimPanelKron=reshape(SimPanel,[3,N_j*simoptions.numbersims]);
@@ -210,20 +256,46 @@ else % N_z>0
         seedpoints=gather(floor(seedpoints)); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
 
         % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-        SimPanel=nan(3,N_j,simoptions.numbersims); % (a,z,j)
+        % Simulate: loop over ages, vectorised over the simulations. Each simulation is recorded from its initial age for
+        % simoptions.simperiods periods (or to N_j); before its initial age it just holds its seedpoint.
+        initialage=seedpoints(:,3); % j in (a,z,j)
+        lastage=min(initialage+simoptions.simperiods,N_j);
+        jjstart=min(initialage);
+        jjend=max(lastage);
+        initialage=gpuArray(initialage);
+        lastage=gpuArray(lastage);
+        currstate_a=gpuArray(seedpoints(:,1));
+        currstate_z=gpuArray(seedpoints(:,2));
+        SimPanel=nan(simoptions.numbersims,N_j,3,'gpuArray'); % (ii,j,[a,z,j])
         if simoptions.gridinterplayer==0
-            parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                seedpoint=seedpoints(ii,:);
-                SimLifeCycleKron=SimLifeCycleIndexes_FHorz_raw(Policy_aprime,N_j,cumsumpi_z_J, simoptions, seedpoint);
-                SimPanel(:,:,ii)=SimLifeCycleKron;
+            for jj=jjstart:jjend
+                SimPanel(:,jj,1)=currstate_a;
+                SimPanel(:,jj,2)=currstate_z;
+                if jj<jjend
+                    started=(initialage<=jj);
+                    aprime=Policy_aprime(currstate_a+N_a*(currstate_z-1)+N_a*N_z*(jj-1));
+                    zprime=min(1+sum(cumsumpi_z_J(currstate_z,:,jj)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                    currstate_a(started)=aprime(started);
+                    currstate_z(started)=zprime(started);
+                end
             end
         elseif simoptions.gridinterplayer==1
-            parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                seedpoint=seedpoints(ii,:);
-                SimLifeCycleKron=SimLifeCycleIndexes_FHorz_PolicyProbs_raw(Policy_aprime,CumPolicyProbs,N_j,cumsumpi_z_J, simoptions, seedpoint);
-                SimPanel(:,:,ii)=SimLifeCycleKron;
+            for jj=jjstart:jjend
+                SimPanel(:,jj,1)=currstate_a;
+                SimPanel(:,jj,2)=currstate_z;
+                if jj<jjend
+                    started=(initialage<=jj);
+                    probindex=1+(CumPolicyProbs(currstate_a+N_a*(currstate_z-1)+N_a*N_z*2*(jj-1))<=rand(simoptions.numbersims,1,'gpuArray')); % CumPolicyProbs is [N_a,N_z,2,N_j]; lower grid point if the draw is below the prob of the lower index
+                    aprime=Policy_aprime(currstate_a+N_a*(currstate_z-1)+N_a*N_z*(probindex-1)+N_a*N_z*2*(jj-1));
+                    zprime=min(1+sum(cumsumpi_z_J(currstate_z,:,jj)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                    currstate_a(started)=aprime(started);
+                    currstate_z(started)=zprime(started);
+                end
             end
         end
+        SimPanel(:,:,3)=repmat(1:N_j,simoptions.numbersims,1); % j
+        SimPanel(repmat((1:N_j)<initialage | (1:N_j)>lastage,1,1,3))=NaN; % only ages initialage to lastage are recorded
+        SimPanel=gather(permute(SimPanel,[3,2,1])); % [3,N_j,numbersims]
 
         if simoptions.simpanelindexkron==0 % Convert results out of kron
             SimPanelKron=reshape(SimPanel,[3,N_j*simoptions.numbersims]);
@@ -266,20 +338,53 @@ else % N_z>0
         seedpoints=gather(floor(seedpoints)); % For some reason seedpoints had heaps of '.0000' decimal places and were not being treated as integers, this solves that.
 
         % simoptions.simpanelindexkron==1 % Create the simulated data in kron form
-        SimPanel=nan(4,N_j,simoptions.numbersims); % (a,z,e,j)
+        % Simulate: loop over ages, vectorised over the simulations. Each simulation is recorded from its initial age for
+        % simoptions.simperiods periods (or to N_j); before its initial age it just holds its seedpoint.
+        initialage=seedpoints(:,4); % j in (a,z,e,j)
+        lastage=min(initialage+simoptions.simperiods,N_j);
+        jjstart=min(initialage);
+        jjend=max(lastage);
+        initialage=gpuArray(initialage);
+        lastage=gpuArray(lastage);
+        currstate_a=gpuArray(seedpoints(:,1));
+        currstate_z=gpuArray(seedpoints(:,2));
+        currstate_e=gpuArray(seedpoints(:,3));
+        SimPanel=nan(simoptions.numbersims,N_j,4,'gpuArray'); % (ii,j,[a,z,e,j])
         if simoptions.gridinterplayer==0
-            parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                seedpoint=seedpoints(ii,:);
-                SimLifeCycleKron=SimLifeCycleIndexes_FHorz_e_raw(Policy_aprime,N_j,cumsumpi_z_J,cumsumpi_e_J, simoptions, seedpoint);
-                SimPanel(:,:,ii)=SimLifeCycleKron;
+            for jj=jjstart:jjend
+                SimPanel(:,jj,1)=currstate_a;
+                SimPanel(:,jj,2)=currstate_z;
+                SimPanel(:,jj,3)=currstate_e;
+                if jj<jjend
+                    started=(initialage<=jj);
+                    aprime=Policy_aprime(currstate_a+N_a*(currstate_z-1)+N_a*N_z*(currstate_e-1)+N_a*N_z*N_e*(jj-1));
+                    zprime=min(1+sum(cumsumpi_z_J(currstate_z,:,jj)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                    eprime=min(1+sum(cumsumpi_e_J(:,jj+1)'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e); % the e realized in period jj+1
+                    currstate_a(started)=aprime(started);
+                    currstate_z(started)=zprime(started);
+                    currstate_e(started)=eprime(started);
+                end
             end
         elseif simoptions.gridinterplayer==1
-            parfor ii=1:simoptions.numbersims % This is only change from the simoptions.parallel==0
-                seedpoint=seedpoints(ii,:);
-                SimLifeCycleKron=SimLifeCycleIndexes_FHorz_PolicyProbs_e_raw(Policy_aprime,CumPolicyProbs,N_j,cumsumpi_z_J,cumsumpi_e_J, simoptions, seedpoint);
-                SimPanel(:,:,ii)=SimLifeCycleKron;
+            for jj=jjstart:jjend
+                SimPanel(:,jj,1)=currstate_a;
+                SimPanel(:,jj,2)=currstate_z;
+                SimPanel(:,jj,3)=currstate_e;
+                if jj<jjend
+                    started=(initialage<=jj);
+                    probindex=1+(CumPolicyProbs(currstate_a+N_a*(currstate_z-1)+N_a*N_z*(currstate_e-1)+N_a*N_z*N_e*2*(jj-1))<=rand(simoptions.numbersims,1,'gpuArray')); % CumPolicyProbs is [N_a,N_z,N_e,2,N_j]; lower grid point if the draw is below the prob of the lower index
+                    aprime=Policy_aprime(currstate_a+N_a*(currstate_z-1)+N_a*N_z*(currstate_e-1)+N_a*N_z*N_e*(probindex-1)+N_a*N_z*N_e*2*(jj-1));
+                    zprime=min(1+sum(cumsumpi_z_J(currstate_z,:,jj)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
+                    eprime=min(1+sum(cumsumpi_e_J(:,jj+1)'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e); % the e realized in period jj+1
+                    currstate_a(started)=aprime(started);
+                    currstate_z(started)=zprime(started);
+                    currstate_e(started)=eprime(started);
+                end
             end
         end
+        SimPanel(:,:,4)=repmat(1:N_j,simoptions.numbersims,1); % j
+        SimPanel(repmat((1:N_j)<initialage | (1:N_j)>lastage,1,1,4))=NaN; % only ages initialage to lastage are recorded
+        SimPanel=gather(permute(SimPanel,[3,2,1])); % [4,N_j,numbersims]
 
         if simoptions.simpanelindexkron==0 % Convert results out of kron
             SimPanelKron=reshape(SimPanel,[4,N_j*simoptions.numbersims]);
