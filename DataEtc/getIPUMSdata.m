@@ -4,24 +4,43 @@ function [output, files] = getIPUMSdata(api_key, collection, varList, yearStart,
 % IPUMS Extract API (v2). Blocking call: returns when the parsed data is
 % in `output`.
 %
-% Currently supports collection 'cps'; other IPUMS collections (e.g.
-% 'usa', 'ipumsi', 'atus') are stubs that will need their own sample-ID
-% expander and parser.
+% Currently supports collections 'cps' (IPUMS CPS) and 'census' (IPUMS
+% USA: the decennial census samples and the American Community Survey);
+% other IPUMS collections (e.g. 'ipumsi', 'atus') are stubs that will need
+% their own sample-ID expander and parser.
 %
 % Inputs
 %   api_key      IPUMS API key (required). Generate one at
 %                  https://account.ipums.org/api_keys after creating a
 %                  (free) IPUMS account. If empty, the function prints
 %                  instructions and errors out.
-%   collection   string, IPUMS collection name. Today only 'cps'.
+%   collection   string: 'cps' (IPUMS CPS) or 'census' (IPUMS USA)
 %   varList      cellstr of IPUMS variable mnemonics, e.g.
 %                  {'YEAR','SEX','AGE','EDUC','WKSWORK1','UHRSWORKLY', ...
 %                   'ASECWT','ASECFLAG'}
 %   yearStart    integer survey-year lower bound, e.g. 1976
 %   yearEnd      integer survey-year upper bound, e.g. 2008
-%   sampleType   (optional) selects which CPS samples to include:
+%   sampleType   (optional) selects which samples to include.
+%                For 'cps':
 %                  'asec' (default) -> cps<yyyy>_03s
 %                  'basic'          -> reserved for future
+%                For 'census' (one sample per year in yearStart:yearEnd
+%                that has one; years without a sample, e.g. 1890, are
+%                skipped):
+%                  'decennial' (default) -> the 1% national sample of each
+%                       census year 1850-2000 (1970: Form 1 state sample,
+%                       us1970a), plus the 2010 10% sample (the 2010 census
+%                       had no long form, so it has basic demographics only)
+%                  'decennial5' -> as 'decennial', but the 5% sample in the
+%                       years that have one (1900, 1930, 1960, 1980, 1990,
+%                       2000)
+%                  'acs'  -> the 1-year American Community Survey,
+%                       2000-2024 (us2000d, then us<yyyy>a)
+%                  a cellstr of IPUMS USA sample IDs, e.g.
+%                       {'us1970a','us1970b','us1990b'}, to choose the
+%                       samples directly (yearStart/yearEnd are then only
+%                       used in the extract description); the list of IDs is
+%                       at https://usa.ipums.org/usa-action/samples/sample_ids
 %   keepFiles    (optional) 0 (default) deletes the downloaded data and
 %                metadata files after parsing; 1 leaves them on disk
 %   dataDir      (optional) folder to download into; defaults to pwd
@@ -57,7 +76,7 @@ downloadTimeoutSec = 600;                                 % per file download
 if nargin<5
     error('getIPUMSdata: requires at least api_key, collection, varList, yearStart, yearEnd');
 end
-if nargin<6 || isempty(sampleType), sampleType = 'asec';    end
+if nargin<6, sampleType = [];    end
 if nargin<7 || isempty(keepFiles),  keepFiles  = 0;         end
 if nargin<8 || isempty(dataDir),    dataDir    = pwd;       end
 if nargin<9 || isempty(jobname)
@@ -97,10 +116,25 @@ if ~isnumeric(yearStart) || ~isnumeric(yearEnd) || yearStart>yearEnd
     error('getIPUMSdata: yearStart and yearEnd must be integers with yearStart<=yearEnd');
 end
 
-if ~strcmp(collection,'cps')
+% apiCollection is the collection name the IPUMS API uses ('census' is IPUMS USA)
+if strcmp(collection,'cps')
+    apiCollection = 'cps';
+    if isempty(sampleType), sampleType = 'asec'; end
+elseif strcmp(collection,'census')
+    apiCollection = 'usa';
+    if isempty(sampleType), sampleType = 'decennial'; end
+else
     error(['getIPUMSdata: collection ''%s'' is not yet supported ', ...
-           '(only ''cps'' is wired up). Add a branch in expandSampleRange ', ...
+           '(only ''cps'' and ''census'' are wired up). Add a branch in expandSampleRange ', ...
            'and parseDownload to support a new IPUMS collection.'], collection);
+end
+if ischar(sampleType) || isstring(sampleType)
+    sampleType = char(sampleType);
+    sampleTypeLabel = sampleType;
+elseif iscellstr(sampleType) && strcmp(collection,'census') %#ok<ISCLSTR>
+    sampleTypeLabel = 'samples chosen directly';
+else
+    error('getIPUMSdata: sampleType must be a string (or, for ''census'', a cellstr of IPUMS USA sample IDs)');
 end
 
 if exist(dataDir,'dir')~=7
@@ -113,7 +147,7 @@ end
 sampleIds = expandSampleRange(collection, yearStart, yearEnd, sampleType);
 if isempty(sampleIds)
     error('getIPUMSdata: no IPUMS samples in range %d-%d for collection %s / sampleType %s', ...
-          yearStart, yearEnd, collection, sampleType);
+          yearStart, yearEnd, collection, sampleTypeLabel);
 end
 
 % Build the JSON body. We use jsonencode rather than letting webwrite
@@ -133,11 +167,11 @@ for ii=1:numel(varList)
 end
 jsonBody = jsonencode(body);
 
-submitUrl = sprintf('%s/extracts?collection=%s&version=%s', apiBase, collection, apiVersion);
+submitUrl = sprintf('%s/extracts?collection=%s&version=%s', apiBase, apiCollection, apiVersion);
 
 fprintf('\n');
 fprintf('getIPUMSdata: requesting an IPUMS %s extract\n', upper(collection));
-fprintf('  samples:   %d (survey years %d-%d, %s)\n', numel(sampleIds), yearStart, yearEnd, sampleType);
+fprintf('  samples:   %d (survey years %d-%d, %s: %s)\n', numel(sampleIds), yearStart, yearEnd, sampleTypeLabel, strjoin(sampleIds, ', '));
 fprintf('  variables: %d (%s)\n', numel(varList), strjoin(varList, ', '));
 fprintf('  jobname:   %s (saving to %s)\n', jobname, dataDir);
 fprintf('Sending request to IPUMS...\n');
@@ -160,7 +194,7 @@ fprintf('%d minutes for up to %d minutes total.\n', round(pollIntervalSec/60), m
 %  Phase 2: poll until ready (blocking)
 %% ------------------------------------------------------------------
 statusUrl = sprintf('%s/extracts/%d?collection=%s&version=%s', ...
-                    apiBase, extractId, collection, apiVersion);
+                    apiBase, extractId, apiCollection, apiVersion);
 info = waitForExtract(statusUrl, api_key, pollIntervalSec, maxWaitMin, httpTimeoutSec);
 
 %% ------------------------------------------------------------------
@@ -234,6 +268,40 @@ switch collection
                 error('getIPUMSdata: sampleType ''basic'' not yet implemented for CPS');
             otherwise
                 error('getIPUMSdata: unknown sampleType ''%s'' for CPS', sampleType);
+        end
+    case 'census'
+        % IPUMS USA sample IDs: us<year><letter>, see https://usa.ipums.org/usa-action/samples/sample_ids
+        if iscellstr(sampleType) %#ok<ISCLSTR>
+            sampleIds = sampleType(:)';
+            return
+        end
+        % Columns: census year, 1% national sample, 5% sample ('' where there is none)
+        censusSamples = {1850,'us1850a','';  1860,'us1860a','';  1870,'us1870a','';  1880,'us1880a','';
+                         1900,'us1900k','us1900j';  1910,'us1910k','';  1920,'us1920a','';  1930,'us1930a','us1930b';
+                         1940,'us1940a','';  1950,'us1950a','';  1960,'us1960a','us1960b';  1970,'us1970a','';
+                         1980,'us1980b','us1980a';  1990,'us1990b','us1990a';  2000,'us2000g','us2000a';  2010,'us2010g',''};
+        switch lower(sampleType)
+            case {'decennial','decennial5'}
+                for ii=1:size(censusSamples,1)
+                    if censusSamples{ii,1}>=yearStart && censusSamples{ii,1}<=yearEnd
+                        if strcmpi(sampleType,'decennial5') && ~isempty(censusSamples{ii,3})
+                            sampleIds{end+1} = censusSamples{ii,3}; %#ok<AGROW>
+                        else
+                            sampleIds{end+1} = censusSamples{ii,2}; %#ok<AGROW>
+                        end
+                    end
+                end
+            case 'acs'
+                % 1-year ACS: us2000d for 2000, then us<yyyy>a
+                for yy = max(yearStart,2000):min(yearEnd,2024)
+                    if yy==2000
+                        sampleIds{end+1} = 'us2000d'; %#ok<AGROW>
+                    else
+                        sampleIds{end+1} = sprintf('us%da', yy); %#ok<AGROW>
+                    end
+                end
+            otherwise
+                error('getIPUMSdata: unknown sampleType ''%s'' for census (use ''decennial'', ''decennial5'', ''acs'', or a cellstr of sample IDs)', sampleType);
         end
     otherwise
         error('expandSampleRange: collection ''%s'' not implemented', collection);
@@ -339,7 +407,7 @@ while true
             msg = '';
             if isfield(info,'errors'), msg = jsonencode(info.errors); end
             error('getIPUMSdata: extract ended with status ''%s''. Errors: %s', info.status, msg);
-        case {'queued','started','produced'}
+        case {'queued','started','produced','published'}
             % keep polling
         otherwise
             warning('getIPUMSdata: unrecognised status ''%s''; continuing to poll', info.status);
@@ -451,7 +519,8 @@ function output = parseDownload(collection, jobnamePath)
 % Hand off to the collection-specific parser. jobnamePath is the path
 % stem (no extension); the parser appends .dat / _sps.txt etc.
 switch collection
-    case 'cps'
+    case {'cps','census'}
+        % ImportCPSdata reads any IPUMS fixed-width extract (.dat plus the .sps metadata), so it serves both
         output = ImportCPSdata(jobnamePath);
     otherwise
         error('parseDownload: collection ''%s'' not implemented', collection);
