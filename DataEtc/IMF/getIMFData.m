@@ -26,6 +26,13 @@ function output = getIMFData(database_id, series_code, observation_start, observ
 % 3-letter country codes (with county names), and the frequency values
 % (monthly, quarterly, annual,etc.).
 %
+% If the only input is a database_id, e.g. getIMFData('WEO'), the output
+% lists the variables in that database: output.SeriesCodeFormat says what
+% the parts of a series_code are (e.g., 'COUNTRY.INDICATOR.FREQUENCY'), and
+% for each part there is a table of the codes that appear in that database
+% together with their names (e.g., output.INDICATOR for WEO). It also lists
+% the vintages of that database (output.Vintages), and the period covered.
+%
 % database_id: supports essentially all IMF databases, including
 % Balance of Payments (BOP), International Investment Position (IIP),
 % National Economic Accounts (ANEA, QNEA), World Economic Outlook (WEO),
@@ -50,8 +57,13 @@ function output = getIMFData(database_id, series_code, observation_start, observ
 %    Dates are 'yyyy-mm-dd' (e.g., '2015-01-01') or just a year 'yyyy' (e.g., '2015').
 %    A year as observation_start means from the start of that year, a year as
 %    observation_end means to the end of that year.
-%  - To access vintage data you need to include a 'vintage_id'. [Not yet
-%    implemented for the new IMF API]
+%  - To access vintage data you need to include a 'vintage_id'. This is a
+%    string with the year and month of the vintage, e.g., '2025M10' or
+%    '2025-10' for the October 2025 vintage. e.g.,
+%      getIMFData('WEO','AUS.NGDPD.A',[],[],'2025M10')
+%    (The IMF stores each vintage as a separate database, e.g., 'WEO_2025_OCT_VINTAGE'.
+%    Use getIMFData('WEO') to see which vintages exist. Only recent
+%    vintages are available, and only for some databases.)
 %
 % I have deliberately made it so that the actual output is similar to that
 % from getFredData().
@@ -83,12 +95,6 @@ function output = getIMFData(database_id, series_code, observation_start, observ
 
 
 output=struct();
-
-if nargin==5
-    if ~isempty(vintage_id)
-        error('Have not yet implemented vintage for IMF new API, email me if you want/need.')
-    end
-end
 
 
 %% If you set only one input, and it is empty, then returns a list of all the relevant IMF databases
@@ -170,15 +176,163 @@ for ii=1:length(dataflows)
     databaselist{ii}=dataflows{ii}.id;
     databaseagency{ii}=dataflows{ii}.agencyID;
 end
-dbindex=find(strcmp(databaselist,database_id));
-if isempty(dbindex)
+if ~any(strcmp(databaselist,database_id))
     error(['getIMFData: database_id ''',database_id,''' is not an IMF database (use getIMFData('''') to list all databases; e.g., national accounts are ''ANEA'' and ''QNEA'', not ''NEA'')'])
+end
+
+%% Vintages: the IMF stores each vintage as a separate database, named <database_id>_<yyyy>_<MONTH>_VINTAGE
+% where MONTH is sometimes three letters (e.g., OCT) and sometimes the full name (e.g., SEPTEMBER)
+vintagelist={};
+for ii=1:length(databaselist)
+    if ~isempty(regexp(databaselist{ii},['^',database_id,'_\d{4}_[A-Z]+_VINTAGE$'],'once'))
+        vintagelist{end+1,1}=databaselist{ii};
+    end
+end
+database_id_full=database_id;
+if nargin==5
+    if ~isempty(vintage_id)
+        % vintage_id is 'yyyyMmm' or 'yyyy-mm' (e.g., '2025M10' or '2025-10')
+        vintage_year=vintage_id(1:4);
+        vintage_month=str2double(vintage_id(6:end));
+        if isnan(vintage_month) || vintage_month<1 || vintage_month>12
+            error(['getIMFData: vintage_id ''',vintage_id,''' should be year and month, e.g., ''2025M10'' or ''2025-10'''])
+        end
+        monthnames3={'JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'};
+        monthnamesfull={'JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER'};
+        vintage_id_3=[database_id,'_',vintage_year,'_',monthnames3{vintage_month},'_VINTAGE'];
+        vintage_id_full=[database_id,'_',vintage_year,'_',monthnamesfull{vintage_month},'_VINTAGE'];
+        if any(strcmp(databaselist,vintage_id_3))
+            database_id_full=vintage_id_3;
+        elseif any(strcmp(databaselist,vintage_id_full))
+            database_id_full=vintage_id_full;
+        elseif isempty(vintagelist)
+            error(['getIMFData: there are no vintages of the ',database_id,' database'])
+        else
+            error(['getIMFData: there is no ',vintage_id,' vintage of the ',database_id,' database, the vintages are: ',strjoin(vintagelist',', ')])
+        end
+    end
+end
+dbindex=find(strcmp(databaselist,database_id_full));
+
+%% If the only input is the database_id, list the variables in that database
+if nargin==1
+    str_agencyID=databaseagency{dbindex};
+    output.Database=database_id;
+    output.Agency=str_agencyID;
+
+    % The dataflow says which data structure definition (DSD) the database uses
+    JSONdataflow=webread(['https://api.imf.org/external/sdmx/3.0/structure/dataflow/',str_agencyID,'/',database_id,'/+']);
+    output.DatabaseName=JSONdataflow.data.dataflows(1).name;
+    % structure is like 'urn:sdmx:org.sdmx.infomodel.datastructure.DataStructure=IMF.RES:DSD_WEO(9.0.0)'
+    temp=extractAfter(JSONdataflow.data.dataflows(1).structure,'=');
+    dsd_agency=extractBefore(temp,':');
+    dsd_id=extractBetween(temp,':','(');
+    dsd_version=extractBetween(temp,'(',')');
+    % Get the DSD, with the concept schemes that it uses (references=children)
+    JSONdsd=webread(['https://api.imf.org/external/sdmx/3.0/structure/datastructure/',dsd_agency,'/',dsd_id{1},'/',strrep(dsd_version{1},'+','%2B'),'?references=children']);
+
+    % The dimensions of the DSD are the parts of the series_code (in order)
+    dims=JSONdsd.data.dataStructures(1).dataStructureComponents.dimensionList.dimensions;
+    if isstruct(dims) % webread gives a struct array if all have the same fields, otherwise a cell array
+        dims=num2cell(dims);
+    end
+
+    % Each dimension is a 'concept', and the concept says which codelist contains the codes for that dimension.
+    % Concepts are identified as agency:conceptscheme.concept
+    conceptkeys={};
+    conceptcodelists={};
+    conceptschemes=JSONdsd.data.conceptSchemes;
+    if isstruct(conceptschemes)
+        conceptschemes=num2cell(conceptschemes);
+    end
+    for ii=1:length(conceptschemes)
+        concepts=conceptschemes{ii}.concepts;
+        if isstruct(concepts)
+            concepts=num2cell(concepts);
+        end
+        for jj=1:length(concepts)
+            conceptkeys{end+1}=[conceptschemes{ii}.agencyID,':',conceptschemes{ii}.id,'.',concepts{jj}.id];
+            conceptcodelists{end+1}='';
+            if isfield(concepts{jj},'coreRepresentation')
+                if isfield(concepts{jj}.coreRepresentation,'enumeration')
+                    conceptcodelists{end}=concepts{jj}.coreRepresentation.enumeration;
+                end
+            end
+        end
+    end
+
+    % Availability says which codes actually appear in the database (codelists often contain many more codes)
+    JSONavail=webread(['https://api.imf.org/external/sdmx/3.0/availability/dataflow/',str_agencyID,'/',database_id,'/+/*/*']);
+    availcomponents=JSONavail.data.dataConstraints(1).cubeRegions(1).components;
+    if isstruct(availcomponents)
+        availcomponents=num2cell(availcomponents);
+    end
+    availids=cell(length(availcomponents),1);
+    for ii=1:length(availcomponents)
+        availids{ii}=availcomponents{ii}.id;
+    end
+    annotations=JSONavail.data.dataConstraints(1).annotations;
+    for ii=1:length(annotations)
+        if strcmp(annotations(ii).id,'time_period_start')
+            output.TimePeriodStart=annotations(ii).title;
+        elseif strcmp(annotations(ii).id,'time_period_end')
+            output.TimePeriodEnd=annotations(ii).title;
+        end
+    end
+
+    dimids=cell(1,length(dims));
+    for ii=1:length(dims)
+        dimids{ii}=dims{ii}.id;
+        % Find the codelist for this dimension
+        % conceptIdentity is like 'urn:sdmx:org.sdmx.infomodel.conceptscheme.Concept=IMF.RES:CS_WEO(4.0+.0).INDICATOR', drop the version to match the concept keys
+        conceptkey=regexprep(extractAfter(dims{ii}.conceptIdentity,'='),'\(.*\)','');
+        codelisturn=conceptcodelists{strcmp(conceptkeys,conceptkey)};
+        if isfield(dims{ii},'localRepresentation') % a dimension can overrule the codelist of the concept
+            if isfield(dims{ii}.localRepresentation,'enumeration')
+                codelisturn=dims{ii}.localRepresentation.enumeration;
+            end
+        end
+        % codelisturn is like 'urn:sdmx:org.sdmx.infomodel.codelist.Codelist=IMF.RES:CL_WEO_INDICATOR(2.0+.0)'
+        temp=extractAfter(codelisturn,'=');
+        cl_agency=extractBefore(temp,':');
+        cl_id=extractBetween(temp,':','(');
+        cl_version=extractBetween(temp,'(',')');
+        JSONcodelist=webread(['https://api.imf.org/external/sdmx/3.0/structure/codelist/',cl_agency,'/',cl_id{1},'/',strrep(cl_version{1},'+','%2B')]);
+        codes=JSONcodelist.data.codelists(1).codes;
+        if isstruct(codes)
+            codes=num2cell(codes);
+        end
+        codeids=cell(length(codes),1);
+        codenames=cell(length(codes),1);
+        for jj=1:length(codes)
+            codeids{jj}=codes{jj}.id;
+            codenames{jj}=codes{jj}.name;
+        end
+
+        % Keep only the codes that appear in the database
+        availvalues=availcomponents{strcmp(availids,dimids{ii})}.values;
+        availcodes={availvalues.value}';
+        availnames=cell(length(availcodes),1);
+        for jj=1:length(availcodes)
+            cc=find(strcmp(codeids,availcodes{jj}),1);
+            if isempty(cc)
+                availnames{jj}='';
+            else
+                availnames{jj}=codenames{cc};
+            end
+        end
+        output.(dimids{ii})=table(string(availcodes),string(availnames),'VariableNames',["Code","Name"]);
+    end
+    output.SeriesCodeFormat=strjoin(dimids,'.');
+    output.Vintages=vintagelist;
+
+    return
 end
 
 %% Set up the data request based on the inputs
 str_context='dataflow';
 str_agencyID=databaseagency{dbindex};
-str_resourceID=database_id;% resource ID will be the database the user asked for
+str_resourceID=database_id_full;% resource ID will be the database the user asked for (or the vintage of it)
 str_version='+'; % the latest stable version (I should make it an option for the user to overwrite this)
 str_key=series_code; % The key is the series code from IMF Data Explorer, e.g., 'AUS.NETAL_P.NIIP.USD.A'
 
@@ -224,6 +378,9 @@ JSONdata = webread(str_request,options);
 % JSONdata.data is a rather odd structure, but data is buried in there
 
 %% Data is in JSONdata, now parse it into something easier to use
+if ~isfield(JSONdata.data.dataSets,'series')
+    error(['getIMFData: there is no data for series_code ''',series_code,''' in the ',database_id_full,' database (use getIMFData(''',database_id,''') to list the codes in that database)'])
+end
 vlist=fieldnames(JSONdata.data.dataSets.series); % is singular as long as you are not using wildcard entries
 if length(vlist)>1
     error('getIMFData: your series_code matches more than one data series (wildcards, or empty parts of the series_code, are not supported)')
