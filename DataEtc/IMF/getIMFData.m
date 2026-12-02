@@ -378,12 +378,25 @@ JSONdata = webread(str_request,options);
 % JSONdata.data is a rather odd structure, but data is buried in there
 
 %% Data is in JSONdata, now parse it into something easier to use
+% If there is no data, warn and return empty Data and Dates (rather than error, so that you can loop over, e.g., countries)
 if ~isfield(JSONdata.data.dataSets,'series')
-    error(['getIMFData: there is no data for series_code ''',series_code,''' in the ',database_id_full,' database (use getIMFData(''',database_id,''') to list the codes in that database)'])
+    warning(['getIMFData: there is no data for series_code ''',series_code,''' in the ',database_id_full,' database (use getIMFData(''',database_id,''') to list the codes in that database), have returned empty Data and Dates'])
+    output.Data=nan(0,1);
+    output.Dates=NaT(0,1);
+    output.DataSeriesID=str_key;
+    return
 end
 vlist=fieldnames(JSONdata.data.dataSets.series); % is singular as long as you are not using wildcard entries
 if length(vlist)>1
     error('getIMFData: your series_code matches more than one data series (wildcards, or empty parts of the series_code, are not supported)')
+end
+if isempty(JSONdata.data.structures.dimensions.observation.values)
+    % IMF sometimes has a series with no observations (e.g., BOP has series in domestic currency, XDC, but the observations are only in USD)
+    warning(['getIMFData: series_code ''',series_code,''' exists in the ',database_id_full,' database but has no observations (for the dates requested), have returned empty Data and Dates. (Often another unit has the data, e.g., USD instead of XDC)'])
+    output.Data=nan(0,1);
+    output.Dates=NaT(0,1);
+    output.DataSeriesID=str_key;
+    return
 end
 dates={JSONdata.data.structures.dimensions.observation.values.value}';
 nperiods=length(dates);
@@ -395,11 +408,13 @@ for ii=1:length(obsnames)
     output.Data(str2double(obsnames{ii}(2:end))+1)=str2double(temp_ii{1});
 end
 
-% Dates come as 'yyyy' (annual), 'yyyy-Qq' (quarterly), 'yyyy-Mmm' (monthly)
+% Dates come as 'yyyy' (annual), 'yyyy-Ss' (half-yearly), 'yyyy-Qq' (quarterly), 'yyyy-Mmm' (monthly)
 output.Dates=NaT(nperiods,1);
 for ii=1:nperiods
     if length(dates{ii})==4
         output.Dates(ii)=datetime(str2double(dates{ii}),1,1);
+    elseif length(dates{ii})==7 && strcmp(dates{ii}(5:6),'-S')
+        output.Dates(ii)=datetime(str2double(dates{ii}(1:4)),6*(str2double(dates{ii}(7))-1)+1,1);
     elseif length(dates{ii})==7 && strcmp(dates{ii}(5:6),'-Q')
         output.Dates(ii)=datetime(str2double(dates{ii}(1:4)),3*(str2double(dates{ii}(7))-1)+1,1);
     elseif length(dates{ii})==8 && strcmp(dates{ii}(5:6),'-M')
