@@ -1,475 +1,268 @@
-function [output] = getIMFData(database_id, series_id, countrycode2L, frequency, observation_start, observation_end, vintage_id, adinput1, adinput2, adinput3,adinput4)
+function output = getIMFData(database_id, series_code, observation_start, observation_end, vintage_id)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
-% database_id: currently supports 'BOP', 'IFS', 'DOT', 'CPIS', 'FSI', 'CPI'
-%   and all seven GFS: 'GFSMAB', 'GFSE', 'GFSCOFOG', 'GFSR', 'GFSSSUC','GFSFALCS','GFSIBS'
-% [IMF datasets Balance of Payments (BOP), International Fiscal Statistics (IFS), 
-% Direction of Trade Statistics (DOT), Coordinated Portfolio Investment Survey (CPIS),
-% Financial Soundness Indicators (FSI), Consumer Price Index (CPI), and the seven
-% Government Finance Statistics (GFS): GFS Main Aggregates and Balances (GFSMAB), 
-% GFS Expense (GFSE), GFS Classification of the Functions of Government (GFSCOFOG), 
-% GFS Revenue (GFSR), GFS Statement of Sources and Uses of Cash (GFSSSUC),
-% GFS Financial Assets and Liabilities by Counterpart Sector (GFSFALCS), 
-% GFS Integrated Balance Sheet (GFSIBS).]
+% Easiest way to use:
+% https://data.imf.org/en/Data-Explorer
+% Navigate to data you want, click (i) info button on left of the variable
+% and it will say something like "AUS.NETAL_P.NIIP.USD.A"
+% This is the series_code. The Data Explorer URL contains the database_id,
+% e.g. datasetUrn=IMF.STA:IIP(13.0.0) means database_id='IIP'.
+% So that is all the info we need to use getIMFData to pull the same data:
+%   output=getIMFData('IIP','AUS.NETAL_P.NIIP.USD.A')
 %
-% If the only input is the database_id, then output will return a
-% dictionary of 'series_id' (and other inputs) and their names. 
-% This can then be searched to find the series_id for a variable when 
-% you only have some idea what the name might be.
+% Some examples:
+%   Net International Investment Position, Australia, USD, annual
+%     getIMFData('IIP','AUS.NETAL_P.NIIP.USD.A')
+%   GDP, Australia, current prices, domestic currency, annual
+%     getIMFData('ANEA','AUS.B1GQ.V.XDC.A')
+%   (National accounts are 'ANEA' for annual and 'QNEA' for quarterly, there is no 'NEA')
+%   GDP in USD from the World Economic Outlook (WEO codes have only three parts)
+%     getIMFData('WEO','AUS.NGDPD.A')
+%   CPI, USA, all items, index, monthly, from 2020-01 to 2020-12
+%     getIMFData('CPI','USA.CPI._T.IX.M','2020-01-01','2020-12-31')
+%
+% If the only input is the database_id='' the output lists all the
+% datasets (with the IMF department/agency that maintains them), and the
+% 3-letter country codes (with county names), and the frequency values
+% (monthly, quarterly, annual,etc.).
+%
+% database_id: supports essentially all IMF databases, including
+% Balance of Payments (BOP), International Investment Position (IIP),
+% National Economic Accounts (ANEA, QNEA), World Economic Outlook (WEO),
+% Consumer Price Index (CPI), International Trade in Goods (IMTS, formerly DOT),
+% Portfolio Investment Positions (PIP, formerly CPIS), Financial Soundness Indicators (FSIBSIS),
+% Government Finance Statistics (GFS_COFOG, GFS_BS, QGFS, etc.), and many more.
+% (Note: the old International Financial Statistics (IFS) database no longer
+% exists, its contents are now split across MFS_*, ER, CPI, QNEA, IL, etc.)
 %
 % -----------
 % Inputs:
-%   series_id: the code for the variable you want
-%   frequency: for example monthly M, quarterly Q, or annually A;
+%  - database_id: name of the IMF database, e.g. 'BOP' or 'ANEA'
+%  - series_code: the code for the data series, as given by the (i) info
+%      button in IMF Data Explorer, e.g., 'AUS.NETAL_P.NIIP.USD.A'
+%      The number of parts (separated by .) differs across databases, e.g.,
+%      WEO has three (country.indicator.frequency), IIP has five.
 %
-%   If you do not input observation_start and observation_end you will be
-%   given data for all available dates. Equivalently, set
-%   observation_start=[], and similarly for observation_end=[].
+% Optional Inputs:
+%  - If you do not input observation_start and observation_end you will be
+%    given data for all available dates. Equivalently, set
+%    observation_start=[], and similarly for observation_end=[].
+%    Dates are 'yyyy-mm-dd' (e.g., '2015-01-01') or just a year 'yyyy' (e.g., '2015').
+%    A year as observation_start means from the start of that year, a year as
+%    observation_end means to the end of that year.
+%  - To access vintage data you need to include a 'vintage_id'. [Not yet
+%    implemented for the new IMF API]
 %
-%   For BOP, FSI, IFS, CPI databases no further inputs are required. 
-%   Otherwise the additional inputs depend on the database.
-%   The additional inputs come after vintage_id, which can typically just be left empty, i.e., vintage_id=[]
-%   DOT uses one further input
-%   CPIS uses three further inputs. 
-%   GFSMAB,GFSE,GFSCOFOG,GFSR,GFSSSUC use two further inputs.
-%   GFSFALCS uses three further inputs.
-%   GFSIBS uses four further inputs.
-% -----------
-% The further inputs are:
-%   adinput1, adinput2, adinput3, adinput4
-%   They are interpreted in this order depending on the database.
-%   If not used, just don't include these inputs.
-% Using DOT you will need one further input (adinput1)
-%   counterpartycountrycode2L: same format as countrycode2L, is the counterpart country
-% Using CPIS you will need three further inputs (adinput1, adinput2, adinput3):
-%   sector_id: see CPIS database for an explanation of Sectors
-%   counterpartycountrycode2L: same format as countrycode2L, is the counterpart country
-%   counterparty_id: same format as sector_id, is the counterpart sector
-% Using GFSMAB,GFSE,GFSCOFOG,GFSR,GFSSSUC you need two further inputs (adinput1, adinput2):
-%   sector_id: see GFS database for an explanation of Sectors
-%   unit: see GFS database for an explanation of units
-% Using GFSFALCS you need three further inputs (adinput1, adinput2, adinput3):
-%   sector_id: see GFS database for an explanation of Sectors
-%   unit: see GFS database for an explanation of units
-%   counterparty_id: see GFS database for an explanation of counterparty, is the counterpart sector (Central Bank, Banks ...)
-% Using GFSIBS you need three further inputs (adinput1, adinput2, adinput3):
-%   sector_id: see GFS database for an explanation of Sectors
-%   unit: see GFS database for an explanation of units
-%   instr_id:  see GFS database for an explanation of instr_id
-%   counterparty_id: see GFS database for an explanation of counterparty_id (total, domestic / external)
-% Note: counterparty_id means different things for the different databases.
-%
-%
-% To access vintage data you need to include a 'vintage_id'. This will be a
-% string that contains the year and, where relevant, either quarter or month for the vintage
-% you want, e.g., '2017', '2017Q1' or '2017M07'. Note, some databases are just
-% annual, some quarterly, and some monthly. 
-% 
 % I have deliberately made it so that the actual output is similar to that
-% from getFredData(). Especially that the dates and data are in output.Data
+% from getFredData().
+% In particular, the dates are in output.Dates and the data are in output.Data
 %
 % Some examples of usage can be found on my website, or on my github.
 %
-% 2019
+% 2019, updated for new IMF API in 2025
 % Robert Kirkby
 % robertdkirkby.com
-% Special thanks to Mikhail Nicolaev for implementing the GFS databases.
+% Special thanks to Mikhail Nicolaev for implementing the GFS databases (in a previous version).
 %
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%     
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 %%%%%
 %
-% Format of the request sent to the api:
-%   BOP: e.g., 'NZ. ' New Zealand 
-%   IFS: e.g., '
-%   DOT: e.g., 'IT. .FR'; Italy-France, 
-%
-% Connects to IMF database and retrieves the data series identified by series_id. 
-% See https://www.bd-econ.com/imfapi1.html
-% 
-% The IMF's CompactData method, combined with codes for the series, frequency, area, and indicator, returns a JSON structured dataset. The codes and method are explained in more detail as follows:
-%
-% Area: The country, region, or set of countries, for example GB for the U.K., or GB+US for the U.K. and the U.S.;
-% Indicator: The code for the indicator of interest--IFS includes more than 2,500. In the example above, the code of interest is PMP_IX; and
-% Date Range (Optional): Use this to limit the data range returned, for example ?startPeriod=2010&endPeriod=2017 otherwise the full set of data is returned.
-%
-% http://dataservices.imf.org/REST/SDMX_JSON.svc/CompactData/DS-BOP/A.NZ.?startPeriod={start date}&endPeriod={end date}
-% http://dataservices.imf.org/REST/SDMX_JSON.svc/CodeList/{dimension_list[2]}
-%
-% Method: CompactData retrieves data, DataStructure retrieves series information, and GenericMetadata returns the metadata;
+% Connects to IMF database and retrieves the data series identified.
 %
 % Three websites I found useful to figure out the 'codes' for making a request
-% http://datahelp.imf.org/knowledgebase/articles/630877-api
-% http://datahelp.imf.org/knowledgebase/articles/667681-using-json-restful-web-service
-% http://dataservices.imf.org/REST/SDMX_JSON.svc/help
+% https://datasupport.imf.org/knowledge?id=knowledge_category&sys_kb_id=967337049388ea50102cf4647aba1024&category_id=4e49be7c1b6391903dba646fbd4bcb00
+% https://data.imf.org/en/Resource-Pages/IMF-API
+% https://portal.api.imf.org/api-details#api=idata-sdmx-api-3-0&operation=get-data-context-agencyid-resourceid-version-key
 %
-% For Balance of Payments data, the database ID is 'BOP' (database 81, see full list of databases at
-% http://dataservices.imf.org/REST/SDMX_JSON.svc/Dataflow 
-% Use regular IMF website to find the name of the database, and then use above link to find the relevant database ID code.
+% Use regular IMF Data Explorer website to find the data you want
+% https://data.imf.org/en/Data-Explorer
+% and just copy the series info from there to use in getIMFData() command.
 %
 %%%%%
 
 
-%%
-database_id_full=database_id;
-if exist('vintage_id', 'var')==1
-   if ~isempty(vintage_id)
-       database_id_full=[database_id,'_',vintage_id];
-       % Awkwardly some datasets use 'M07' for July while others use 'M7', the
-       % following lines deal with this for the user who always just puts in
-       % 'M07'
-       try str2num(vintage_id(end-1)) % If the second last is a number
-           if str2num(vintage_id(end-1))==0 % And that number is a zero
-               try webread(['http://dataservices.imf.org/REST/SDMX_JSON.svc/DataStructure/',database_id_full])
-                   % If it works, do nothing
-               catch % If it does not work, then remove the zero.
-                   vintage_id=[vintage_id(1:end-2),vintage_id(end)];
-               end
-           end
-       catch
-           % If it second last is not a number then there is nothing to worry about (hopefully!!!)
-       end
-   end
+output=struct();
+
+if nargin==5
+    if ~isempty(vintage_id)
+        error('Have not yet implemented vintage for IMF new API, email me if you want/need.')
+    end
 end
 
-%%
-if nargin==1 % Just return a dictionary for that database
-    % /DataStructure/
-    JSONdata2 = webread(['http://dataservices.imf.org/REST/SDMX_JSON.svc/DataStructure/',database_id_full]);
-    
-    temp=JSONdata2.Structure.CodeLists.CodeList{1}.Code;
-    for ii=1:length(temp)
-        output.Scale{ii,1}=temp(ii).x_value;
-        output.Scale{ii,2}=temp(ii).Description.x_text;
+
+%% If you set only one input, and it is empty, then returns a list of all the relevant IMF databases
+% As well as the info about country codes and frequency codes
+if nargin==1 && isempty(database_id)
+
+    % Names and ID codes for all the databases
+    JSONdata = webread('https://api.imf.org/external/sdmx/3.0/structure/dataflow');
+    % Some databases have no description, and then webread returns the
+    % dataflows as a cell array (when all have the same fields it is a struct array).
+    % So convert to a cell array either way, and loop over it.
+    dataflows=JSONdata.data.dataflows;
+    if isstruct(dataflows)
+        dataflows=num2cell(dataflows);
     end
-    temp=JSONdata2.Structure.CodeLists.CodeList{2}.Code;
-    for ii=1:length(temp)
-        output.Frequency{ii,1}=temp(ii).x_value;
-        output.Frequency{ii,2}=temp(ii).Description.x_text;
+    output.DatabaseIDs=table('Size',[length(dataflows),4],'VariableTypes',{'string','string','string','string'});
+    output.DatabaseIDs.Properties.VariableNames = ["Database ID","Database Name","Description","Agency"];
+    for ii=1:length(dataflows)
+        output.DatabaseIDs(ii,1)={dataflows{ii}.id};
+        output.DatabaseIDs(ii,2)={dataflows{ii}.name};
+        if isfield(dataflows{ii},'description')
+            output.DatabaseIDs(ii,3)={dataflows{ii}.description};
+        else
+            output.DatabaseIDs(ii,3)={''};
+        end
+        output.DatabaseIDs(ii,4)={dataflows{ii}.agencyID};
     end
-    temp=JSONdata2.Structure.CodeLists.CodeList{3}.Code;
-    for ii=1:length(temp)
-        output.CountryCodes{ii,1}=temp(ii).x_value;
-        output.CountryCodes{ii,2}=temp(ii).Description.x_text;
+
+    % Country Codes
+    JSONdata_countries = webread('https://api.imf.org/external/sdmx/3.0/structure/codelist/IMF/CL_COUNTRY');
+    countrycodes={JSONdata_countries.data.codelists.codes};
+    countrycodes=countrycodes{1};
+    output.CountryCodes=table('Size',[length(countrycodes),2],'VariableTypes',{'string','string'});
+    output.CountryCodes.Properties.VariableNames = ["Country Code","Country Name"];
+    for ii=1:length(countrycodes)
+        output.CountryCodes(ii,1)={countrycodes{ii}.id};
+        output.CountryCodes(ii,2)={countrycodes{ii}.name};
     end
-    % The above first three appear to always be the same, at least for BOP, IFS, CPIS and FSI. 
-    % After the first three things are specific to the database being queried.
-    if strcmp(database_id,'IFS') || strcmp(database_id,'FSI') || strcmp(database_id, 'BOP')
-        temp=JSONdata2.Structure.CodeLists.CodeList{4}.Code;
-        for ii=1:length(temp)
-            output.Variables{ii,1}=temp(ii).x_value;
-            output.Variables{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{5}.Code;
-        for ii=1:length(temp)
-            output.TimeFormat{ii,1}=temp(ii).x_value;
-            output.TimeFormat{ii,2}=temp(ii).Description.x_text;
-        end
+
+
+    % Frequency Codes (e.g., weekly, monthly)
+    JSONdata_frequencies= webread('https://api.imf.org/external/sdmx/3.0/structure/codelist/IMF/CL_FREQ');
+    freqcodes={JSONdata_frequencies.data.codelists.codes};
+    freqcodes=freqcodes{1};
+    output.FrequencyCodes=table('Size',[length(freqcodes),2],'VariableTypes',{'string','string'});
+    output.FrequencyCodes.Properties.VariableNames = ["Freq. Code","Frequency"];
+    for ii=1:length(freqcodes)
+        output.FrequencyCodes(ii,1)={freqcodes(ii).id};
+        output.FrequencyCodes(ii,2)={freqcodes(ii).name};
     end
-    if strcmp(database_id,'CPIS')
-        temp=JSONdata2.Structure.CodeLists.CodeList{4}.Code;
-        for ii=1:length(temp)
-            output.Variables{ii,1}=temp(ii).x_value;
-            output.Variables{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{5}.Code;
-        for ii=1:length(temp)
-            output.Sector{ii,1}=temp(ii).x_value;
-            output.Sector{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{6}.Code;
-        for ii=1:length(temp)
-            output.TimeFormat{ii,1}=temp(ii).x_value;
-            output.TimeFormat{ii,2}=temp(ii).Description.x_text;
-        end
-    end
-    if strcmp(database_id,'DOT')
-        temp=JSONdata2.Structure.CodeLists.CodeList{4}.Code;
-        for ii=1:length(temp)
-            output.Variables{ii,1}=temp(ii).x_value;
-            output.Variables{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{5}.Code;
-        for ii=1:length(temp)
-            output.CouterpartCountry{ii,1}=temp(ii).x_value;
-            output.CouterpartCountry{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{6}.Code;
-        for ii=1:length(temp)
-            output.TimeFormat{ii,1}=temp(ii).x_value;
-            output.TimeFormat{ii,2}=temp(ii).Description.x_text;
-        end
-    end
-    if strcmp(database_id,'CPI')
-        temp=JSONdata2.Structure.CodeLists.CodeList{4}.Code;
-        for ii=1:length(temp)
-            output.Variables{ii,1}=temp(ii).x_value;
-            output.Variables{ii,2}=temp(ii).Description.x_text;
-        end
-    end
-    if strcmp(database_id,'GFSMAB') || strcmp(database_id,'GFSE') || strcmp(database_id,'GFSCOFOG') || strcmp(database_id,'GFSR') || strcmp(database_id,'GFSSSUC')
-        temp=JSONdata2.Structure.CodeLists.CodeList{4}.Code;
-        for ii=1:length(temp)
-            output.Sector{ii,1}=temp(ii).x_value;
-            output.Sector{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{5}.Code;
-        for ii=1:length(temp)
-            output.Variables{ii,1}=temp(ii).x_value;
-            output.Variables{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{6}.Code;
-        for ii=1:length(temp)
-            output.Unit{ii,1}=temp(ii).x_value;
-            output.Unit{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{7}.Code;
-        for ii=1:length(temp)
-            output.TimeFormat{ii,1}=temp(ii).x_value;
-            output.TimeFormat{ii,2}=temp(ii).Description.x_text;
-        end
-    end
-    if strcmp(database_id,'GFSFALCS')
-        temp=JSONdata2.Structure.CodeLists.CodeList{4}.Code;
-        for ii=1:length(temp)
-            output.Sector{ii,1}=temp(ii).x_value;
-            output.Sector{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{5}.Code;
-        for ii=1:length(temp)
-            output.Unit{ii,1}=temp(ii).x_value;
-            output.Unit{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{6}.Code;
-        for ii=1:length(temp)
-            output.Variables{ii,1}=temp(ii).x_value;
-            output.Variables{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{7}.Code;
-        for ii=1:length(temp)
-            output.Couterpart{ii,1}=temp(ii).x_value;
-            output.Couterpart{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{8}.Code;
-        for ii=1:length(temp)
-            output.TimeFormat{ii,1}=temp(ii).x_value;
-            output.TimeFormat{ii,2}=temp(ii).Description.x_text;
-        end
-    end
-    if strcmp(database_id,'GFSIBS')
-        temp=JSONdata2.Structure.CodeLists.CodeList{4}.Code;
-        for ii=1:length(temp)
-            output.Sector{ii,1}=temp(ii).x_value;
-            output.Sector{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{5}.Code;
-        for ii=1:length(temp)
-            output.Unit{ii,1}=temp(ii).x_value;
-            output.Unit{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{6}.Code;
-        for ii=1:length(temp)
-            output.Variables{ii,1}=temp(ii).x_value;
-            output.Variables{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{7}.Code;
-        for ii=1:length(temp)
-            output.Instrument{ii,1}=temp(ii).x_value;
-            output.Instrument{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{8}.Code;
-        for ii=1:length(temp)
-            output.Couterpart{ii,1}=temp(ii).x_value;
-            output.Couterpart{ii,2}=temp(ii).Description.x_text;
-        end
-        temp=JSONdata2.Structure.CodeLists.CodeList{9}.Code;
-        for ii=1:length(temp)
-            output.TimeFormat{ii,1}=temp(ii).x_value;
-            output.TimeFormat{ii,2}=temp(ii).Description.x_text;
-        end
-    end
+
     return
 end
 
+%% IMF docs explaining the API are:
+% https://portal.api.imf.org/api-details#api=idata-sdmx-api-3-0&operation=get-data-context-agencyid-resourceid-version-key
+%
+% Explains that a 'Data Query' is formatted as,
+% https://api.imf.org/external/sdmx/3.0/data/{context}/{agencyID}/{resourceID}/{version}/{key}[?c][&updatedAfter][&firstNObservations][&lastNObservations][&dimensionAtObservation][&attributes][&measures][&includeHistory][&asOf]
+% where {} are the required inputs, and [] the optional inputs.
+%
+% Apparently this is based on a data protocol called the SDMX 3.0 API
+% (https://sdmx.org/) which is used by IMF, UN, World Bank, ECB, OECD and
+% more, so maybe can easily adapt this command for those resources?
 
-%% Figure out the additional inputs based on which database is being used.
-if strcmp(database_id,'IFS') || strcmp(database_id,'FSI') || strcmp(database_id,'BOP') || strcmp(database_id,'CPI')
-    % No additional inputs
-    if nargin>7
-        error('Too many inputs given the database you are using')
-    end
-elseif strcmp(database_id,'DOT')
-    counterpartycountrycode2L=adinput1;
-    if nargin>8
-        error('Too many inputs given the database you are using')
-    end
-elseif strcmp(database_id,'CPIS')
-    counterpartycountrycode2L=adinput1;
-    sector_id=adinput2;
-    counterparty_id=adinput3; % counterparty-sector
-    if nargin>10
-        error('Too many inputs given the database you are using')
-    end
-    % Because I introduced a breaking change (June 2022) to CPIS, reordering inputs.
-    % Check if vintageid looks like it is supposed to be counterpartycountrycode2L and throw a warning
-    if iscell(vintage_id)
-        if all(isletter(vintage_id{1}))
-            warning('CPIS input ordering was changed in June 2022, you appear to be using the old ordering. See CPISexample code on project github for how to order inputs')
-            % Github link: https://github.com/robertdkirkby/getimfdata-matlab/blob/master/getIMFData_CPISexample.m
-        end
-    elseif isempty(vintage_id)
-        % Do nothing, this is likely intended (had to separate this case as empty is considered a letter by matlab).
-    elseif all(isletter(vintage_id))
-        warning('CPIS input ordering was changed in June 2022, you appear to be using the old ordering. See CPISexample code on project github for how to order inputs')
-        % Github link: https://github.com/robertdkirkby/getimfdata-matlab/blob/master/getIMFData_CPISexample.m
-    end
-elseif strcmp(database_id,'GFSMAB') || strcmp(database_id,'GFSE') || strcmp(database_id,'GFSCOFOG') || strcmp(database_id,'GFSR') || strcmp(database_id,'GFSSSUC')
-    sector_id=adinput1;
-    unit=adinput2;
-    if nargin>9
-        error('Too many inputs given the database you are using')
-    end
-elseif strcmp(database_id,'GFSFALCS')
-    sector_id=adinput1;
-    unit=adinput2;
-    counterparty_id=adinput3; % Central Bank, Banks ...
-    if nargin>10
-        error('Too many inputs given the database you are using')
-    end
-elseif strcmp(database_id, 'GFSIBS')
-    sector_id=adinput1;
-    unit=adinput2;
-    instr_id=adinput3;
-    counterparty_id=adinput4;  % total, domestic / external
-    % Note: counterpartysector_id means different things for CPIS, GFSFALCS and GFSIBS
+%% The agencyID is the IMF department that maintains the database
+% (e.g., IMF.STA for Statistics, IMF.RES for Research which does WEO,
+% IMF.FAD for Fiscal Affairs). Look it up from the list of all databases.
+JSONdataflows = webread('https://api.imf.org/external/sdmx/3.0/structure/dataflow?detail=allstubs');
+% webread returns the dataflows as a struct array if all have the same
+% fields, and otherwise as a cell array. So convert to a cell array either way.
+dataflows=JSONdataflows.data.dataflows;
+if isstruct(dataflows)
+    dataflows=num2cell(dataflows);
+end
+databaselist=cell(length(dataflows),1);
+databaseagency=cell(length(dataflows),1);
+for ii=1:length(dataflows)
+    databaselist{ii}=dataflows{ii}.id;
+    databaseagency{ii}=dataflows{ii}.agencyID;
+end
+dbindex=find(strcmp(databaselist,database_id));
+if isempty(dbindex)
+    error(['getIMFData: database_id ''',database_id,''' is not an IMF database (use getIMFData('''') to list all databases; e.g., national accounts are ''ANEA'' and ''QNEA'', not ''NEA'')'])
 end
 
-%% Not just database_id, so an actual data 'series_id' has been requested
-if strcmp(database_id,'IFS') || strcmp(database_id, 'BOP') || strcmp(database_id, 'FSI') || strcmp(database_id, 'CPI')
-    optionstring=[frequency,'.',countrycode2L,'.',series_id];
-    if nargin==7
-        optionstring=[frequency,'.',countrycode2L,'.',series_id,'.',timeformat];
-    end
-elseif strcmp(database_id,'CPIS')
-    optionstring=[frequency,'.',countrycode2L,'.',series_id,'.',sector_id,'.',counterparty_id,'.',counterpartycountrycode2L];
-elseif strcmp(database_id,'DOT')
-    optionstring=[frequency,'.',countrycode2L,'.',series_id,'.',counterpartycountrycode2L];
-elseif strcmp(database_id, 'GFSMAB') || strcmp(database_id, 'GFSCOFOG') || strcmp(database_id, 'GFSE') || strcmp(database_id, 'GFSR') || strcmp(database_id, 'GFSSSUC')
-    optionstring=[frequency,'.',countrycode2L,'.',sector_id,'.',unit,'.',series_id];
-elseif strcmp(database_id, 'GFSFALCS')
-    optionstring=[frequency,'.',countrycode2L,'.',sector_id,'.',unit,'.',series_id,'.',counterparty_id]; %counterpart_sector - Central Bank, Banks ...
-elseif strcmp(database_id, 'GFSIBS')
-    optionstring=[frequency,'.',countrycode2L,'.',sector_id,'.',unit,'.',series_id,'.',instr_id,'.',counterparty_id]; %counterpart_sector2 - total, domestic / external
-end
+%% Set up the data request based on the inputs
+str_context='dataflow';
+str_agencyID=databaseagency{dbindex};
+str_resourceID=database_id;% resource ID will be the database the user asked for
+str_version='+'; % the latest stable version (I should make it an option for the user to overwrite this)
+str_key=series_code; % The key is the series code from IMF Data Explorer, e.g., 'AUS.NETAL_P.NIIP.USD.A'
 
-if exist('observation_start','var')==1 && exist('observation_end','var')==1 % if specific start and end dates are given
+str_root=['https://api.imf.org/external/sdmx/3.0/data/',str_context,'/',str_agencyID,'/',str_resourceID,'/',str_version,'/'];
+
+str_request=[str_root,str_key];
+
+%% Dates: the filter is c[TIME_PERIOD]=ge:yyyy-mm-dd+le:yyyy-mm-dd
+% Note: the IMF API needs full yyyy-mm-dd dates, if you just give a year it
+% silently ignores the filter (or returns no data at all).
+str_start='';
+str_end='';
+if nargin>=3
     if ~isempty(observation_start)
-        longoptionstring=[optionstring,'?startPeriod=',observation_start,'&endPeriod=',observation_end];
-    end
-else
-    longoptionstring=optionstring;
-end
-
-%% /CompactData/
-% For some reason the JSON sometimes is not read correctly, and is interpreted as text. When this occurs I rerequest the JSON.
-JSONdata = webread(['http://dataservices.imf.org/REST/SDMX_JSON.svc/CompactData/',database_id_full,'/',longoptionstring]);
-attempts=0;
-while ~isstruct(JSONdata) && attempts<=10 % Try a few time to get the data as JSON (rather than text, which for some reason sometimes happens)
-    JSONdata = webread(['http://dataservices.imf.org/REST/SDMX_JSON.svc/CompactData/',database_id_full,'/',longoptionstring]);
-    attempts=attempts+1;
-    fprintf('getIMFData: the request to IMF failed to parse, reattempting (this msg is purely FYI, not indicative of eventual error) \n')
-    if attempts==10 && ~isstruct(JSONdata)
-        fprintf('ERROR, getIMFData: The request to IMF keeps failing to parse, typically this is solved by just rerunning (there is no discernable reason for this error)')
-    end
-end
-% Sort the data into output
-if isfield(JSONdata.CompactData.DataSet,'Series')
-    output.Data=nan(length(JSONdata.CompactData.DataSet.Series.Obs),2);
-    temp=JSONdata.CompactData.DataSet.Series.Obs;
-    % for unknown reason 'temp' is sometimes a cell and sometimes a structure
-    if iscell(temp)
-        for ii=1:length(JSONdata.CompactData.DataSet.Series.Obs)
-            if isfield(JSONdata.CompactData.DataSet.Series.Obs{ii},'x_OBS_VALUE')
-                output.Data(ii,2)=str2num(JSONdata.CompactData.DataSet.Series.Obs{ii}.x_OBS_VALUE);
-            else
-                % Just leave it as nan
-                fprintf('getIMFDATA Warning: One of the time periods you requested is missing data, have returned a nan value. \n');
-            end
-            tempstr{ii}=JSONdata.CompactData.DataSet.Series.Obs{ii}.x_TIME_PERIOD; % I have deliberately chosen a format for the .Data that is like the output of getFREDdata()
-        end
-    else % otherwise it is a structure
-        for ii=1:length(JSONdata.CompactData.DataSet.Series.Obs)
-            if isfield(JSONdata.CompactData.DataSet.Series.Obs(ii),'x_OBS_VALUE')
-                output.Data(ii,2)=str2num(JSONdata.CompactData.DataSet.Series.Obs(ii).x_OBS_VALUE);
-            else
-                % Just leave it as nan
-                fprintf('getIMFDATA Warning: One of the time periods you requested is missing data, have returned a nan value. \n');
-            end
-            tempstr{ii}=JSONdata.CompactData.DataSet.Series.Obs(ii).x_TIME_PERIOD; % I have deliberately chosen a format for the .Data that is like the output of getFREDdata()
-        end
-    end
-    for ii=1:length(JSONdata.CompactData.DataSet.Series.Obs)
-        if strcmp(frequency,'A')
-            output.Data(ii,1)=datenum(str2num(tempstr{ii}),1,1);
-        elseif strcmp(frequency,'B')
-            output.Data(ii,1)=datenum(str2num(tempstr{ii}(1:4)),1+6*(str2num(tempstr{ii}(7))-1),1);
-        elseif strcmp(frequency,'Q')
-            output.Data(ii,1)=datenum(str2num(tempstr{ii}(1:4)),1+3*(str2num(tempstr{ii}(7))-1),1);
-        elseif strcmp(frequency,'M')
-            output.Data(ii,1)=datenum(str2num(tempstr{ii}(1:4)),str2num(tempstr{ii}(6:7)),1);
+        if length(observation_start)==4 % just a year
+            str_start=[observation_start,'-01-01'];
         else
-            fprinf('ERROR: I HAVE NOT CODED getIMFData FOR ANYTHING HIGHER THAN MONTHLY FREQUENCY, IF YOU NEED THIS THEN PLEASE JUST SEND ME AN EMAIL robertdkirkby@gmail.com AND I WILL IMPLEMENT IT')
+            str_start=observation_start;
         end
     end
-    output.IMFcodes.info='These codes are how IMF decribe the data series. (Contents of Obs are just another copy of the data)'; % To do this for more than just the BOP & IFS I really need to just do a read of the field names and then index through them
-    FullInfoNames=fieldnames(JSONdata.CompactData.DataSet.Series);
-    nFields=length(FullInfoNames);
-    for ii=1:nFields
-        output.IMFcodes.(FullInfoNames{ii})=JSONdata.CompactData.DataSet.Series.(FullInfoNames{ii});
-    end
-else
-    fprintf('getIMFDATA Warning: You requested some missing data, have returned a nan value. \n')
-    if strcmp(database_id,'IFS') || strcmp(database_id, 'BOP') || strcmp(database_id, 'FSI')
-        fprintf('    Missing: Database: %s , Series: %s , Country: %s \n', database_id_full, series_id, countrycode2L);
-    elseif strcmp(database_id,'CPIS')
-        fprintf('    Missing: Database: %s , Series: %s , Countries: %s and %s , Sectors: %s and %s \n', database_id_full, series_id, countrycode2L, counterpartycountrycode2L,sector_id,counterparty_id);
-    elseif strcmp(database_id,'DOT')
-        fprintf('    Missing: Database: %s , Series: %s , Countries: %s and %s \n', database_id_full, series_id, countrycode2L, counterpartycountrycode2L);
-    end
-    output.Data=nan(1,2);
 end
-
-
-
-%% GenericMetadata
-% For some reason known only to IMF, it appears you can only request
-% metadata for the 'annual frequency' code. So next line just imposes this
-% on the metadata request (the frequency is not part of the metadata anyway).
-longoptionstring(1)='A';
-% Now request the metadata
-JSONdata3 = webread(['http://dataservices.imf.org/REST/SDMX_JSON.svc/GenericMetadata/',database_id_full,'/',longoptionstring]);
-attempts=0;
-while ~isstruct(JSONdata3) && attempts<=10 % Try a few time to get the data as JSON (rather than text, which for some reason sometimes happens)
-    JSONdata3 = webread(['http://dataservices.imf.org/REST/SDMX_JSON.svc/GenericMetadata/',database_id_full,'/',longoptionstring]);
-    attempts=attempts+1;
-    fprintf('getIMFData: the request to IMF failed to parse, reattempting (this msg is purely FYI, not indicative of eventual error) \n')
-    if attempts==10 && ~isstruct(JSONdata3)
-        fprintf('ERROR, getIMFData: The request to IMF keeps failing to parse, typically this is solved by just rerunning (there is no discernable reason for this error)')
+if nargin>=4
+    if ~isempty(observation_end)
+        if length(observation_end)==4 % just a year
+            str_end=[observation_end,'-12-31'];
+        else
+            str_end=observation_end;
+        end
     end
 end
-% Sort the metadata into output
-output.country=JSONdata3.GenericMetadata.MetadataSet.AttributeValueSet(2).ReportedAttribute(1).ReportedAttribute(1).Value.x_text;
-if length(JSONdata3.GenericMetadata.MetadataSet.AttributeValueSet)>2 % If there is no data then the following are sometimes missing
-    output.series_id=JSONdata3.GenericMetadata.MetadataSet.AttributeValueSet(3).ReportedAttribute(1).ReportedAttribute(1).Value.x_text;
-    output.description=JSONdata3.GenericMetadata.MetadataSet.AttributeValueSet(3).ReportedAttribute(2).ReportedAttribute(1).Value.x_text;
-    if strcmp(database_id,'CPIS')
-        output.sector=JSONdata3.GenericMetadata.MetadataSet.AttributeValueSet(4).ReportedAttribute(2).ReportedAttribute(1).Value.x_text;
-        output.counterpartsector=JSONdata3.GenericMetadata.MetadataSet.AttributeValueSet(5).ReportedAttribute(2).ReportedAttribute(1).Value.x_text;
-        output.counterpartcountry=JSONdata3.GenericMetadata.MetadataSet.AttributeValueSet(6).ReportedAttribute(2).ReportedAttribute(1).Value.x_text;
-    end
-    if strcmp(database_id,'DOT')
-        output.counterpartcountry=JSONdata3.GenericMetadata.MetadataSet.AttributeValueSet(4).ReportedAttribute(2).ReportedAttribute(1).Value.x_text;
+if ~isempty(str_start) && ~isempty(str_end)
+    str_request=[str_request,'?c%5BTIME_PERIOD%5D=ge:',str_start,'%2Ble:',str_end]; % %5B and %5D are [ and ], %2B is +
+elseif ~isempty(str_start)
+    str_request=[str_request,'?c%5BTIME_PERIOD%5D=ge:',str_start];
+elseif ~isempty(str_end)
+    str_request=[str_request,'?c%5BTIME_PERIOD%5D=le:',str_end];
+end
+
+options = weboptions("ContentType","json"); % this line is not really needed, just here so we can see we are getting JSON
+JSONdata = webread(str_request,options);
+
+% JSONdata.meta is empty
+% JSONdata.data is a rather odd structure, but data is buried in there
+
+%% Data is in JSONdata, now parse it into something easier to use
+vlist=fieldnames(JSONdata.data.dataSets.series); % is singular as long as you are not using wildcard entries
+if length(vlist)>1
+    error('getIMFData: your series_code matches more than one data series (wildcards, or empty parts of the series_code, are not supported)')
+end
+dates={JSONdata.data.structures.dimensions.observation.values.value}';
+nperiods=length(dates);
+output.Data=nan(nperiods,1);
+temp=JSONdata.data.dataSets.series.(vlist{1}).observations;
+obsnames=fieldnames(temp); % For whatever reason, the JSON is set up to have each observation in a separate field, named x0, x1, ... (the number is the index into dates, counting from zero)
+for ii=1:length(obsnames)
+    temp_ii=temp.(obsnames{ii}); % a cell, first is value, the others are attributes
+    output.Data(str2double(obsnames{ii}(2:end))+1)=str2double(temp_ii{1});
+end
+
+% Dates come as 'yyyy' (annual), 'yyyy-Qq' (quarterly), 'yyyy-Mmm' (monthly)
+output.Dates=NaT(nperiods,1);
+for ii=1:nperiods
+    if length(dates{ii})==4
+        output.Dates(ii)=datetime(str2double(dates{ii}),1,1);
+    elseif length(dates{ii})==7 && strcmp(dates{ii}(5:6),'-Q')
+        output.Dates(ii)=datetime(str2double(dates{ii}(1:4)),3*(str2double(dates{ii}(7))-1)+1,1);
+    elseif length(dates{ii})==8 && strcmp(dates{ii}(5:6),'-M')
+        output.Dates(ii)=datetime(str2double(dates{ii}(1:4)),str2double(dates{ii}(7:8)),1);
+    else
+        error(['getIMFData: I have not yet implemented this frequency (date is ',dates{ii},'), email me so I fix it'])
     end
 end
+
+% Collect the ID for the data, should match what was input. This is half
+% done as double-check, half so that the data id is stored alongside the
+% data itself.
+seriesdims=JSONdata.data.structures.dimensions.series;
+output.DataSeriesID=seriesdims(1).values.id;
+for ii=2:length(seriesdims)
+    output.DataSeriesID=[output.DataSeriesID,'.',seriesdims(ii).values.id];
+end
+if ~strcmp(output.DataSeriesID,str_key)
+    warning('DataSeriesID of the data does not seem to match the requested inputs')
+end
+
 
 end
