@@ -20,11 +20,15 @@ function output=ImportCPSdata(jobname)
 % "(d)" after the column range in the .sps file (e.g. "ASECWT 55-65 (4)").
 % This function honours the indicator and divides the raw integer by 10^d.
 %
-% Implementation note: bulk-reads the whole .dat file in one textscan call
-% using a width-specified format. For the typical IPUMS-CPS extract sizes
-% (~700MB, ~10M rows, ~10 variables) this needs roughly 1-2 GB peak RAM
-% and runs in seconds-to-minutes rather than the hours an
-% str2double-per-cell loop would take.
+% Works for any IPUMS fixed-width extract (CPS, USA/census, ...).
+%
+% Implementation note: reads the whole .dat file as bytes, one record per
+% column of a [record length x number of records] uint8 matrix, and builds
+% each variable from its own columns (fromcol:tocol), one digit at a time.
+% So a blank field is NaN and never affects the fields next to it (IPUMS
+% leaves a field blank where the variable does not exist for a sample,
+% e.g. exact hours worked in the 1970 census). Peak RAM is about the file
+% size plus a few Nx1 vectors.
 
 filename_dat = [jobname,'.dat'];
 filename_sps = [jobname,'_sps.txt'];
@@ -45,26 +49,51 @@ nvars = numel(varnames);
 %% Bulk-read the .dat file as fixed-width
 fprintf('ImportCPSdata: reading %s (%d variables)\n', filename_dat, nvars);
 
-fmtparts = cell(1, nvars);
-for vv=1:nvars
-    width = tocol(vv) - fromcol(vv) + 1;
-    fmtparts{vv} = sprintf('%%%df', width);
-end
-fmt = strjoin(fmtparts, '');
-
 fid = fopen(filename_dat,'r');
-% Delimiter='' + WhiteSpace='' makes textscan honour the literal field
-% widths in fmt; EmptyValue=NaN turns all-blank fields into NaN.
-data = textscan(fid, fmt, ...
-                'Delimiter', '', ...
-                'WhiteSpace', '', ...
-                'EmptyValue', NaN);
+raw = fread(fid, Inf, '*uint8');
 fclose(fid);
+
+% Records all have the same length; lines end in LF (or CR LF)
+firstLF = find(raw==10, 1, 'first');
+if isempty(firstLF)
+    raw = [raw; uint8(10)]; % a single record with no line end
+    firstLF = numel(raw);
+end
+if raw(end)~=10
+    raw = [raw; uint8(10)]; % last record has no line end
+end
+reclen = firstLF; % bytes per record including the line end
+if mod(numel(raw), reclen)~=0
+    error('ImportCPSdata: %s does not have records of equal length (first record is %d bytes), so it cannot be read as fixed-width', filename_dat, reclen);
+end
+raw = reshape(raw, reclen, []); % one record per column
+nrec = size(raw, 2);
+if any(raw(reclen,:)~=10)
+    error('ImportCPSdata: %s does not have records of equal length (first record is %d bytes), so it cannot be read as fixed-width', filename_dat, reclen);
+end
+if max(tocol) > reclen-1
+    error('ImportCPSdata: the .sps file has a variable ending in column %d, but records in %s are only %d characters long', max(tocol), filename_dat, reclen-1);
+end
 
 %% Assemble output, applying implied-decimal divisors
 output = struct();
 for vv=1:nvars
-    v = data{vv};
+    % Build the number digit by digit from its columns. Blanks are skipped; a field that is all blank is NaN; a
+    % minus sign makes it negative; any other character makes the field NaN.
+    v = zeros(nrec, 1);
+    anydigit = false(nrec, 1);
+    isneg = false(nrec, 1);
+    isbad = false(nrec, 1);
+    for cc=fromcol(vv):tocol(vv)
+        ch = raw(cc,:)';
+        isdigit = (ch>=48) & (ch<=57);
+        v(isdigit) = 10*v(isdigit) + double(ch(isdigit)) - 48;
+        anydigit = anydigit | isdigit;
+        isneg = isneg | (ch==45);
+        isbad = isbad | ~(isdigit | ch==32 | ch==45);
+    end
+    v(isneg) = -v(isneg);
+    v(~anydigit | isbad) = NaN;
     if decimals(vv) > 0
         v = v / 10^decimals(vv);
     end
@@ -116,13 +145,16 @@ while ischar(tline)
         break
     end
     % Format of each line: "  VARNAME   from-to" optionally followed by " (d)"
-    tok = regexp(raw, '^(\S+)\s+(\d+)\s*-\s*(\d+)(?:\s*\((\d+)\))?', 'tokens', 'once');
+    tok = regexp(raw, '^(\S+)\s+(\d+)\s*-\s*(\d+)', 'tokens', 'once');
     if ~isempty(tok)
         varnames{end+1} = tok{1};           %#ok<AGROW>
         fromcol(end+1)  = str2double(tok{2});%#ok<AGROW>
         tocol(end+1)    = str2double(tok{3});%#ok<AGROW>
-        if numel(tok)>=4 && ~isempty(tok{4})
-            decimals(end+1) = str2double(tok{4});%#ok<AGROW>
+        % The "(d)" is matched on its own: MATLAB's regexp drops the token of an optional group, so a single pattern
+        % with "(?:\s*\((\d+)\))?" never returned it
+        dtok = regexp(raw, '^\S+\s+\d+\s*-\s*\d+\s*\((\d+)\)', 'tokens', 'once');
+        if ~isempty(dtok)
+            decimals(end+1) = str2double(dtok{1});%#ok<AGROW>
         else
             decimals(end+1) = 0;%#ok<AGROW>
         end
