@@ -1,5 +1,5 @@
 function [output, files] = getIPUMSdata(api_key, collection, varList, yearStart, yearEnd, ...
-                                          sampleType, keepFiles, dataDir, jobname)
+                                          sampleType, keepFiles, dataDir, jobname, options)
 % Submit, poll, download and parse an IPUMS microdata extract via the
 % IPUMS Extract API (v2). Blocking call: returns when the parsed data is
 % in `output`.
@@ -46,6 +46,10 @@ function [output, files] = getIPUMSdata(api_key, collection, varList, yearStart,
 %   dataDir      (optional) folder to download into; defaults to pwd
 %   jobname      (optional) filename stem under dataDir. Defaults to
 %                  ipums_<collection>_<yyyymmdd>_<HHMMSS>
+%   options      REQUIRED: options.datatype, 'rawdata' or 'randomize', passed with
+%                the rest of options to ImportCPSdata, which parses the download
+%                (see ImportCPSdata for 'randomize' and its other options).
+%                Checked before anything is submitted to IPUMS.
 %
 % Outputs
 %   output       struct with one field per requested IPUMS variable, each
@@ -77,6 +81,10 @@ if nargin<5
     error('getIPUMSdata: requires at least api_key, collection, varList, yearStart, yearEnd');
 end
 if nargin<6, sampleType = [];    end
+% options.datatype must be set (checked here, before anything is submitted; ImportCPSdata checks the rest)
+if nargin<10 || ~isstruct(options) || ~isfield(options,'datatype') || ~(ischar(options.datatype) || (isstring(options.datatype) && isscalar(options.datatype))) || ~any(strcmp(options.datatype,{'randomize','rawdata'}))
+    error("getIPUMSdata: you must set options.datatype (10th input) to either 'randomize' or 'rawdata' (there is no default); it is passed to ImportCPSdata")
+end
 if nargin<7 || isempty(keepFiles),  keepFiles  = 0;         end
 if nargin<8 || isempty(dataDir),    dataDir    = pwd;       end
 if nargin<9 || isempty(jobname)
@@ -221,7 +229,7 @@ movefile(spsPath, spsTxtPath);               % rename .sps to _sps.txt so parser
 %  Phase 4: parse into MATLAB
 %% ------------------------------------------------------------------
 fprintf('Parsing fixed-width data into MATLAB workspace...\n');
-output = parseDownload(collection, fullfile(dataDir, jobname));
+output = parseDownload(collection, fullfile(dataDir, jobname), options);
 
 %% ------------------------------------------------------------------
 %  Phase 5: cleanup unless keepFiles==1
@@ -515,13 +523,13 @@ end
 end
 
 
-function output = parseDownload(collection, jobnamePath)
+function output = parseDownload(collection, jobnamePath, options)
 % Hand off to the collection-specific parser. jobnamePath is the path
 % stem (no extension); the parser appends .dat / _sps.txt etc.
 switch collection
     case {'cps','census'}
         % ImportCPSdata reads any IPUMS fixed-width extract (.dat plus the .sps metadata), so it serves both
-        output = ImportCPSdata(jobnamePath);
+        output = ImportCPSdata(jobnamePath, options);
     otherwise
         error('parseDownload: collection ''%s'' not implemented', collection);
 end
