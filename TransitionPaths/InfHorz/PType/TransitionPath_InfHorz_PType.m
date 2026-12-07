@@ -953,10 +953,24 @@ end
 ReturnFnParamNamesAll=unique(ReturnFnParamNamesAll);
 DiscountFactorParamNamesAll=unique(DiscountFactorParamNamesAll);
 [tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,use_tplus1price,use_tminus1price,use_tminus1params,use_tminus1AggVars,tplus1paramNames,~,tplus1paramNamesGE,tplus1AggVarsNames]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns,PricePathNames,ParamPathNamesAll,PTypeStructure.Names_i,transpathoptions,ReturnFnParamNamesAll,DiscountFactorParamNamesAll);
-% _tplus1 of an aggregate (in GeneralEqmEqns or intermediateEqns) is only implemented for transition paths without permanent types
-% that are not uncertain (TransitionPath_InfHorz, TransitionPath_Case1_FHorz)
-if ~isempty(tplus1AggVarsNames)
-    error('GeneralEqmEqns or intermediateEqns use %s_tplus1, but _tplus1 of an aggregate is not yet implemented for transition paths with permanent types',tplus1AggVarsNames{1})
+% _tplus1 of an aggregate in GeneralEqmEqns or intermediateEqns: set in the general eqm loop of the singlepathiter from the
+% aggregates of period t+1 (pooled in Parameters, conditional on ptype in Parameters_ii), and at T-1 from transpathoptions.finalvalues:
+% a number is the pooled value (and is used for every ptype, as for initialvalues), a structure with a field for each ptype
+% gives each ptype's value, and the pooled value is then their sum weighted by the ptype weights of period T
+transpathoptions.tplus1AggVarsNames=tplus1AggVarsNames;
+for pp=1:length(tplus1AggVarsNames)
+    if ~isfield(transpathoptions,'finalvalues') || ~isfield(transpathoptions.finalvalues,tplus1AggVarsNames{pp})
+        error('Using %s_tplus1 as an input (to GeneralEqmEqns or intermediateEqns) but %s is not in transpathoptions.finalvalues (needed for the lead in period T-1; a number for the pooled value in the final eqm, or a structure with a field for each permanent type)',tplus1AggVarsNames{pp},tplus1AggVarsNames{pp})
+    end
+    if isstruct(transpathoptions.finalvalues.(tplus1AggVarsNames{pp}))
+        for ii=1:PTypeStructure.N_i
+            if ~isfield(transpathoptions.finalvalues.(tplus1AggVarsNames{pp}),PTypeStructure.Names_i{ii})
+                error('transpathoptions.finalvalues.%s is a structure, so it needs a field for every permanent type, but it has none for %s',tplus1AggVarsNames{pp},PTypeStructure.Names_i{ii})
+            end
+        end
+    elseif ~isscalar(transpathoptions.finalvalues.(tplus1AggVarsNames{pp}))
+        error('transpathoptions.finalvalues.%s must be a number (the pooled value in the final eqm) or a structure with a field for each permanent type',tplus1AggVarsNames{pp})
+    end
 end
 % _tplus1 of a ParamPath parameter in GeneralEqmEqns or intermediateEqns (set in the general eqm loop of
 % TransitionPath_InfHorz_PType_singlepathiter, which reads it from transpathoptions)

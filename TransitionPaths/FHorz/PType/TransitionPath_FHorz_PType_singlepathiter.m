@@ -138,6 +138,11 @@ end
 if ~isfield(transpathoptions,'tplus1paramNamesGE')
     transpathoptions.tplus1paramNamesGE={};
 end
+% transpathoptions.tplus1AggVarsNames (internal, set by the transition path command): the aggregates whose _tplus1 the
+% GeneralEqmEqns or intermediateEqns use
+if ~isfield(transpathoptions,'tplus1AggVarsNames')
+    transpathoptions.tplus1AggVarsNames={};
+end
 for tt=1:T-1
 
     % Get t-1 PricePath, ParamPath and AggVars before we update them
@@ -209,6 +214,30 @@ for tt=1:T-1
     for ff=1:length(FnNames)
         for ii=1:N_i
             Parameters.([FnNames{ff},'_',Names_i{ii}])=AggVarsFullPath(tt,ff,ii);
+        end
+    end
+
+    % Get t+1 AggVars (only the names the GeneralEqmEqns and intermediateEqns use): pooled in Parameters, conditional on ptype in
+    % Parameters_ii. At T-1 from transpathoptions.finalvalues: a number is the pooled value and every ptype's; a structure gives
+    % each ptype's, and the pooled value is then their sum weighted by the ptype weights of period T.
+    for pp=1:length(transpathoptions.tplus1AggVarsNames)
+        ff=find(strcmp(FnNames,transpathoptions.tplus1AggVarsNames{pp}));
+        if tt<T-1
+            Parameters.([FnNames{ff},'_tplus1'])=AggVarsPooledPath(tt+1,ff);
+            for ii=1:N_i
+                Parameters_ii.(Names_i{ii}).([FnNames{ff},'_tplus1'])=AggVarsFullPath(tt+1,ff,ii);
+            end
+        elseif isstruct(transpathoptions.finalvalues.(FnNames{ff}))
+            Parameters.([FnNames{ff},'_tplus1'])=0;
+            for ii=1:N_i
+                Parameters_ii.(Names_i{ii}).([FnNames{ff},'_tplus1'])=transpathoptions.finalvalues.(FnNames{ff}).(Names_i{ii});
+                Parameters.([FnNames{ff},'_tplus1'])=Parameters.([FnNames{ff},'_tplus1'])+PTypeStructure.ptweights_T(ii,T)*transpathoptions.finalvalues.(FnNames{ff}).(Names_i{ii});
+            end
+        else
+            Parameters.([FnNames{ff},'_tplus1'])=transpathoptions.finalvalues.(FnNames{ff});
+            for ii=1:N_i
+                Parameters_ii.(Names_i{ii}).([FnNames{ff},'_tplus1'])=transpathoptions.finalvalues.(FnNames{ff});
+            end
         end
     end
 
