@@ -161,7 +161,13 @@ end
 if ~isfield(simoptions,'experienceassetze')
     simoptions.experienceassetze=0;
 end
-temp={'experienceasset','experienceassetu','experienceassetz','experienceassete','experienceassetze'};
+if ~isfield(vfoptions,'riskyasset')
+    vfoptions.riskyasset=0;
+end
+if ~isfield(simoptions,'riskyasset')
+    simoptions.riskyasset=0;
+end
+temp={'experienceasset','experienceassetu','experienceassetz','experienceassete','experienceassetze','riskyasset'};
 for tt=1:length(temp)
     if vfoptions.(temp{tt})~=simoptions.(temp{tt})
         error('EstimateLifeCycleModel_MaximumLikelihood: vfoptions.%s and simoptions.%s must be the same',temp{tt},temp{tt})
@@ -176,6 +182,20 @@ if simoptions.experienceassetu>=1
         if ~isfield(simoptions,temp{tt})
             error('EstimateLifeCycleModel_MaximumLikelihood: to use experienceassetu you must define simoptions.%s (as well as vfoptions.%s)',temp{tt},temp{tt})
         end
+    end
+end
+if simoptions.riskyasset>=1
+    temp={'refine_d','n_u','u_grid','pi_u'};
+    for tt=1:length(temp)
+        if ~isfield(simoptions,temp{tt})
+            error('EstimateLifeCycleModel_MaximumLikelihood: to use riskyasset you must define simoptions.%s (as well as vfoptions.%s)',temp{tt},temp{tt})
+        end
+    end
+    if ~isfield(vfoptions,'refine_d')
+        error('EstimateLifeCycleModel_MaximumLikelihood: to use riskyasset you must define vfoptions.refine_d (as well as simoptions.refine_d)')
+    end
+    if ~isequal(vfoptions.refine_d(:),simoptions.refine_d(:))
+        error('EstimateLifeCycleModel_MaximumLikelihood: vfoptions.refine_d and simoptions.refine_d must be the same')
     end
 end
 

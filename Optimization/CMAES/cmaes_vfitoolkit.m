@@ -1,4 +1,4 @@
-function [xmin, ...      % minimum search point of last iteration
+function [xmin, ...      % best point ever evaluated (VFI Toolkit change; the original returns the best of the last iteration)
           fmin, ...      % function value of xmin
           counteval, ... % number of function evaluations done
           stopflag, ...  % stop criterion reached
@@ -1642,6 +1642,13 @@ if length(stopflag) > sum(strcmp(stopflag, 'stoptoresume')) % final stopping
     out.solutions.bestever.x = xintobounds(xmean, lbounds, ubounds); 
     bestever = out.solutions.bestever;
   end
+end
+% VFI Toolkit: return the best point ever evaluated, not just the best of the last generation (or the mean). When the objective
+% is a step function (e.g., a likelihood or moments from a model solved on a grid) the search can drift to a worse flat region
+% and stop there, so the last generation can be worse than a point evaluated earlier (possibly the starting point).
+if out.solutions.bestever.f < fmin
+  fmin = out.solutions.bestever.f;
+  xmin = out.solutions.bestever.x;
 end
 
 % Save everything and display final message

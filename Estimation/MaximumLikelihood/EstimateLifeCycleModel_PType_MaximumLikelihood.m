@@ -122,8 +122,8 @@ else
     end
 end
 
-%% Experience assets: for each type, the value function and the likelihood must see the same one
-temp={'experienceasset','experienceassetu','experienceassetz','experienceassete','experienceassetze'};
+%% Experience assets and the risky asset: for each type, the value function and the likelihood must see the same one
+temp={'experienceasset','experienceassetu','experienceassetz','experienceassete','experienceassetze','riskyasset'};
 for ii=1:N_i
     vfoptions_ii=PType_Options(vfoptions,Names_i{ii});
     simoptions_ii=PType_Options(simoptions,Names_i{ii});
@@ -147,6 +147,20 @@ for ii=1:N_i
             if ~isfield(simoptions_ii,temp2{tt})
                 error('EstimateLifeCycleModel_PType_MaximumLikelihood: to use experienceassetu you must define simoptions.%s (as well as vfoptions.%s) (missing for permanent type %s)',temp2{tt},temp2{tt},Names_i{ii})
             end
+        end
+    end
+    if simoptions_ii.riskyasset>=1
+        temp2={'refine_d','n_u','u_grid','pi_u'};
+        for tt=1:length(temp2)
+            if ~isfield(simoptions_ii,temp2{tt})
+                error('EstimateLifeCycleModel_PType_MaximumLikelihood: to use riskyasset you must define simoptions.%s (as well as vfoptions.%s) (missing for permanent type %s)',temp2{tt},temp2{tt},Names_i{ii})
+            end
+        end
+        if ~isfield(vfoptions_ii,'refine_d')
+            error('EstimateLifeCycleModel_PType_MaximumLikelihood: to use riskyasset you must define vfoptions.refine_d (as well as simoptions.refine_d) (missing for permanent type %s)',Names_i{ii})
+        end
+        if ~isequal(vfoptions_ii.refine_d(:),simoptions_ii.refine_d(:))
+            error('EstimateLifeCycleModel_PType_MaximumLikelihood: vfoptions.refine_d and simoptions.refine_d must be the same (they differ for permanent type %s)',Names_i{ii})
         end
     end
 end
