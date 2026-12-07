@@ -1,4 +1,4 @@
-function [tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,use_tplus1price,use_tminus1price,use_tminus1params,use_tminus1AggVars,tplus1paramNames,use_tplus1params,tplus1paramNamesGE]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns,PricePathNames,ParamPathNames,Names_i,transpathoptions,ReturnFnParamNames,DiscountFactorParamNames)
+function [tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,use_tplus1price,use_tminus1price,use_tminus1params,use_tminus1AggVars,tplus1paramNames,use_tplus1params,tplus1paramNamesGE,tplus1AggVarsNames]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns,PricePathNames,ParamPathNames,Names_i,transpathoptions,ReturnFnParamNames,DiscountFactorParamNames)
 % Subscript that is used to determine if there are any '_tminus1' or
 % '_tplus1' variables used as inputs to FnsToEvaluate or GeneralEqmEqns
 % (Used as part of transition path codes). Also looks in transpathoptions.intermediateEqns, when there are any.
@@ -18,6 +18,10 @@ function [tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNam
 % tplus1priceNames, and the discount factor's _tplus1 of a ParamPath parameter goes in tplus1paramNames.
 % A _tplus1 of a ParamPath parameter in FnsToEvaluate, GeneralEqmEqns or intermediateEqns goes in tplus1paramNamesGE
 % (the 12th output), kept apart so that the value fn step sets only its own.
+% A _tplus1 of an aggregate (a FnsToEvaluate, or a transpathoptions.CustomModelStatsNames output) goes in tplus1AggVarsNames
+% (the 13th output). It can only be used in GeneralEqmEqns and intermediateEqns, not in FnsToEvaluate (which are evaluated
+% in the forward iteration, before the next period's aggregates exist); the transition path evaluates the general eqm
+% conditions in a loop of its own, after the forward iteration, where the next period's aggregates are known.
 
 % Check for using _tminus1 (for price or AggVars) or _tplus1
 FnInputNames={}; % This is what we want to create
@@ -46,6 +50,8 @@ elseif ~isempty(Names_i)
         end
     end
 end
+
+FnInputNamesFns=FnInputNames; % the inputs of the FnsToEvaluate (only), to refuse a _tplus1 of an aggregate in them
 
 %% Outputs of transpathoptions.CustomModelStats (FHorz transition paths) can be used with _tminus1 exactly as AggVars are
 % (they are put into Parameters each period, just after the AggVars). Their names are only known once the fn has been
@@ -137,6 +143,23 @@ for ii=1:ntplus1
         end
     end
 end
+% _tplus1 of an aggregate (in GeneralEqmEqns or intermediateEqns only): the aggregate in period t+1 (at t=T-1, the value in
+% transpathoptions.finalvalues, which the transition path command checks for)
+tplus1AggVarsNames={}; ntplus1AggVars=0;
+for ii=1:ntplus1
+    if tplus1UsedAsPriceOrAggVar(ii)==0
+        for ff=1:length(AggVarNames)
+            if strcmp(tplus1Names{ii},AggVarNames{ff})
+                if any(strcmp([tplus1Names{ii},'_tplus1'],FnInputNamesFns))
+                    error('FnsToEvaluate cannot use %s_tplus1: _tplus1 of an aggregate can only be used in GeneralEqmEqns and intermediateEqns (the FnsToEvaluate are evaluated before the next period aggregates exist). If the lead multiplies a FnsToEvaluate, e.g. %s_tplus1*a, use an intermediateEqn that multiplies the aggregate of a by %s_tplus1 instead',tplus1Names{ii},tplus1Names{ii},tplus1Names{ii})
+                end
+                ntplus1AggVars=ntplus1AggVars+1;
+                tplus1AggVarsNames{ntplus1AggVars}=tplus1Names{ii};
+                tplus1UsedAsPriceOrAggVar(ii)=1;
+            end
+        end
+    end
+end
 for ii=1:ntminus1
     for kk=1:length(PricePathNames)
         if strcmp(tminus1Names{ii},PricePathNames{kk})
@@ -169,7 +192,7 @@ for ii=1:ntminus1
 end
 % Check that they have all been used, otherwise error
 if prod(tplus1UsedAsPriceOrAggVar)==0
-    error('FnsToEvaluate or GeneralEqmEqns are trying to use a _tplus1 input that is NEITHER a price NOR a ParamPath parameter')
+    error('FnsToEvaluate or GeneralEqmEqns are trying to use a _tplus1 input that is NEITHER a price, NOR a ParamPath parameter, NOR an aggregate (determined by FnsToEvaluate)')
 elseif prod(tminus1UsedAsPriceOrAggVar)==0
     error('FnsToEvaluate or GeneralEqmEqns are trying to use a _tminus1 input that is NEITHER a price NOR an an aggregate (determined by FnsToEvaluate)')
 end

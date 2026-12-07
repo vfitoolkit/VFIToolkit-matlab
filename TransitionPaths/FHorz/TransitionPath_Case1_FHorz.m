@@ -1344,13 +1344,26 @@ transpathoptions=setupGEnewprice3_shooting(transpathoptions,GeneralEqmEqns,Price
 
 %% Check if using _tminus1 and/or _tplus1 variables.
 % The ReturnFn can use _tminus1 (not _tplus1), and the discount factor _tplus1 and _tminus1, of prices and ParamPath parameters
-[tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,use_tplus1price,use_tminus1price,use_tminus1params,use_tminus1AggVars,tplus1paramNames,~,tplus1paramNamesGE]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns,PricePathNames,ParamPathNames,{},transpathoptions,ReturnFnParamNames,DiscountFactorParamNames);
+[tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,use_tplus1price,use_tminus1price,use_tminus1params,use_tminus1AggVars,tplus1paramNames,~,tplus1paramNamesGE,tplus1AggVarsNames]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns,PricePathNames,ParamPathNames,{},transpathoptions,ReturnFnParamNames,DiscountFactorParamNames);
 % The discount factor's _tplus1 of a ParamPath parameter is set by the value fn step (Step1); it travels in
 % transpathoptions so that the solvers between here and there do not change.
 transpathoptions.tplus1paramNames=tplus1paramNames;
 % _tplus1 of a ParamPath parameter in FnsToEvaluate, GeneralEqmEqns or intermediateEqns (set in the forward iteration, by
 % TransitionPath_FHorz_singlepathiter, which reads it from transpathoptions so the solvers in between do not change)
 transpathoptions.tplus1paramNamesGE=tplus1paramNamesGE;
+% _tplus1 of an aggregate in GeneralEqmEqns or intermediateEqns (the singlepathiter evaluates them in a loop of their own, after
+% the forward iteration, from the stored path of aggregates; at T-1 the lead is transpathoptions.finalvalues)
+transpathoptions.tplus1AggVarsNames=tplus1AggVarsNames;
+if ~isempty(tplus1AggVarsNames)
+    for pp=1:length(tplus1AggVarsNames)
+        if ~isfield(transpathoptions,'finalvalues') || ~isfield(transpathoptions.finalvalues,tplus1AggVarsNames{pp})
+            error('Using %s_tplus1 as an input (to GeneralEqmEqns or intermediateEqns) but %s is not in transpathoptions.finalvalues (needed for the lead in period T-1; the value of %s in the final stationary eqm)',tplus1AggVarsNames{pp},tplus1AggVarsNames{pp},tplus1AggVarsNames{pp})
+        end
+    end
+    if transpathoptions.GEnewprice==1 && strcmp(transpathoptions.GEnewprice1.Jacobianmethod,'LudwigSSJ')
+        error('transpathoptions.GEnewprice1.Jacobianmethod=''LudwigSSJ'' cannot be used when GeneralEqmEqns or intermediateEqns use _tplus1 of an aggregate (found %s_tplus1); use ''LudwigPath'' or ''FullJacobian'' instead',tplus1AggVarsNames{1})
+    end
+end
 % Whether the ReturnFn or discount factor use any _tminus1 or _tplus1 (the parser has checked each is of a price or ParamPath parameter)
 VFnUsesLags=0;
 VFnLagNames=[ReturnFnParamNames(:);DiscountFactorParamNames(:)];
@@ -1439,6 +1452,11 @@ if use_stockvars==1
     end
 elseif ~isfield(transpathoptions,'updatepert')
     transpathoptions.updatepert=0;
+end
+% _tplus1 of an aggregate needs the general eqm conditions of every period evaluated after the forward iteration, which
+% updatepert=1 (and so stockvars) does not do: it updates each price inside the loop over t
+if ~isempty(transpathoptions.tplus1AggVarsNames) && (transpathoptions.updatepert==1 || use_stockvars==1)
+    error('GeneralEqmEqns or intermediateEqns use %s_tplus1 (_tplus1 of an aggregate), which cannot be used with transpathoptions.updatepert=1 or transpathoptions.stockvars (both evaluate the general eqm conditions inside the loop over t, before the next period aggregates exist)',transpathoptions.tplus1AggVarsNames{1})
 end
 
 %%

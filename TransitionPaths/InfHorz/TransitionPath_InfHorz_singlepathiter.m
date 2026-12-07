@@ -1,6 +1,6 @@
 function [GEcondnPath,AggVarsPath,PolicyIndexesPath,PricePathNew,aprimeReferencePath,lsdiag]=TransitionPath_InfHorz_singlepathiter(PricePathOld, PricePathNames, PricePathSizeVec, ParamPath, ParamPathNames, ParamPathSizeVec, T, V_final, AgentDist_initial, n_d, n_a, n_z, n_e, N_a, N_z, N_e, l_d, l_aprime, d_gridvals, aprime_gridvals, a_gridvals, a_grid, z_gridvals, e_gridvals, ze_gridvals, pi_z, pi_z_sparse, pi_e, ReturnFn, FnsToEvaluateCell, AggVarNames, FnsToEvaluateParamNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, Parameters, DiscountFactorParamNames, ReturnFnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, use_stockvars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, stockvarsNames, stockvarInPricePathNames, vfoptions, simoptions, transpathoptions, itercounter, PolicyIndexesPath, aprimeReferencePath, N_probs, II1, II2)
 % One iteration of the transition path at a given price path: the value function backwards over t,
-% then the agent distribution forwards over t, evaluating the general eqm conditions as it goes.
+% then the agent distribution forwards over t; the general eqm conditions are evaluated after the forward loop (or, under updatepert=1, inside it).
 % This is a pure function of PricePathOld given the setup: the agent distribution is reset to
 % AgentDist_initial, every _tminus1 entry is reset from transpathoptions.initialvalues, and
 % PolicyIndexesPath is only scratch that Step1_ValueFnIter overwrites. That is what lets the Newton
@@ -65,7 +65,7 @@ else
     semizze_gridvals=simoptions.setup_semiexo.semizze_gridvals;
 end
 
-   %% Iterate forward over t: iterate agent dist, calculate aggvars, evaluate general eqm
+%% Iterate forward over t: iterate agent dist, calculate aggvars (and with updatepert=1, evaluate general eqm)
 % transpathoptions.tplus1paramNamesGE (internal, set by TransitionPath_InfHorz): the ParamPath parameters whose _tplus1 the
 % FnsToEvaluate, GeneralEqmEqns or intermediateEqns use. The other callers of this command may not set it.
 if ~isfield(transpathoptions,'tplus1paramNamesGE')
@@ -76,6 +76,16 @@ for pp=1:length(transpathoptions.tplus1paramNamesGE)
     tplus1paramGEkk(pp)=find(strcmp(ParamPathNames,transpathoptions.tplus1paramNamesGE{pp}));
 end
 % Call AgentDist the current periods distn and AgentDistnext the next periods distn which we must calculate
+% transpathoptions.tplus1AggVarsNames (internal, set by TransitionPath_InfHorz): the aggregates whose _tplus1 the GeneralEqmEqns or
+% intermediateEqns use. The other callers of this command may not set it.
+if ~isfield(transpathoptions,'tplus1AggVarsNames')
+    transpathoptions.tplus1AggVarsNames={};
+end
+% With updatepert=0 the intermediateEqns and general eqm conditions are evaluated after the loop over t, in a loop of their
+% own, from each period's Parameters kept here (so a _tplus1 of an aggregate can be the next period's aggregate)
+if transpathoptions.updatepert==0
+    ParametersStore=cell(T-1,1);
+end
 AgentDist=AgentDist_initial;
 
 % Initialise _tminus1 entries in Parameters from initialvalues (used at tt=1)
@@ -174,34 +184,30 @@ for tt=1:T-1
         Parameters.(AggVarNames{ff})=AggVars.(AggVarNames{ff}).Mean;
     end
 
-    %% Intermediate Eqns
-    if transpathoptions.useintermediateEqns==1
-        % Note: intermediateEqns just take in things from the Parameters structure, as do GeneralEqmEqns (AggVars get put into structure), hence just use the GeneralEqmConditions_Case1_v3g().
-        intEqnnames=fieldnames(transpathoptions.intermediateEqns);
-        intermediateEqnsVec=zeros(1,length(intEqnnames));
-        % Do the intermediateEqns, in order
-        for gg=1:length(intEqnnames)
-            intermediateEqnsVec(gg)=GeneralEqmConditions_Case1_v3g(transpathoptions.intermediateEqnsCell{gg}, transpathoptions.intermediateEqnParamNames(gg).Names, Parameters);
-            Parameters.(intEqnnames{gg})=intermediateEqnsVec(gg);
-        end
-    end
-
-    %% General Eqm Eqns
     if transpathoptions.updatepert==1
+        %% Intermediate Eqns
+        if transpathoptions.useintermediateEqns==1
+            % Note: intermediateEqns just take in things from the Parameters structure, as do GeneralEqmEqns (AggVars get put into structure), hence just use the GeneralEqmConditions_Case1_v3g().
+            intEqnnames=fieldnames(transpathoptions.intermediateEqns);
+            intermediateEqnsVec=zeros(1,length(intEqnnames));
+            % Do the intermediateEqns, in order
+            for gg=1:length(intEqnnames)
+                intermediateEqnsVec(gg)=GeneralEqmConditions_Case1_v3g(transpathoptions.intermediateEqnsCell{gg}, transpathoptions.intermediateEqnParamNames(gg).Names, Parameters);
+                Parameters.(intEqnnames{gg})=intermediateEqnsVec(gg);
+            end
+        end
+
+        %% General Eqm Eqns
         % Evaluate the general eqm conditions, and based on them create PricePathNew (interpretation depends on transpathoptions)
         [PricePathNew_tt,GEcondnPath_tt]=updatePricePathNew_TPath_tt(Parameters,GeneralEqmEqnsCell,GeneralEqmEqnParamNames,PricePathOld(tt,:),itercounter,transpathoptions);
         PricePathNew(tt,:)=PricePathNew_tt;
         GEcondnPath(tt,:)=GEcondnPath_tt;
     else
-        % Just evaluate the general eqm conditions for this period. Creating PricePathNew from
-        % them happens after the tt loop, in updatePricePathNew_TPath_T, because the Newton
-        % options need the conditions from every period before they can produce an update.
-        for gg=1:length(GeneralEqmEqnsCell)
-            % Note: _v3 rather than _v3g, so on CPU rather than GPU
-            GEcondnPath(tt,gg)=GeneralEqmConditions_Case1_v3(GeneralEqmEqnsCell{gg}, GeneralEqmEqnParamNames(gg).Names, Parameters);
-        end
+        % Keep this period's Parameters (prices, ParamPath, their leads and lags, and the aggregates); the intermediateEqns
+        % and general eqm conditions are evaluated from them after the loop over t
+        ParametersStore{tt}=Parameters;
     end
-    
+
     % Sometimes, want to keep the AggVars to plot them
     if transpathoptions.graphaggvarspath==1
         for ii=1:length(AggVarNames)
@@ -210,6 +216,41 @@ for tt=1:T-1
     end
 
     AgentDist=AgentDistnext;
+end
+
+%% Intermediate Eqns and General Eqm Eqns, period by period, from the Parameters kept in the loop over t (updatepert=0)
+% Creating PricePathNew from the general eqm conditions happens afterwards, in updatePricePathNew_TPath_T, because the Newton
+% options need the conditions from every period before they can produce an update.
+if transpathoptions.updatepert==0
+    for tt=1:T-1
+        Parameters=ParametersStore{tt};
+        % _tplus1 of an aggregate: the next period's (at T-1, the final stationary eqm value in transpathoptions.finalvalues)
+        for pp=1:length(transpathoptions.tplus1AggVarsNames)
+            if tt<T-1
+                Parameters.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=ParametersStore{tt+1}.(transpathoptions.tplus1AggVarsNames{pp});
+            else
+                Parameters.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=transpathoptions.finalvalues.(transpathoptions.tplus1AggVarsNames{pp});
+            end
+        end
+
+        %% Intermediate Eqns
+        if transpathoptions.useintermediateEqns==1
+            % Note: intermediateEqns just take in things from the Parameters structure, as do GeneralEqmEqns (AggVars get put into structure), hence just use the GeneralEqmConditions_Case1_v3g().
+            intEqnnames=fieldnames(transpathoptions.intermediateEqns);
+            intermediateEqnsVec=zeros(1,length(intEqnnames));
+            % Do the intermediateEqns, in order
+            for gg=1:length(intEqnnames)
+                intermediateEqnsVec(gg)=GeneralEqmConditions_Case1_v3g(transpathoptions.intermediateEqnsCell{gg}, transpathoptions.intermediateEqnParamNames(gg).Names, Parameters);
+                Parameters.(intEqnnames{gg})=intermediateEqnsVec(gg);
+            end
+        end
+
+        %% General Eqm Eqns
+        for gg=1:length(GeneralEqmEqnsCell)
+            % Note: _v3 rather than _v3g, so on CPU rather than GPU
+            GEcondnPath(tt,gg)=GeneralEqmConditions_Case1_v3(GeneralEqmEqnsCell{gg}, GeneralEqmEqnParamNames(gg).Names, Parameters);
+        end
+    end
 end
 
 end

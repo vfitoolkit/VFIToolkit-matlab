@@ -293,7 +293,12 @@ end
 if usetminus1==1 && ~isfield(transpathoptions,'initialvalues')
     error('UncertainTransitionPath_InfHorz: a _tminus1 input is used, so transpathoptions.initialvalues must be given (it supplies the period 1 values)')
 end
-[tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,~,~,~,~,~,~,tplus1paramNamesGE]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns_Transition,PricePathNames,ParamPathNames,{},transpathoptions);
+[tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,~,~,~,~,~,~,tplus1paramNamesGE,tplus1AggVarsNames]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns_Transition,PricePathNames,ParamPathNames,{},transpathoptions);
+% _tplus1 of an aggregate (in GeneralEqmEqns or intermediateEqns) is only implemented for transition paths without permanent types
+% that are not uncertain (TransitionPath_InfHorz, TransitionPath_Case1_FHorz)
+if ~isempty(tplus1AggVarsNames)
+    error('GeneralEqmEqns or intermediateEqns use %s_tplus1, but _tplus1 of an aggregate is not yet implemented for uncertain transition paths',tplus1AggVarsNames{1})
+end
 % _tplus1 of a ParamPath parameter in GeneralEqmEqns_Transition or intermediateEqns: the child's value (read by the evaltree)
 transpathoptions.tplus1paramNamesGE=tplus1paramNamesGE;
 temp=intersect(tminus1AggVarsNames,tplus1FnNames);
