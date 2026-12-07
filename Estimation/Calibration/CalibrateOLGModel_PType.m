@@ -14,6 +14,26 @@ function [CalibParams,calibsummary]=CalibrateOLGModel_PType(CalibParamNames,Targ
 % The targets, caliboptions.whichcombos, caliboptions.logmoments and calibsummary are as for CalibrateLifeCycleModel_PType. A calibrated
 % parameter can depend on ptype (as a struct over Names_i, or as a matrix with N_i as one of its dimensions); the type weights
 % (PTypeDistParamNames) can be calibrated too, they stay a vector over the types.
+%
+% Several stationary general equilibria at once (caliboptions.multieqm): CalibParamNames are common to Neqm stationary general
+% equilibria, each with its own values of the GE prices, and the targets (TargetMoments) are weighted averages of the equilibria's
+% moments (the average of the moments, each computed from its own equilibrium's agent distribution). E.g. Heathcote, Storesletten
+% & Violante (2010) calibrate the parameters common to an initial and a final steady state to sample-period averages.
+%   caliboptions.multieqm.Neqm=K;            the number of equilibria
+%   caliboptions.multieqm.Params{k}          struct: the parameter values of equilibrium k that differ from Parameters (none of
+%                                            CalibParamNames; the GE prices here are equilibrium k's initial guesses)
+%   caliboptions.multieqm.z_grid{k}, .pi_z{k}   optional: equilibrium k's exogenous shocks (default: the z_grid, pi_z inputs)
+%   caliboptions.multieqm.e_grid{k}, .pi_e{k}   optional: equilibrium k's iid shocks (default: vfoptions.e_grid, .pi_e)
+%   caliboptions.multieqm.jequaloneDist{k}   optional: equilibrium k's age-one distribution (default: the jequaloneDist input)
+%   caliboptions.multieqm.weights            1-by-K weights for the average (default: equal); they sum to one
+% A general eqm equation can take as input <AggVarName>_eqm<j>, the aggregate AggVarName (a FnsToEvaluate name) of equilibrium j:
+% with joint optimization of every equilibrium j; with nested optimization the equilibria are solved in order 1,...,K and
+% equilibrium k sees those of j<k (for j>=k it reads the value given in multieqm.Params{k}).
+% Output: CalibParams.eqm{k}.(GE price) are equilibrium k's GE prices; calibsummary.currentmomentvec is the weighted average of the
+% equilibria's moments, calibsummary.eqm{k}.currentmomentvec, .GeneralEqmConditions and .prices those of equilibrium k, and
+% calibsummary.GeneralEqmConditions stacks them (equilibrium 1 first).
+% Not (yet) with multieqm: GE prices or conditions that depend on ptype (GEptype), GE_by_age, semi-exogenous shocks,
+% CustomModelStats_usergrids=1, and targets for one equilibrium alone (multieqm.TargetMomentsByEqm).
 
 
 %% Setup caliboptions
@@ -104,6 +124,78 @@ if isfield(caliboptions,'CustomModelStats')
     caliboptions.CustomModelStatsInputs.simoptions=simoptions;
 end
 
+%% Several stationary general equilibria at once: caliboptions.multieqm (see the header comment)
+usemultieqm=isfield(caliboptions,'multieqm');
+if usemultieqm
+    if ~isfield(caliboptions.multieqm,'Neqm')
+        error('caliboptions.multieqm needs caliboptions.multieqm.Neqm, the number of stationary general equilibria')
+    end
+    Neqm=caliboptions.multieqm.Neqm;
+    if ~isscalar(Neqm) || Neqm<1 || Neqm~=round(Neqm)
+        error('caliboptions.multieqm.Neqm must be a positive integer')
+    end
+    if ~isfield(caliboptions.multieqm,'Params')
+        caliboptions.multieqm.Params=repmat({struct()},1,Neqm); % no parameter differs across the equilibria
+    end
+    if ~isfield(caliboptions.multieqm,'z_grid')
+        caliboptions.multieqm.z_grid=repmat({z_grid},1,Neqm); % the z_grid input, in every equilibrium
+    end
+    if ~isfield(caliboptions.multieqm,'pi_z')
+        caliboptions.multieqm.pi_z=repmat({pi_z},1,Neqm); % the pi_z input, in every equilibrium
+    end
+    if ~isfield(caliboptions.multieqm,'jequaloneDist')
+        caliboptions.multieqm.jequaloneDist=repmat({jequaloneDist},1,Neqm); % the jequaloneDist input, in every equilibrium
+    end
+    if ~isfield(caliboptions.multieqm,'weights')
+        caliboptions.multieqm.weights=ones(1,Neqm)/Neqm; % equal weights
+    end
+    multieqmcells={'Params','z_grid','pi_z','jequaloneDist'};
+    if isfield(caliboptions.multieqm,'e_grid') || isfield(caliboptions.multieqm,'pi_e')
+        if ~(isfield(caliboptions.multieqm,'e_grid') && isfield(caliboptions.multieqm,'pi_e'))
+            error('caliboptions.multieqm: give both e_grid and pi_e, or neither')
+        end
+        if ~isfield(vfoptions,'n_e')
+            error('caliboptions.multieqm.e_grid is given, but the model has no iid shocks (vfoptions.n_e)')
+        end
+        multieqmcells=[multieqmcells,{'e_grid','pi_e'}];
+    end
+    for cc=1:length(multieqmcells)
+        if ~iscell(caliboptions.multieqm.(multieqmcells{cc})) || numel(caliboptions.multieqm.(multieqmcells{cc}))~=Neqm
+            error('caliboptions.multieqm.%s must be a cell with one entry per equilibrium (Neqm=%i)',multieqmcells{cc},Neqm)
+        end
+    end
+    if numel(caliboptions.multieqm.weights)~=Neqm || any(caliboptions.multieqm.weights<0) || abs(sum(caliboptions.multieqm.weights)-1)>10^(-10)
+        error('caliboptions.multieqm.weights must be Neqm (=%i) nonnegative weights that sum to one',Neqm)
+    end
+    if isfield(caliboptions.multieqm,'TargetMomentsByEqm')
+        error('caliboptions.multieqm.TargetMomentsByEqm (targets for one equilibrium alone) is not yet implemented')
+    end
+    for ee=1:Neqm
+        if ~isstruct(caliboptions.multieqm.Params{ee})
+            error('caliboptions.multieqm.Params{%i} must be a structure (the parameter values of equilibrium %i that differ from Parameters)',ee,ee)
+        end
+        temp=intersect(fieldnames(caliboptions.multieqm.Params{ee}),CalibParamNames);
+        if ~isempty(temp)
+            error('caliboptions.multieqm.Params{%i} sets %s, which is being calibrated (a calibrated parameter is common to all the equilibria)',ee,temp{1})
+        end
+    end
+    if isfield(heteroagentoptions,'GEptype') && ~isempty(heteroagentoptions.GEptype)
+        error('caliboptions.multieqm does not (yet) allow general eqm conditions by ptype (heteroagentoptions.GEptype)')
+    end
+    if isfield(heteroagentoptions,'GE_by_age') && ~isempty(heteroagentoptions.GE_by_age)
+        error('caliboptions.multieqm does not (yet) allow heteroagentoptions.GE_by_age')
+    end
+    if caliboptions.useCustomModelStats==1 && caliboptions.CustomModelStats_usergrids==1
+        error('caliboptions.multieqm does not (yet) allow caliboptions.CustomModelStats_usergrids=1')
+    end
+    if isfield(heteroagentoptions,'CustomModelStats') && isfield(heteroagentoptions,'CustomModelStats_usergrids') && heteroagentoptions.CustomModelStats_usergrids==1
+        error('caliboptions.multieqm does not (yet) allow heteroagentoptions.CustomModelStats_usergrids=1')
+    end
+    if isfield(vfoptions,'n_semiz') && prod(vfoptions.n_semiz)>0
+        error('caliboptions.multieqm does not (yet) allow semi-exogenous shocks')
+    end
+end
+
 
 %% For the General Eqm we add
 if ~isfield(caliboptions,'relativeGEweight')
@@ -121,6 +213,20 @@ GEinner.z_grid=z_grid;
 GEinner.pi_z=pi_z;
 GEinner.vfoptions=vfoptions;
 GEinner.simoptions=simoptions;
+if usemultieqm % (nested) each equilibrium's inner general eqm solve uses its own shocks
+    GEinner_eqm=cell(1,Neqm);
+    for ee=1:Neqm
+        GEinner_eqm{ee}=GEinner;
+        GEinner_eqm{ee}.z_grid=caliboptions.multieqm.z_grid{ee};
+        GEinner_eqm{ee}.pi_z=caliboptions.multieqm.pi_z{ee};
+        if isfield(caliboptions.multieqm,'e_grid')
+            GEinner_eqm{ee}.vfoptions.e_grid=caliboptions.multieqm.e_grid{ee};
+            GEinner_eqm{ee}.vfoptions.pi_e=caliboptions.multieqm.pi_e{ee};
+            GEinner_eqm{ee}.simoptions.e_grid=caliboptions.multieqm.e_grid{ee};
+            GEinner_eqm{ee}.simoptions.pi_e=caliboptions.multieqm.pi_e{ee};
+        end
+    end
+end
 
 heteroagentoptions.outputGEstruct=2; % GE conditions as a vector
 if ~isfield(heteroagentoptions,'multiGEweights')
@@ -360,6 +466,9 @@ for pp=1:nGEParams
         end
     end
 end
+if usemultieqm && any(GEpriceptype==1)
+    error('caliboptions.multieqm does not (yet) allow GE prices that depend on ptype')
+end
 
 if ~isfield(heteroagentoptions,'GEptype')
     heteroagentoptions.GEptype={}; % names of the GE eqns that hold conditional on ptype (gets converted to a binary-valued vector here)
@@ -486,6 +595,7 @@ if caliboptions.jointoptimization==1
         end
     end
     nGEblocks=size(nGEFinder,1);
+    heteroagentoptions_GEconstraints=heteroagentoptions; % (multieqm: each equilibrium's GE prices are transformed the same way, below)
     % If the parameter is constrained in some way then we need to transform it
     [GEparamsvec0,heteroagentoptions]=ParameterConstraints_PType_TransformParamsToUnconstrained(GEparamsvec0,(0:1:nGEblocks)',GEPriceParamNames,nGEFinder,heteroagentoptions,1);
     % Also converts the constraints info in heteroagentoptions to be a vector (one entry per GE block) rather than by name.
@@ -514,6 +624,31 @@ if caliboptions.jointoptimization==1
     nCalibParams_PTypeMatrix(nCalibParamNames+1:nCalibParamNames+nGEParams,1)=GEprice_PTypeMatrix;
     nCalibParams=nCalibParams+nGEblocks;
 end
+if usemultieqm
+    % The calibration vector: the common calibrated parameters, then (joint) the GE prices of each equilibrium in turn, each block
+    % transformed as the one-equilibrium GE prices. calibparamsvecindex, calibparamssizes etc. describe the one-equilibrium vector
+    % [common; GE prices]: the objective takes each equilibrium's slice.
+    if caliboptions.jointoptimization==1
+        caliboptions.multieqm.nGEEntries=nGEblocks;
+        caliboptions.multieqm.nCommonEntries=length(calibparamsvec0)-nGEblocks;
+        calibparamsvec0=calibparamsvec0(1:caliboptions.multieqm.nCommonEntries);
+        for ee=1:Neqm
+            GEparamsvec0_ee=zeros(nGEblocks,1); % (no GE price depends on ptype with multieqm, so one block per GE price)
+            for pp=1:nGEParams
+                if isfield(caliboptions.multieqm.Params{ee},GEPriceParamNames{pp})
+                    GEparamsvec0_ee(pp)=caliboptions.multieqm.Params{ee}.(GEPriceParamNames{pp}); % equilibrium ee's initial guess
+                else
+                    GEparamsvec0_ee(pp)=Parameters.(GEPriceParamNames{pp});
+                end
+            end
+            GEparamsvec0_ee=ParameterConstraints_PType_TransformParamsToUnconstrained(GEparamsvec0_ee,(0:1:nGEblocks)',GEPriceParamNames,nGEFinder,heteroagentoptions_GEconstraints,1);
+            calibparamsvec0=[calibparamsvec0; GEparamsvec0_ee];
+        end
+    else
+        caliboptions.multieqm.nGEEntries=0;
+        caliboptions.multieqm.nCommonEntries=length(calibparamsvec0);
+    end
+end
 
 
 %% Setup for which moments are being targeted
@@ -536,6 +671,8 @@ end
 
 
 %% Set up exogenous shock grids now (so they can then just be reused every time) [This should be done per-ptype, but is currently just done for all ptypes at once]
+vfoptions_user=vfoptions; % (multieqm: each equilibrium's shocks are set up from the user's options, below)
+simoptions_user=simoptions;
 % Check if using ExogShockFn or EiidShockFn, and if so, do these use a
 % parameter that is being calibrated
 % With ParametrizeParamsFn the shocks can depend on the calibrated parameters INDIRECTLY, through the derived parameters it writes,
@@ -634,6 +771,43 @@ vfoptions.alreadygridvals=1;
 simoptions.alreadygridvals=1;
 if ~isfield(simoptions,'warnzerorestrictedmass')
     simoptions.warnzerorestrictedmass=0; % the EvalFnOnAgentDist commands default to 2 (warn whenever a conditional restriction has zero mass); inside an estimation/calibration loop that would print on every evaluation, so default to silent
+end
+if usemultieqm
+    % Each equilibrium's shocks, from its own z_grid, pi_z (and e_grid, pi_e) and parameters, as above for the one-equilibrium case
+    z_gridvals_J_eqm=cell(1,Neqm);
+    pi_z_J_eqm=cell(1,Neqm);
+    vfoptions_eqm=cell(1,Neqm);
+    simoptions_eqm=cell(1,Neqm);
+    for ee=1:Neqm
+        Parameters_ee=Parameters;
+        overridenames=fieldnames(caliboptions.multieqm.Params{ee});
+        for pp=1:length(overridenames)
+            Parameters_ee.(overridenames{pp})=caliboptions.multieqm.Params{ee}.(overridenames{pp});
+        end
+        vfoptions_ee=vfoptions_user;
+        simoptions_ee=simoptions_user;
+        if isfield(caliboptions.multieqm,'e_grid')
+            vfoptions_ee.e_grid=caliboptions.multieqm.e_grid{ee};
+            vfoptions_ee.pi_e=caliboptions.multieqm.pi_e{ee};
+            simoptions_ee.e_grid=caliboptions.multieqm.e_grid{ee};
+            simoptions_ee.pi_e=caliboptions.multieqm.pi_e{ee};
+        end
+        if caliboptions.calibrateshocks==0
+            [z_gridvals_J_eqm{ee}, pi_z_J_eqm{ee}, vfoptions_ee]=ExogShockSetup_FHorz_PType(n_z,caliboptions.multieqm.z_grid{ee},caliboptions.multieqm.pi_z{ee},N_j,Names_i,Parameters_ee,vfoptions_ee,3,0);
+            simoptions_ee.e_gridvals_J=vfoptions_ee.e_gridvals_J;
+            simoptions_ee.pi_e_J=vfoptions_ee.pi_e_J;
+        else % rebuilt inside the objective, from equilibrium ee's parameters
+            z_gridvals_J_eqm{ee}=caliboptions.multieqm.z_grid{ee};
+            pi_z_J_eqm{ee}=caliboptions.multieqm.pi_z{ee};
+        end
+        vfoptions_ee.alreadygridvals=1;
+        simoptions_ee.alreadygridvals=1;
+        if ~isfield(simoptions_ee,'warnzerorestrictedmass')
+            simoptions_ee.warnzerorestrictedmass=0;
+        end
+        vfoptions_eqm{ee}=vfoptions_ee;
+        simoptions_eqm{ee}=simoptions_ee;
+    end
 end
 
 % Same for semi-exogenous shocks
@@ -860,6 +1034,13 @@ end
 if ~isfield(simoptions,'warnjequaloneptypeasdim')
     simoptions.warnjequaloneptypeasdim=0;
 end
+if usemultieqm
+    for ee=1:Neqm
+        if ~isfield(simoptions_eqm{ee},'warnjequaloneptypeasdim')
+            simoptions_eqm{ee}.warnjequaloneptypeasdim=0;
+        end
+    end
+end
 
 
 %% Set up the objective function and the initial calibration parameter vector
@@ -872,7 +1053,11 @@ if caliboptions.fminalgo==8
         caliboptions.weights=sqrt(caliboptions.weights); % a vector of weights: to use them in lsqnonlin(), we work with their square-roots
     end
 end
-if caliboptions.jointoptimization==0
+if usemultieqm==1 && caliboptions.jointoptimization==0
+    CalibrationObjectiveFn=@(calibparamsvec) CalibrateOLGModel_PType_MultiEqm_Nested_objectivefn(calibparamsvec, CalibParamNames,n_d,n_a,n_z,N_j,Names_i,d_grid, a_grid, z_gridvals_J_eqm, pi_z_J_eqm, ReturnFn, Parameters, DiscountFactorParamNames, caliboptions.multieqm.jequaloneDist, AgeWeightParamNames, GEPriceParamNames, PTypeDistParamNames, ParametrizeParamsFn, FnsToEvaluate, GeneralEqmEqns, usingallstats,usinglcp,usingcustomstats, targetmomentvec, allstatmomentnames, acsmomentnames, cmsmomentnames,allstatcummomentsizes, acscummomentsizes,cmscummomentsizes, AllStats_whichstats, ACStats_whichstats, FnsToEvaluate_AllStats, FnsToEvaluate_ACStats, usingautocorr,autocorrmomentnames,autocorrcummomentsizes,FnsToEvaluate_AutoCorr,autocorrtimehorizons, usingcrosssec,crosssecmomentnames,crossseccummomentsizes,FnsToEvaluate_CrossSec, usingagecrosssec,agecrosssecmomentnames,agecrossseccummomentsizes,FnsToEvaluate_AgeCrossSec, nCalibParams, nCalibParamsFinder, calibparamsvecindex, calibparamssizes, calibomitparams_counter, calibomitparamsmatrix, caliboptions, GEinner_eqm, vfoptions_eqm, simoptions_eqm, caliboptions.multieqm);
+elseif usemultieqm==1 && caliboptions.jointoptimization==1
+    CalibrationObjectiveFn=@(calibparamsvec) CalibrateOLGModel_PType_MultiEqm_Joint_objectivefn(calibparamsvec, CalibParamNames,n_d,n_a,n_z,N_j,Names_i,d_grid, a_grid, z_gridvals_J_eqm, pi_z_J_eqm, ReturnFn, Parameters, DiscountFactorParamNames, caliboptions.multieqm.jequaloneDist, AgeWeightParamNames, GEPriceParamNames, PTypeDistParamNames, ParametrizeParamsFn, FnsToEvaluate, GeneralEqmEqnsCell, GEeqnNames, GeneralEqmEqnParamNames, usingallstats,usinglcp,usingcustomstats, targetmomentvec, allstatmomentnames, acsmomentnames, cmsmomentnames,allstatcummomentsizes, acscummomentsizes,cmscummomentsizes, AllStats_whichstats, ACStats_whichstats, FnsToEvaluate_AllStats, FnsToEvaluate_ACStats, usingautocorr,autocorrmomentnames,autocorrcummomentsizes,FnsToEvaluate_AutoCorr,autocorrtimehorizons, usingcrosssec,crosssecmomentnames,crossseccummomentsizes,FnsToEvaluate_CrossSec, usingagecrosssec,agecrosssecmomentnames,agecrossseccummomentsizes,FnsToEvaluate_AgeCrossSec, nCalibParams, nCalibParamsFinder, calibparamsvecindex, calibparamssizes, calibomitparams_counter, calibomitparamsmatrix, caliboptions, heteroagentoptions, vfoptions_eqm, simoptions_eqm, caliboptions.multieqm);
+elseif caliboptions.jointoptimization==0
     CalibrationObjectiveFn=@(calibparamsvec) CalibrateOLGModel_PType_Nested_objectivefn(calibparamsvec, CalibParamNames,n_d,n_a,n_z,N_j,Names_i,d_grid, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, jequaloneDist, AgeWeightParamNames, GEPriceParamNames, PTypeDistParamNames, ParametrizeParamsFn, FnsToEvaluate, GeneralEqmEqns, usingallstats,usinglcp,usingcustomstats, targetmomentvec, allstatmomentnames, acsmomentnames, cmsmomentnames,allstatcummomentsizes, acscummomentsizes,cmscummomentsizes, AllStats_whichstats, ACStats_whichstats, FnsToEvaluate_AllStats, FnsToEvaluate_ACStats, usingautocorr,autocorrmomentnames,autocorrcummomentsizes,FnsToEvaluate_AutoCorr,autocorrtimehorizons, usingcrosssec,crosssecmomentnames,crossseccummomentsizes,FnsToEvaluate_CrossSec, usingagecrosssec,agecrosssecmomentnames,agecrossseccummomentsizes,FnsToEvaluate_AgeCrossSec, nCalibParams, nCalibParamsFinder, calibparamsvecindex, calibparamssizes, calibomitparams_counter, calibomitparamsmatrix, caliboptions, GEinner, vfoptions, simoptions);
 elseif caliboptions.jointoptimization==1
     CalibrationObjectiveFn=@(calibparamsvec) CalibrateOLGModel_PType_Joint_objectivefn(calibparamsvec, CalibParamNames,n_d,n_a,n_z,N_j,Names_i,d_grid, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, jequaloneDist, AgeWeightParamNames, GEPriceParamNames, PTypeDistParamNames, ParametrizeParamsFn, FnsToEvaluate, GeneralEqmEqnsCell, GEeqnNames, GeneralEqmEqnParamNames, usingallstats,usinglcp,usingcustomstats, targetmomentvec, allstatmomentnames, acsmomentnames, cmsmomentnames,allstatcummomentsizes, acscummomentsizes,cmscummomentsizes, AllStats_whichstats, ACStats_whichstats, FnsToEvaluate_AllStats, FnsToEvaluate_ACStats, usingautocorr,autocorrmomentnames,autocorrcummomentsizes,FnsToEvaluate_AutoCorr,autocorrtimehorizons, usingcrosssec,crosssecmomentnames,crossseccummomentsizes,FnsToEvaluate_CrossSec, usingagecrosssec,agecrosssecmomentnames,agecrossseccummomentsizes,FnsToEvaluate_AgeCrossSec, nCalibParams, nCalibParamsFinder, calibparamsvecindex, calibparamssizes, calibomitparams_counter, calibomitparamsmatrix, caliboptions, heteroagentoptions, vfoptions, simoptions);
@@ -947,7 +1132,11 @@ end
 caliboptions_summary=caliboptions;
 caliboptions_summary.vectoroutput=1;
 caliboptions_summary.verbose=0;
-if caliboptions.jointoptimization==0
+if usemultieqm==1 && caliboptions.jointoptimization==0
+    [summaryvec,GEsummary]=CalibrateOLGModel_PType_MultiEqm_Nested_objectivefn(calibparamsvec, CalibParamNames,n_d,n_a,n_z,N_j,Names_i,d_grid, a_grid, z_gridvals_J_eqm, pi_z_J_eqm, ReturnFn, Parameters, DiscountFactorParamNames, caliboptions.multieqm.jequaloneDist, AgeWeightParamNames, GEPriceParamNames, PTypeDistParamNames, ParametrizeParamsFn, FnsToEvaluate, GeneralEqmEqns, usingallstats,usinglcp,usingcustomstats, targetmomentvec, allstatmomentnames, acsmomentnames, cmsmomentnames,allstatcummomentsizes, acscummomentsizes,cmscummomentsizes, AllStats_whichstats, ACStats_whichstats, FnsToEvaluate_AllStats, FnsToEvaluate_ACStats, usingautocorr,autocorrmomentnames,autocorrcummomentsizes,FnsToEvaluate_AutoCorr,autocorrtimehorizons, usingcrosssec,crosssecmomentnames,crossseccummomentsizes,FnsToEvaluate_CrossSec, usingagecrosssec,agecrosssecmomentnames,agecrossseccummomentsizes,FnsToEvaluate_AgeCrossSec, nCalibParams, nCalibParamsFinder, calibparamsvecindex, calibparamssizes, calibomitparams_counter, calibomitparamsmatrix, caliboptions_summary, GEinner_eqm, vfoptions_eqm, simoptions_eqm, caliboptions.multieqm);
+elseif usemultieqm==1 && caliboptions.jointoptimization==1
+    [summaryvec,GEsummary]=CalibrateOLGModel_PType_MultiEqm_Joint_objectivefn(calibparamsvec, CalibParamNames,n_d,n_a,n_z,N_j,Names_i,d_grid, a_grid, z_gridvals_J_eqm, pi_z_J_eqm, ReturnFn, Parameters, DiscountFactorParamNames, caliboptions.multieqm.jequaloneDist, AgeWeightParamNames, GEPriceParamNames, PTypeDistParamNames, ParametrizeParamsFn, FnsToEvaluate, GeneralEqmEqnsCell, GEeqnNames, GeneralEqmEqnParamNames, usingallstats,usinglcp,usingcustomstats, targetmomentvec, allstatmomentnames, acsmomentnames, cmsmomentnames,allstatcummomentsizes, acscummomentsizes,cmscummomentsizes, AllStats_whichstats, ACStats_whichstats, FnsToEvaluate_AllStats, FnsToEvaluate_ACStats, usingautocorr,autocorrmomentnames,autocorrcummomentsizes,FnsToEvaluate_AutoCorr,autocorrtimehorizons, usingcrosssec,crosssecmomentnames,crossseccummomentsizes,FnsToEvaluate_CrossSec, usingagecrosssec,agecrosssecmomentnames,agecrossseccummomentsizes,FnsToEvaluate_AgeCrossSec, nCalibParams, nCalibParamsFinder, calibparamsvecindex, calibparamssizes, calibomitparams_counter, calibomitparamsmatrix, caliboptions_summary, heteroagentoptions, vfoptions_eqm, simoptions_eqm, caliboptions.multieqm);
+elseif caliboptions.jointoptimization==0
     [summaryvec,GEsummary]=CalibrateOLGModel_PType_Nested_objectivefn(calibparamsvec, CalibParamNames,n_d,n_a,n_z,N_j,Names_i,d_grid, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, jequaloneDist, AgeWeightParamNames, GEPriceParamNames, PTypeDistParamNames, ParametrizeParamsFn, FnsToEvaluate, GeneralEqmEqns, usingallstats,usinglcp,usingcustomstats, targetmomentvec, allstatmomentnames, acsmomentnames, cmsmomentnames,allstatcummomentsizes, acscummomentsizes,cmscummomentsizes, AllStats_whichstats, ACStats_whichstats, FnsToEvaluate_AllStats, FnsToEvaluate_ACStats, usingautocorr,autocorrmomentnames,autocorrcummomentsizes,FnsToEvaluate_AutoCorr,autocorrtimehorizons, usingcrosssec,crosssecmomentnames,crossseccummomentsizes,FnsToEvaluate_CrossSec, usingagecrosssec,agecrosssecmomentnames,agecrossseccummomentsizes,FnsToEvaluate_AgeCrossSec, nCalibParams, nCalibParamsFinder, calibparamsvecindex, calibparamssizes, calibomitparams_counter, calibomitparamsmatrix, caliboptions_summary, GEinner, vfoptions, simoptions);
 elseif caliboptions.jointoptimization==1
     [summaryvec,GEsummary]=CalibrateOLGModel_PType_Joint_objectivefn(calibparamsvec, CalibParamNames,n_d,n_a,n_z,N_j,Names_i,d_grid, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, jequaloneDist, AgeWeightParamNames, GEPriceParamNames, PTypeDistParamNames, ParametrizeParamsFn, FnsToEvaluate, GeneralEqmEqnsCell, GEeqnNames, GeneralEqmEqnParamNames, usingallstats,usinglcp,usingcustomstats, targetmomentvec, allstatmomentnames, acsmomentnames, cmsmomentnames,allstatcummomentsizes, acscummomentsizes,cmscummomentsizes, AllStats_whichstats, ACStats_whichstats, FnsToEvaluate_AllStats, FnsToEvaluate_ACStats, usingautocorr,autocorrmomentnames,autocorrcummomentsizes,FnsToEvaluate_AutoCorr,autocorrtimehorizons, usingcrosssec,crosssecmomentnames,crossseccummomentsizes,FnsToEvaluate_CrossSec, usingagecrosssec,agecrosssecmomentnames,agecrossseccummomentsizes,FnsToEvaluate_AgeCrossSec, nCalibParams, nCalibParamsFinder, calibparamsvecindex, calibparamssizes, calibomitparams_counter, calibomitparamsmatrix, caliboptions_summary, heteroagentoptions, vfoptions, simoptions);
@@ -958,6 +1147,20 @@ calibsummary.currentmomentvec=summaryvec(1:sum(actualtarget)); % the model momen
 calibsummary.targetmomentvec=targetmomentvec(actualtarget); % the targets, in the order of the names (AllStats, AgeConditionalStats, AutoCorrTransProbs, CrossSectionCovarCorr, AgeConditionalCrossSectionCovarCorr, then CustomModelStats), NaN entries dropped
 calibsummary.logmoments=caliboptions.logmoments; % one entry per target: the current moments above are log() where this is 1 (the targets were given as logs there)
 calibsummary.GeneralEqmConditions=GEsummary.conditions; % the GE conditions at the solution, in the order of fieldnames(GeneralEqmEqns)
+if usemultieqm
+    % (calibsummary.currentmomentvec is the weighted average over the equilibria; GeneralEqmConditions stacks them, equilibrium 1 first)
+    calibsummary.multieqmweights=caliboptions.multieqm.weights;
+    for ee=1:Neqm
+        calibsummary.eqm{ee}.currentmomentvec=GEsummary.eqm{ee}.currentmomentvec; % equilibrium ee's own moments (before any logs)
+        calibsummary.eqm{ee}.GeneralEqmConditions=GEsummary.eqm{ee}.conditions;
+        calibsummary.eqm{ee}.prices=GEsummary.eqm{ee}.prices; % in the order of GEPriceParamNames
+    end
+    if caliboptions.jointoptimization==1
+        % The cleanup below works on the one-equilibrium vector [common; GE prices]: use equilibrium 1's (the GE prices of every
+        % equilibrium are put into CalibParams.eqm{ee} after it)
+        calibparamsvec=calibparamsvec(1:caliboptions.multieqm.nCommonEntries+caliboptions.multieqm.nGEEntries);
+    end
+end
 
 %% Clean up output
 % If the parameter is constrained in some way then we need to un-transform it
@@ -998,7 +1201,19 @@ for pp=1:nCalibParams
         end
     end
 end
-if caliboptions.jointoptimization==0
+if usemultieqm
+    % Each equilibrium's GE prices (joint: calibrated; nested: the general eqm at the calibrated parameters), as CalibParams.eqm{ee}
+    for pp=1:nGEParams
+        if isfield(CalibParams,GEPriceParamNames{pp}) % (joint: the cleanup above wrote equilibrium 1's)
+            CalibParams=rmfield(CalibParams,GEPriceParamNames{pp});
+        end
+    end
+    for ee=1:Neqm
+        for pp=1:nGEParams
+            CalibParams.eqm{ee}.(GEPriceParamNames{pp})=GEsummary.eqm{ee}.prices(pp);
+        end
+    end
+elseif caliboptions.jointoptimization==0
     % Nested: the GE prices are not calibration parameters, they are the general eqm at the calibrated parameters (from the evaluation above)
     % (GEsummary.prices stacks them, a GE price that depends on ptype as N_i entries in the order of Names_i; it is returned in the form it was given)
     pp_c=0;
