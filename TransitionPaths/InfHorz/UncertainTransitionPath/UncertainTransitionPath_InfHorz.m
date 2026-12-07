@@ -54,6 +54,15 @@ function [PricePathTree, UncertainTPathSummary]=UncertainTransitionPath_InfHorz(
 %   Not implemented: _tminus1 of an aggregate whose FnsToEvaluate uses _tplus1 (its value at a branching node depends
 %   on the child), and transpathoptions.stockvars.
 %
+% _tplus1 OF AN AGGREGATE, in GeneralEqmEqns_Transition and intermediateEqns (not FnsToEvaluate): the child's aggregate, in a
+%   condition that holds in expectation as above; at a child in period T, the aggregate of the final stationary eqm of its S
+%   (UncertainTPathSummary.finaleqm.S<k>.AggVars).
+% _Etplus1, in GeneralEqmEqns_Transition and intermediateEqns (of a price, a ParamPath parameter or an aggregate) and in the
+%   ReturnFn (of a price or a ParamPath parameter): known at the node, sum_c Tree.nodecondprob(c)*name_c (at a node with one
+%   child the child's value, at a period T node its own); a condition that uses only _Etplus1 is evaluated once at the node.
+%   In the final stationary eqms it is name, so a ReturnFn that uses it needs transpathoptions.ReturnFn_finaleqm. Not in
+%   FnsToEvaluate, and not on deterministic transition paths.
+%
 % _tplus1 IN DiscountFactorParamNames: a stochastic discount factor (see ValueFnOnUncertainTransPath_InfHorz).
 %   'name' is read at the node, 'name_tplus1' at the next node, where name is a price or a ParamPath parameter. E.g. a
 %   firm owned by a representative household, with price m and general eqm condition m-beta*C_tminus1/C on the path,
@@ -293,12 +302,15 @@ end
 if usetminus1==1 && ~isfield(transpathoptions,'initialvalues')
     error('UncertainTransitionPath_InfHorz: a _tminus1 input is used, so transpathoptions.initialvalues must be given (it supplies the period 1 values)')
 end
-[tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,~,~,~,~,~,~,tplus1paramNamesGE,tplus1AggVarsNames]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns_Transition,PricePathNames,ParamPathNames,{},transpathoptions);
-% _tplus1 of an aggregate (in GeneralEqmEqns or intermediateEqns) is only implemented for transition paths without permanent types
-% that are not uncertain (TransitionPath_InfHorz, TransitionPath_Case1_FHorz)
-if ~isempty(tplus1AggVarsNames)
-    error('GeneralEqmEqns or intermediateEqns use %s_tplus1, but _tplus1 of an aggregate is not yet implemented for uncertain transition paths',tplus1AggVarsNames{1})
-end
+% transpathoptions.uncertainpath (internal): tells the parser that _Etplus1 (the expectation at the node over the children) is allowed
+transpathoptions.uncertainpath=1;
+[tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,~,~,~,~,~,~,tplus1paramNamesGE,tplus1AggVarsNames,Etplus1NamesGE]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns_Transition,PricePathNames,ParamPathNames,{},transpathoptions);
+% _tplus1 of an aggregate in GeneralEqmEqns_Transition or intermediateEqns: the child's aggregate (at a child in period T, the
+% aggregate of the final eqm of its S), in a condition that holds in expectation over the children (read by the evaltree).
+transpathoptions.tplus1AggVarsNames=tplus1AggVarsNames;
+% name_Etplus1 in GeneralEqmEqns_Transition or intermediateEqns, of a price, a ParamPath parameter or an aggregate: known at the
+% node, sum_c nodecondprob(c)*name_c over the children (read by the evaltree, which sets it before the conditions)
+transpathoptions.Etplus1NamesGE=Etplus1NamesGE;
 % _tplus1 of a ParamPath parameter in GeneralEqmEqns_Transition or intermediateEqns: the child's value (read by the evaltree)
 transpathoptions.tplus1paramNamesGE=tplus1paramNamesGE;
 temp=intersect(tminus1AggVarsNames,tplus1FnNames);
@@ -354,7 +366,9 @@ if isfield(transpathoptions,'initialvalues')
 end
 ReturnFnInputNames=getAnonymousFnInputNames(ReturnFn);
 DFnames_check=DiscountFactorParamNames(~endsWith(DiscountFactorParamNames,'_Etplus1') & ~endsWith(DiscountFactorParamNames,'_tplus1')); % _tplus1 and _Etplus1 are the tree's own (above)
-inputsFindtplus1tminus1(struct(),struct(),PricePathNames,ParamPathNames,{},transpathoptions_lags,ReturnFnInputNames,DFnames_check);
+% name_Etplus1 in the ReturnFn (of a price or a ParamPath parameter) is known at the node; ValueFnOnUncertainTransPath_InfHorz sets it
+transpathoptions_lags.uncertainpath=1;
+[~,~,~,~,~,~,~,~,~,~,~,~,~,Etplus1NamesRF]=inputsFindtplus1tminus1(struct(),struct(),PricePathNames,ParamPathNames,{},transpathoptions_lags,ReturnFnInputNames,DFnames_check);
 % In a final stationary eqm a price at t-1 is the price itself, but the inputs of the ReturnFn cannot be renamed, so a
 % ReturnFn that uses _tminus1 needs transpathoptions.ReturnFn_finaleqm, the same return fn written without the _tminus1
 % (as GeneralEqmEqns is to GeneralEqmEqns_Transition)
@@ -364,10 +378,13 @@ for nn=1:length(ReturnFnInputNames)
         ReturnFnUsesLags=1;
     end
 end
+if ~isempty(Etplus1NamesRF)
+    ReturnFnUsesLags=1;
+end
 if isfield(transpathoptions,'ReturnFn_finaleqm')
     ReturnFn_finaleqm=transpathoptions.ReturnFn_finaleqm;
 elseif ReturnFnUsesLags==1
-    error('UncertainTransitionPath_InfHorz: the ReturnFn uses _tminus1, so you must also give transpathoptions.ReturnFn_finaleqm, the return fn written without the _tminus1 (it is used for the final stationary eqms, where a price at t-1 is the price itself)')
+    error('UncertainTransitionPath_InfHorz: the ReturnFn uses _tminus1 or _Etplus1, so you must also give transpathoptions.ReturnFn_finaleqm, the return fn written without them (it is used for the final stationary eqms, where a price at t-1, or the expectation of next period''s price, is the price itself)')
 else
     ReturnFn_finaleqm=ReturnFn;
 end
@@ -402,6 +419,16 @@ for SS=finalS
     UncertainTPathSummary.finaleqm.(Sstr).GeneralEqmCondnValues=GEcondns_S;
     UncertainTPathSummary.finaleqm.(Sstr).V_final=V_final.(Sstr);
     UncertainTPathSummary.finaleqm.(Sstr).Policy_final=Policy_final.(Sstr);
+    % The aggregates of the final eqm of S: the value of an aggregate's _tplus1 and _Etplus1 at a child in period T (computed only
+    % when the GeneralEqmEqns_Transition or intermediateEqns use one)
+    if ~isempty(transpathoptions.tplus1AggVarsNames) || any(ismember(transpathoptions.Etplus1NamesGE,FnNames))
+        StationaryDist_S=StationaryDist_InfHorz(Policy_final.(Sstr),n_d,n_a,n_z,pi_z,simoptions_finaleqm,Parameters_S,[]);
+        AggVars_S=EvalFnOnAgentDist_AggVars_InfHorz(StationaryDist_S,Policy_final.(Sstr),FnsToEvaluate,Parameters_S,[],n_d,n_a,n_z,d_grid,a_grid,z_grid,simoptions_finaleqm);
+        for ff=1:length(FnNames)
+            transpathoptions.finaleqmAggVars.(Sstr).(FnNames{ff})=AggVars_S.(FnNames{ff}).Mean;
+            UncertainTPathSummary.finaleqm.(Sstr).AggVars.(FnNames{ff})=AggVars_S.(FnNames{ff}).Mean;
+        end
+    end
 end
 
 %% Initial guess on the tree: PricePathOld is nNodes-by-nPrices

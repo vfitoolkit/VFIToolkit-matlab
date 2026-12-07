@@ -1,4 +1,4 @@
-function [tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,use_tplus1price,use_tminus1price,use_tminus1params,use_tminus1AggVars,tplus1paramNames,use_tplus1params,tplus1paramNamesGE,tplus1AggVarsNames]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns,PricePathNames,ParamPathNames,Names_i,transpathoptions,ReturnFnParamNames,DiscountFactorParamNames)
+function [tplus1priceNames,tminus1priceNames,tminus1AggVarsNames,tminus1paramNames,tplus1pricePathkk,use_tplus1price,use_tminus1price,use_tminus1params,use_tminus1AggVars,tplus1paramNames,use_tplus1params,tplus1paramNamesGE,tplus1AggVarsNames,Etplus1Names]=inputsFindtplus1tminus1(FnsToEvaluate,GeneralEqmEqns,PricePathNames,ParamPathNames,Names_i,transpathoptions,ReturnFnParamNames,DiscountFactorParamNames)
 % Subscript that is used to determine if there are any '_tminus1' or
 % '_tplus1' variables used as inputs to FnsToEvaluate or GeneralEqmEqns
 % (Used as part of transition path codes). Also looks in transpathoptions.intermediateEqns, when there are any.
@@ -247,6 +247,39 @@ for ii=1:length(VFlagNames)
             end
         else
             error('The %s uses %s, but %s is neither in PricePath nor in ParamPath (the %s can only use _tplus1 of a price or a ParamPath parameter)',VFlagWhere{ii},temp,basename,VFlagWhere{ii})
+        end
+    end
+end
+
+%% _Etplus1 (uncertain transition paths only): name_Etplus1 is known at the node, the expectation over the children of name
+% Allowed in GeneralEqmEqns and intermediateEqns (of a price, a ParamPath parameter or an aggregate) and in the ReturnFn (of a
+% price or a ParamPath parameter); not in FnsToEvaluate. The discount factor's own name_Etplus1 is handled by the uncertain value
+% fn step, which does not pass it here. A name_Etplus1 that is itself a price or a ParamPath parameter is just that (the segments
+% of an uncertain path pass the node expectations to ValueFnOnTransPath this way). transpathoptions.uncertainpath (internal) is
+% set by the uncertain transition path commands; everything else refuses _Etplus1. The base names are the 14th output.
+if ~isfield(transpathoptions,'uncertainpath')
+    transpathoptions.uncertainpath=0;
+end
+Etplus1Names={};
+EtCheckNames=[FnInputNames(:); ReturnFnParamNames(:); DiscountFactorParamNames(:)];
+for ii=1:length(EtCheckNames)
+    temp=EtCheckNames{ii};
+    if length(temp)>8 && strcmp(temp(end-7:end),'_Etplus1') && ~any(strcmp(temp,[PricePathNames(:);ParamPathNames(:)]))
+        basename=temp(1:end-8);
+        if any(strcmp(temp,FnInputNamesFns))
+            error('FnsToEvaluate cannot use %s: _Etplus1 can only be used in GeneralEqmEqns, intermediateEqns and the ReturnFn',temp)
+        end
+        if transpathoptions.uncertainpath==0
+            error('%s is used, but _Etplus1 (the expectation at the node over the next period''s values) only exists on uncertain transition paths; on a deterministic path use %s_tplus1',temp,basename)
+        end
+        if any(strcmp(temp,ReturnFnParamNames)) && ~any(strcmp(basename,[PricePathNames(:);ParamPathNames(:)]))
+            error('The ReturnFn uses %s, but %s is neither in PricePath nor in ParamPath (the ReturnFn can only use _Etplus1 of a price or a ParamPath parameter; not of an aggregate variable, as the value fn is solved before the aggregates are known)',temp,basename)
+        end
+        if ~any(strcmp(basename,[PricePathNames(:);ParamPathNames(:);AggVarNames(:)]))
+            error('%s is used, but %s is NEITHER a price, NOR a ParamPath parameter, NOR an aggregate (determined by FnsToEvaluate)',temp,basename)
+        end
+        if ~any(strcmp(basename,Etplus1Names))
+            Etplus1Names=[Etplus1Names,{basename}];
         end
     end
 end

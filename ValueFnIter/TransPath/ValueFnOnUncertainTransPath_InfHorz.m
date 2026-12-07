@@ -163,6 +163,37 @@ if ~isempty(DFchildNames)
     DiscountFactorParamNames=[DFnodeNames,{'DFtplus1_UncertainTPath'}];
 end
 
+%% name_Etplus1 in the ReturnFn (of a price or a ParamPath parameter): known at the node, the expectation over the children of
+% name, sum_c nodecondprob(c)*name_c (at a node with one child the child's value, at a period T node the node's own), as for
+% the discount factor. Within a segment it goes in as a ParamPath entry of its own. (A ReturnFn cannot use _tplus1.)
+RFENames={}; % the names whose _Etplus1 the ReturnFn uses, without the _Etplus1
+for nn=1:length(ReturnFnInputNames)
+    if length(ReturnFnInputNames{nn})>8 && strcmp(ReturnFnInputNames{nn}(end-7:end),'_Etplus1') && ~any(strcmp(ReturnFnInputNames{nn},[PricePathNames;ParamPathNames]))
+        RFENames=[RFENames,{ReturnFnInputNames{nn}(1:end-8)}];
+    end
+end
+RFEvals=struct(); % RFEvals.(name), k-by-nNodes: the expectation at each node of name in the next period
+for pp=1:length(RFENames)
+    nm=RFENames{pp};
+    if any(strcmp(nm,PricePathNames))
+        tempvals=PricePathNodes.(nm);
+    elseif any(strcmp(nm,ParamPathNames))
+        tempvals=ParamPathNodes.(nm);
+    else
+        error('ValueFnOnUncertainTransPath_InfHorz: the ReturnFn uses %s_Etplus1, but %s is not in PricePath or ParamPath (the ReturnFn can only use _Etplus1 of a price or a ParamPath parameter)',nm,nm)
+    end
+    RFEvals.(nm)=tempvals; % a period T node: its own value
+    for kk=1:nNodes
+        if Tree.nodenchild(kk)>0
+            children=Tree.nodefirstchild(kk):(Tree.nodefirstchild(kk)+Tree.nodenchild(kk)-1);
+            RFEvals.(nm)(:,kk)=sum(reshape(Tree.nodecondprob(children),1,[]).*tempvals(:,children),2);
+        end
+    end
+    % ValueFnOnTransPath checks that every ReturnFn input is in Parameters before it reads ParamPath, so put name_Etplus1 there too;
+    % within each segment its ParamPath entry (set below) overwrites it every period
+    Parameters.([nm,'_Etplus1'])=RFEvals.(nm)(:,1);
+end
+
 finalS=unique(Tree.nodeS(Tree.nodedate==T));
 for ii=1:length(finalS)
     if ~isfield(V_final,['S',num2str(finalS(ii))]) || ~isfield(Policy_final,['S',num2str(finalS(ii))])
@@ -228,6 +259,9 @@ for ss=Tree.nSeg:-1:1
     % node repeats the last node, and is never used)
     for DFparam_c=1:length(DFENames)
         ParamPath_seg.([DFENames{DFparam_c},'_Etplus1'])=DFEvals.(DFENames{DFparam_c})(segnodes_ext);
+    end
+    for pp=1:length(RFENames)
+        ParamPath_seg.([RFENames{pp},'_Etplus1'])=RFEvals.(RFENames{pp})(:,segnodes_ext);
     end
     % _tminus1 in the first period of the segment: the value at its parent node
     transpathoptions_seg=transpathoptions;

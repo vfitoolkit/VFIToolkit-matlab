@@ -59,6 +59,16 @@ GEcondnTree=zeros(nNodes,nGEeqns);
 if ~isfield(transpathoptions,'tplus1paramNamesGE')
     transpathoptions.tplus1paramNamesGE={};
 end
+% transpathoptions.tplus1AggVarsNames and transpathoptions.Etplus1NamesGE (internal, set by UncertainTransitionPath_InfHorz): the
+% aggregates whose _tplus1, and the prices, ParamPath parameters and aggregates whose _Etplus1, the GeneralEqmEqns_Transition or
+% intermediateEqns use. An aggregate at a child in period T is that of the final eqm of the child's S
+% (transpathoptions.finaleqmAggVars, computed by UncertainTransitionPath_InfHorz when either is used).
+if ~isfield(transpathoptions,'tplus1AggVarsNames')
+    transpathoptions.tplus1AggVarsNames={};
+end
+if ~isfield(transpathoptions,'Etplus1NamesGE')
+    transpathoptions.Etplus1NamesGE={};
+end
 for kk=1:nNodes
     Parameters_k=Parameters;
     for pp=1:length(ParamPathNames)
@@ -94,6 +104,37 @@ for kk=1:nNodes
             Parameters_k.([tminus1AggVarsNames{ff},'_tminus1'])=transpathoptions.initialvalues.(tminus1AggVarsNames{ff});
         end
     end
+    % name_Etplus1: known at the node, the expectation over the children, sum_c nodecondprob(c)*name_c (at a node with one child
+    % the child's value, at a period T node its own, the final eqm)
+    if ~isempty(transpathoptions.Etplus1NamesGE)
+        if Tree.nodenchild(kk)==0
+            Echildren=kk;
+            Ew=1;
+        elseif Tree.nodenchild(kk)==1
+            Echildren=Tree.nodefirstchild(kk);
+            Ew=1;
+        else
+            Echildren=Tree.nodefirstchild(kk)+(0:Tree.nodenchild(kk)-1);
+            Ew=Tree.nodecondprob(Echildren);
+        end
+        for pp=1:length(transpathoptions.Etplus1NamesGE)
+            nm=transpathoptions.Etplus1NamesGE{pp};
+            Eval=0;
+            for cc=1:length(Echildren)
+                if any(strcmp(nm,PricePathNames))
+                    xc=PricePathOld(Echildren(cc),strcmp(PricePathNames,nm));
+                elseif any(strcmp(nm,ParamPathNames))
+                    xc=ParamPathNodes.(nm)(Echildren(cc));
+                elseif Tree.nodedate(Echildren(cc))==T
+                    xc=transpathoptions.finaleqmAggVars.(['S',num2str(Tree.nodeS(Echildren(cc)))]).(nm);
+                else
+                    xc=AggVarsTree.(nm).Mean(Echildren(cc));
+                end
+                Eval=Eval+Ew(cc)*xc;
+            end
+            Parameters_k.([nm,'_Etplus1'])=Eval;
+        end
+    end
     % The intermediate eqns that do not use _tplus1, in order
     for gg=1:nIntEqns
         if transpathoptions.intermediateEqnsusetplus1(gg)==0
@@ -123,6 +164,14 @@ for kk=1:nNodes
             end
             for pp=1:length(transpathoptions.tplus1paramNamesGE)
                 Parameters_k.([transpathoptions.tplus1paramNamesGE{pp},'_tplus1'])=ParamPathNodes.(transpathoptions.tplus1paramNamesGE{pp})(children(cc));
+            end
+            % _tplus1 of an aggregate: the child's (at a child in period T, the final eqm of its S)
+            for pp=1:length(transpathoptions.tplus1AggVarsNames)
+                if Tree.nodedate(children(cc))==T
+                    Parameters_k.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=transpathoptions.finaleqmAggVars.(['S',num2str(Tree.nodeS(children(cc)))]).(transpathoptions.tplus1AggVarsNames{pp});
+                else
+                    Parameters_k.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=AggVarsTree.(transpathoptions.tplus1AggVarsNames{pp}).Mean(children(cc));
+                end
             end
             if Tree.nodenchild(kk)>0
                 for ff=1:length(tplus1FnNames)
