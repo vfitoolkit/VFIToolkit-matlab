@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_ExpAsset_GI1_noz_e_raw(V,n_d1, n_d2,n_a1,n_a2,n_e,N_j, d_gridvals, d2_gridvals, a1_gridvals, a2_grid, e_gridvals_J, pi_e_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_ExpAsset_GI1_noz_e_raw(V,n_d1, n_d2,n_a1,n_a2,n_e,N_j, d_gridvals, d2_gridvals, a1_gridvals, a2_grid, e_gridvals_J, pi_e_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
 % The V input is next period value fn (across all ages), the V output is this period.
 
 N_d1=prod(n_d1);
@@ -11,6 +11,13 @@ N_e=prod(n_e);
 
 Policy=zeros(3,N_a,N_e,N_j,'gpuArray'); %first dim indexes the optimal choice for d and a1prime rest of dimensions a,z
 PolicyL2flag=2*ones(1,N_a,N_e,N_j,'gpuArray'); % 1=all weight to lower coarse a1, 2=usual linear weights, 3=all weight to upper coarse a1
+
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by Step1): the
+% coarse a1prime argmax PER d=(d1,d2) (d1 fastest), [N_d,N_a,N_e,N_j], the first layer's maxindex before it is
+% clamped into the midpoint. The max that sets V/Policy is NOT changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d1*N_d2,N_a,N_e,N_j,'gpuArray');
+end
 
 %%
 % n_a1prime=n_a1;
@@ -46,6 +53,9 @@ if vfoptions.lowmemory==0
     ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,n_d2,n_a1,n_a1,n_a2,n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0); % Level=1, Refine=0
     % Calc the max and it's index
     [~,maxindex]=max(ReturnMatrix,[],2);
+    if nargout>2
+        aprimeReferencePolicyNew(:,:,:,N_j)=reshape(maxindex,[N_d1*N_d2,N_a,N_e]); % seed reference, see top
+    end
 
     % Turn this into the 'midpoint'
     midpoint=max(min(maxindex,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
@@ -76,6 +86,9 @@ elseif vfoptions.lowmemory==1
         ReturnMatrix_e=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, n_d1,n_d2,n_a1,n_a1,n_a2,special_n_e, d_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, e_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
         % Calc the max and it's index
         [~,maxindex]=max(ReturnMatrix_e,[],2);
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,e_c,N_j)=reshape(maxindex,[N_d1*N_d2,N_a]); % seed reference, see top
+        end
 
         % Turn this into the 'midpoint'
         midpoint=max(min(maxindex,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
@@ -155,6 +168,9 @@ for reverse_j=1:N_j-1
 
         % Calc the max and it's index
         [~,maxindex]=max(entireRHS,[],2);
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,jj)=reshape(maxindex,[N_d1*N_d2,N_a,N_e]); % seed reference, see top
+        end
 
         % Turn this into the 'midpoint'
         midpoint=max(min(maxindex,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
@@ -192,6 +208,9 @@ for reverse_j=1:N_j-1
 
             % Calc the max and it's index
             [~,maxindex]=max(entireRHS_e,[],2);
+            if nargout>2
+                aprimeReferencePolicyNew(:,:,e_c,jj)=reshape(maxindex,[N_d1*N_d2,N_a]); % seed reference, see top
+            end
 
             % Turn this into the 'midpoint'
             midpoint=max(min(maxindex,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)

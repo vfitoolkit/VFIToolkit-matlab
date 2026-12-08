@@ -486,7 +486,9 @@ end
 %% Local search, vfoptions.localsearch
 % Restricts the aprime choice in the value fn step to a window of 2*nlocalsearch+1 grid points around
 % the previous GE iteration's answer at the same (age,period). See TransitionPath_FHorz_shooting.
-% Implemented for one endogenous state, with or without d, z, e and the grid interpolation layer, on
+% Implemented for one endogenous state, two endogenous states (window over a1, conditional on (a2prime,a2)),
+% a semi-exogenous state and an experience asset (window over a1, conditional on (d1,d2)), with or without d,
+% z, e and the grid interpolation layer, on
 % both layouts (transpathoptions.fastOLG=0 and 1), by shooting (GEnewprice=3, which ratchets
 % nlocalsearch) and by Anderson (GEnewprice=2, through AndersonAccelerationTPath). divideandconquer and
 % lowmemory are honoured on the full (seed) sweeps and ignored on the restricted ones. Everything else is
@@ -525,11 +527,20 @@ elseif vfoptions.localsearch==1
     end
     % Semi-exogenous states: Step1_ValueFnIter_SemiExo and the semi-exogenous dispatchers do the local search,
     % with the reference conditional on (d1,d2)
-    % The experience asset and quasi-hyperbolic branches of Step1 call their own single steps directly,
-    % bypassing the dispatcher, so without these the option would be silently ignored
+    % Experience asset: Step1_ValueFnIter_ExpAsset(z) and the experience asset dispatchers do it, with the window
+    % over a1prime and the reference conditional on (d1,d2) (a2prime is set by aprimeFn, it is not a choice).
+    % n_a is then [n_a1,n_a2], so the checks on two endogenous states below must not see it.
     if vfoptions.experienceasset>=1 || vfoptions.experienceassetz>=1
-        error('vfoptions.localsearch=1 is not implemented with an experience asset')
+        if length(n_a)>2
+            error('vfoptions.localsearch=1 with an experience asset is only implemented for one standard endogenous state (a1)')
+        end
+        % The local search and seed raws of the experience asset have no lowmemory branch
+        if vfoptions.lowmemory>0
+            error('vfoptions.localsearch=1 with an experience asset does not support vfoptions.lowmemory>0')
+        end
     end
+    % The quasi-hyperbolic branch of Step1 calls its own single steps directly, bypassing the dispatcher, so
+    % without this the option would be silently ignored
     if ~strcmp(vfoptions.exoticpreferences,'None') && ~strcmp(vfoptions.exoticpreferences,'EpsteinZin')
         error('vfoptions.localsearch=1 is not implemented with exoticpreferences other than EpsteinZin')
     end
@@ -543,7 +554,7 @@ elseif vfoptions.localsearch==1
     end
     % The seed sweeps of two endogenous states have no lowmemory branch (in either layout), nor do the slowOLG ones
     % with a semi-exogenous state, which transpathoptions.fastOLG=2 uses for its full sweeps
-    if vfoptions.lowmemory>0 && ~isscalar(n_a)
+    if vfoptions.lowmemory>0 && ~isscalar(n_a) && vfoptions.experienceasset==0 && vfoptions.experienceassetz==0
         error('vfoptions.localsearch=1 with two endogenous states does not support vfoptions.lowmemory>0')
     end
     if vfoptions.lowmemory>0 && prod(vfoptions.n_semiz)>0 && transpathoptions.fullsweepslowOLG==1

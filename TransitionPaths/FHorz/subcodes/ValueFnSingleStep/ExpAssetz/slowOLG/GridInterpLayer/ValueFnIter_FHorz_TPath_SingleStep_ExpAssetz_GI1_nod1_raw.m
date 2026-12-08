@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_ExpAssetz_GI1_nod1_raw(V,n_d2,n_a1,n_a2,n_z,N_j, d2_gridvals, a1_gridvals, a2_grid, z_gridvals_J, pi_z_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_ExpAssetz_GI1_nod1_raw(V,n_d2,n_a1,n_a2,n_z,N_j, d2_gridvals, a1_gridvals, a2_grid, z_gridvals_J, pi_z_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
 % The V input is next period value fn (across all ages), the V output is this period.
 
 N_d2=prod(n_d2);
@@ -9,6 +9,13 @@ N_z=prod(n_z);
 
 Policy=zeros(3,N_a,N_z,N_j,'gpuArray'); %first dim indexes the optimal choice for d and a1prime rest of dimensions a,z
 PolicyL2flag=2*ones(1,N_a,N_z,N_j,'gpuArray'); % 1=all weight to lower coarse a1, 2=usual linear weights, 3=all weight to upper coarse a1
+
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by Step1): the
+% coarse a1prime argmax PER d (d=d2, there is no d1), [N_d2,N_a,N_z,N_j], the first layer's maxindex before it is
+% clamped into the midpoint. The max that sets V/Policy is NOT changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d2,N_a,N_z,N_j,'gpuArray');
+end
 
 %%
 a2_gridvals=CreateGridvals(n_a2,a2_grid,1);
@@ -44,6 +51,9 @@ if vfoptions.lowmemory==0
     ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,1,0); % Level=1, Refine=0
     % Calc the max and it's index
     [~,maxindex]=max(ReturnMatrix,[],2);
+    if nargout>2
+        aprimeReferencePolicyNew(:,:,:,N_j)=reshape(maxindex,[N_d2,N_a,N_z]); % seed reference, see top
+    end
 
     % Turn this into the 'midpoint'
     midpoint=max(min(maxindex,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
@@ -73,6 +83,9 @@ elseif vfoptions.lowmemory==1
         ReturnMatrix_z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
         % Calc the max and it's index
         [~,maxindex]=max(ReturnMatrix_z,[],2);
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,z_c,N_j)=reshape(maxindex,[N_d2,N_a]); % seed reference, see top
+        end
 
         % Turn this into the 'midpoint'
         midpoint=max(min(maxindex,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
@@ -139,13 +152,13 @@ for reverse_j=1:N_j-1
 
     EV=EV.*shiftdim(pi_z_J(:,:,jj),-2); % pi shaped [1,1,z,zprime] -- no transpose since current z is dim 3
     EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=squeeze(sum(EV,4)); % sum over zprime, leaving current z
+    EV=reshape(sum(EV,4),[N_d2*N_a1,N_a2,N_z]); % no squeeze: with N_a2=1 it would drop the a2 dim % sum over zprime, leaving current z
 
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,1,N_a2,N_z]);
-    % Interpolate EV over aprime_grid
-    DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_z]
 
     if vfoptions.lowmemory==0
+        % Interpolate EV over aprime_grid
+        DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]); % [N_d2,N_a1prime,1,N_a2,N_z]
 
         ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
@@ -153,6 +166,9 @@ for reverse_j=1:N_j-1
 
         % Calc the max and it's index
         [~,maxindex]=max(entireRHS,[],2);
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,jj)=reshape(maxindex,[N_d2,N_a,N_z]); % seed reference, see top
+        end
 
         % Turn this into the 'midpoint'
         midpoint=max(min(maxindex,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
@@ -184,7 +200,7 @@ for reverse_j=1:N_j-1
         for z_c=1:N_z
             z_val=z_gridvals_J(z_c,:,jj);
             DiscountedEV_z=DiscountedEV(:,:,:,:,z_c);
-            DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,z_c);
+            DiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,z_c),[2,1,3,4,5]),a1prime_grid(:)),[2,1,3,4,5]); % interpolate this shock only (lowmemory never holds every shock at once)
 
             ReturnMatrix_z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_val, ReturnFnParamsCell,1,0); % Level=1, Refine=0
 
@@ -192,6 +208,9 @@ for reverse_j=1:N_j-1
 
             % Calc the max and it's index
             [~,maxindex]=max(entireRHS_z,[],2);
+            if nargout>2
+                aprimeReferencePolicyNew(:,:,z_c,jj)=reshape(maxindex,[N_d2,N_a]); % seed reference, see top
+            end
 
             % Turn this into the 'midpoint'
             midpoint=max(min(maxindex,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)

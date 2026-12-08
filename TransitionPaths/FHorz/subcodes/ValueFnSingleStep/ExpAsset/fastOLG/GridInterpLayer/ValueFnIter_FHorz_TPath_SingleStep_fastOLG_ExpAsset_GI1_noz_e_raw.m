@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_GI1_noz_e_raw(V,n_d1,n_d2,n_a1,n_a2,n_e,N_j, d_gridvals,d2_gridvals,a1_gridvals,a2_grid, e_gridvals_J, pi_e_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_GI1_noz_e_raw(V,n_d1,n_d2,n_a1,n_a2,n_e,N_j, d_gridvals,d2_gridvals,a1_gridvals,a2_grid, e_gridvals_J, pi_e_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
 % fastOLG just means parallelize over "age" (j)
 % fastOLG is done as (a,j,e), rather than standard (a,e,j)
 % V is (a,j)-by-e
@@ -17,6 +17,14 @@ N_e=prod(n_e);
 e_gridvals_J=shiftdim(e_gridvals_J,-4); % [1,1,1,1,N_j,N_e,l_e]
 
 Policy3=zeros(4,N_a,N_j,N_e,'gpuArray'); % first dim indexes the optimal choice for d and a1prime rest of dimensions a,e (d, midpoint, a1primeL2ind, L2flag)
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by Step1):
+% the coarse a1prime argmax PER d over the whole a1prime grid (the first layer's maxindex1, before it is
+% clamped into the midpoint).
+% Shape [N_d,N_a,N_j,N_e], the fastOLG (a,j,e) order, d1 fastest in d. The max that sets V/Policy is NOT
+% changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d1*N_d2,N_a,N_j,N_e,'gpuArray');
+end
 
 %% Grid interpolation
 % vfoptions.ngridinterp=9;
@@ -107,6 +115,9 @@ if vfoptions.lowmemory==0
 
     % First, we want a1prime conditional on (d,1,a1,a2,j,e)
     [~,maxindex1]=max(entireRHS,[],2);
+    if nargout>2
+        aprimeReferencePolicyNew(:,:,:,:)=reshape(maxindex1,[N_d1*N_d2,N_a,N_j,N_e]); % seed reference, see top
+    end
 
     % Turn this into the 'midpoint'
     midpoint=max(min(maxindex1,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
@@ -147,6 +158,9 @@ elseif vfoptions.lowmemory==1
         entireRHS_e=ReturnMatrix_e+repelem(DiscountedEV,N_d1,1,1,1,1); % expand d2 → d=(d1,d2) to match ReturnMatrix_e dim 1
 
         [~,maxindex1]=max(entireRHS_e,[],2);
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,e_c)=reshape(maxindex1,[N_d1*N_d2,N_a,N_j]); % seed reference, see top
+        end
 
         midpoint=max(min(maxindex1,n_a1(1)-1),2);
         % midpoint is N_d-by-1-by-N_a1-by-N_a2-by-N_j

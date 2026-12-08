@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_DC1_GI1_nod1_noz_raw(V,n_d2,n_a1,n_a2,N_j, d2_gridvals,a1_gridvals,a2_grid, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_DC1_GI1_nod1_noz_raw(V,n_d2,n_a1,n_a2,N_j, d2_gridvals,a1_gridvals,a2_grid, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
 % fastOLG just means parallelize over "age" (j)
 
 % V is done as a-by-j
@@ -11,6 +11,13 @@ N_a2=prod(n_a2);
 N_a=N_a1*N_a2;
 
 Policy3=zeros(4,N_a,N_j,'gpuArray'); %first dim indexes the optimal choice for d and a1prime rest of dimensions a (d2, midpoint, a1primeL2ind, L2flag)
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by Step1):
+% the coarse a1prime argmax PER d from the divide-and-conquer coarse layer (midpoint before it is clamped).
+% Shape [N_d,N_a,N_j], the fastOLG (a,j) order, d1 fastest in d. The max that sets V/Policy is NOT
+% changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d2,N_a,N_j,'gpuArray');
+end
 
 %%
 
@@ -132,6 +139,9 @@ if vfoptions.lowmemory==0
     end
 
     % Turn this into the 'midpoint'
+    if nargout>2
+        aprimeReferencePolicyNew(:,:,:)=reshape(midpoint,[N_d2,N_a,N_j]); % seed reference (the per-d coarse argmax, before the clamp), see top
+    end
     midpoint=max(min(midpoint,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
     % midpoint is n_d2-1-by-n_a1-by-n_a2-by-N_j
     a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint, fine index

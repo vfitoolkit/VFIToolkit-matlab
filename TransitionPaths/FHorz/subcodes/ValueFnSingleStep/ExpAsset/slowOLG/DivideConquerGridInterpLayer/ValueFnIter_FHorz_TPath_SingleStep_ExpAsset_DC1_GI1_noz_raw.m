@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_ExpAsset_DC1_GI1_noz_raw(V,n_d1, n_d2,n_a1,n_a2,N_j, d_gridvals, d2_gridvals, a1_gridvals, a2_grid, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_ExpAsset_DC1_GI1_noz_raw(V,n_d1, n_d2,n_a1,n_a2,N_j, d_gridvals, d2_gridvals, a1_gridvals, a2_grid, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
 % The V input is next period value fn (across all ages), the V output is this period.
 
 N_d1=prod(n_d1);
@@ -10,6 +10,12 @@ N_a=N_a1*N_a2;
 
 Policy=zeros(3,N_a,N_j,'gpuArray'); %first dim indexes the optimal choice for d and a1prime rest of dimensions a,z
 PolicyL2flag=2*ones(1,N_a,N_j,'gpuArray'); % L2 flag: 1=all to lower, 2=usual, 3=all to upper
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by Step1): the
+% coarse a1prime argmax PER d=(d1,d2) (d1 fastest), [N_d,N_a,N_j], from the divide-and-conquer coarse layer:
+% midpoint before it is clamped. The max that sets V/Policy is NOT changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d1*N_d2,N_a,N_j,'gpuArray');
+end
 
 %%
 % n_a1prime=n_a1;
@@ -71,6 +77,9 @@ for ii=1:(vfoptions.level1n-1)
 end
 
 % Turn this into the 'midpoint'
+if nargout>2
+    aprimeReferencePolicyNew(:,:,N_j)=reshape(midpoint,[N_d1*N_d2,N_a]); % seed reference (the per-d coarse argmax, before the clamp), see top
+end
 midpoint=max(min(midpoint,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
 % midpoint is n_d-1-by-n_a1-by-n_a2
 a1primeindexes=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint, fine index
@@ -170,6 +179,9 @@ for reverse_j=1:N_j-1
     end
 
     % Turn this into the 'midpoint'
+    if nargout>2
+        aprimeReferencePolicyNew(:,:,jj)=reshape(midpoint,[N_d1*N_d2,N_a]); % seed reference (the per-d coarse argmax, before the clamp), see top
+    end
     midpoint=max(min(midpoint,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
     % midpoint is n_d-1-by-n_a1-by-n_a2
     a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint, fine index

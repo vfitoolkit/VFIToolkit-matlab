@@ -1,4 +1,4 @@
-function [V,Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAssetz_DC1_GI1_raw(V,n_d1,n_d2,n_a1,n_a2,n_z,N_j, d_gridvals,d2_gridvals,a1_gridvals,a2_grid, z_gridvals_J, pi_z_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAssetz_DC1_GI1_raw(V,n_d1,n_d2,n_a1,n_a2,n_z,N_j, d_gridvals,d2_gridvals,a1_gridvals,a2_grid, z_gridvals_J, pi_z_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
 % fastOLG just means parallelize over "age" (j)
 % fastOLG is done as (a,j,z), rather than standard (a,z,j)
 % V is (a,j)-by-z
@@ -18,6 +18,13 @@ z_gridvals_J_zlj=permute(z_gridvals_J,[2,3,1]); % [N_z,l_z,N_j] for CreateExperi
 z_gridvals_J=shiftdim(z_gridvals_J,-4); % [1,1,1,1,N_j,N_z,l_z]
 
 Policy3=zeros(4,N_a,N_j,N_z,'gpuArray'); %first dim indexes the optimal choice for d and a1prime rest of dimensions a,z (d, midpoint, a1primeL2ind, L2flag)
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by Step1):
+% the coarse a1prime argmax PER d from the divide-and-conquer coarse layer (midpoint before it is clamped).
+% Shape [N_d,N_a,N_j,N_z], the fastOLG (a,j,z) order, d1 fastest in d. The max that sets V/Policy is NOT
+% changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d1*N_d2,N_a,N_j,N_z,'gpuArray');
+end
 
 %%
 
@@ -118,10 +125,10 @@ elseif vfoptions.EVpre==1
 end
 
 DiscountedEV=DiscountFactorParamsVec.*reshape(EV,[N_d2,N_a1,1,N_a2,N_j,N_z]);
-% Interpolate EV over aprime_grid
-DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);   % [N_d2,N_a1prime,1,N_a2,N_j,N_z]
 
 if vfoptions.lowmemory==0
+    % Interpolate EV over aprime_grid
+    DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5,6]),a1prime_grid),[2,1,3,4,5,6]);   % [N_d2,N_a1prime,1,N_a2,N_j,N_z]
     % n-Monotonicity
     ReturnMatrix_ii=CreateReturnFnMatrix_fastOLG_ExpAsset_Disc(ReturnFn, n_d1, n_d2, n_a1, vfoptions.level1n,n_a2, n_z,N_j, d_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_grid, z_gridvals_J, ReturnFnParamsAgeMatrix,1,1); % Level=1, Refine=1
 
@@ -153,6 +160,9 @@ if vfoptions.lowmemory==0
     end
 
     % Turn this into the 'midpoint'
+    if nargout>2
+        aprimeReferencePolicyNew(:,:,:,:)=reshape(midpoint,[N_d1*N_d2,N_a,N_j,N_z]); % seed reference (the per-d coarse argmax, before the clamp), see top
+    end
     midpoint=max(min(midpoint,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
     % midpoint is n_d-1-by-n_a1-by-n_a2-by-N_j-by-n_z
     a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint, fine index
@@ -185,7 +195,7 @@ elseif vfoptions.lowmemory==1
     for z_c=1:N_z
         z_val=z_gridvals_J(1,1,1,1,:,z_c,:);
         DiscountedEV_z=DiscountedEV(:,:,:,:,:,z_c);
-        DiscountedEVinterp_z=DiscountedEVinterp(:,:,:,:,:,z_c);
+        DiscountedEVinterp_z=permute(interp1(a1_gridvals,permute(DiscountedEV(:,:,:,:,:,z_c),[2,1,3,4,5,6]),a1prime_grid(:)),[2,1,3,4,5,6]); % interpolate this shock only (lowmemory never holds every shock at once)
 
         % n-Monotonicity
         ReturnMatrix_ii=CreateReturnFnMatrix_fastOLG_ExpAsset_Disc(ReturnFn, n_d1, n_d2, n_a1, vfoptions.level1n,n_a2, special_n_z,N_j, d_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_grid, z_val, ReturnFnParamsAgeMatrix,1,0); % Level=1, Refine=0
@@ -218,6 +228,9 @@ elseif vfoptions.lowmemory==1
         end
 
         % Turn this into the 'midpoint'
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,z_c)=reshape(midpoint,[N_d1*N_d2,N_a,N_j]); % seed reference (the per-d coarse argmax, before the clamp), see top
+        end
         midpoint=max(min(midpoint,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
         % midpoint is n_d-1-by-n_a1-by-n_a2-by-N_j
         a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint, fine index

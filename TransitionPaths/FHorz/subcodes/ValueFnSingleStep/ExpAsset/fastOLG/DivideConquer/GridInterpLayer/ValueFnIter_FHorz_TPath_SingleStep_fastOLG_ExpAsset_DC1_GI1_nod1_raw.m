@@ -1,4 +1,4 @@
-function [V, Policy]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_DC1_GI1_nod1_raw(V,n_d2,n_a1,n_a2,n_z,N_j, d2_gridvals,a1_gridvals,a2_grid, z_gridvals_J,pi_z_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
+function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_DC1_GI1_nod1_raw(V,n_d2,n_a1,n_a2,n_z,N_j, d2_gridvals,a1_gridvals,a2_grid, z_gridvals_J,pi_z_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
 % fastOLG just means parallelize over "age" (j)
 % fastOLG is done as (a,j,z), rather than standard (a,z,j)
 % V is (a,j)-by-z
@@ -14,6 +14,13 @@ N_z=prod(n_z);
 z_gridvals_J=shiftdim(z_gridvals_J,-4); % [1,1,1,1,N_j,N_z,l_z]
 
 Policy3=zeros(4,N_a,N_j,N_z,'gpuArray'); %first dim indexes the optimal choice for d and a1prime rest of dimensions a,z (d2, midpoint, a1primeL2ind, L2flag)
+% THE THIRD OUTPUT is for vfoptions.localsearch, on a SEED sweep (vfoptions.localsearchseed, set by Step1):
+% the coarse a1prime argmax PER d from the divide-and-conquer coarse layer (midpoint before it is clamped).
+% Shape [N_d,N_a,N_j,N_z], the fastOLG (a,j,z) order, d1 fastest in d. The max that sets V/Policy is NOT
+% changed. Only built when asked for.
+if nargout>2
+    aprimeReferencePolicyNew=zeros(N_d2,N_a,N_j,N_z,'gpuArray');
+end
 
 %%
 
@@ -148,6 +155,9 @@ if vfoptions.lowmemory==0
     end
 
     % Turn this into the 'midpoint'
+    if nargout>2
+        aprimeReferencePolicyNew(:,:,:,:)=reshape(midpoint,[N_d2,N_a,N_j,N_z]); % seed reference (the per-d coarse argmax, before the clamp), see top
+    end
     midpoint=max(min(midpoint,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
     % midpoint is n_d2-1-by-n_a1-by-n_a2-by-N_j-by-n_z
     a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint, fine index
@@ -213,6 +223,9 @@ elseif vfoptions.lowmemory==1
         end
 
         % Turn this into the 'midpoint'
+        if nargout>2
+            aprimeReferencePolicyNew(:,:,:,z_c)=reshape(midpoint,[N_d2,N_a,N_j]); % seed reference (the per-d coarse argmax, before the clamp), see top
+        end
         midpoint=max(min(midpoint,n_a1(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
         % midpoint is n_d2-1-by-n_a1-by-n_a2-by-N_j
         a1primeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint, fine index

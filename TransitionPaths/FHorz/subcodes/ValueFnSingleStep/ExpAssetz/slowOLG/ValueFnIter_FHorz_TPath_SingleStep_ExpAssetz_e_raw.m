@@ -98,7 +98,7 @@ for reverse_j=1:N_j-1
 
     EV=EV.*shiftdim(pi_z_J(:,:,jj),-2); % pi shaped [1,1,z,zprime] -- no transpose since current z is dim 3
     EV(isnan(EV))=0; % remove nan created where value fn is -Inf but probability is zero
-    EV=squeeze(sum(EV,4));
+    EV=reshape(sum(EV,4),[N_d2*N_a1,N_a2,N_z]); % no squeeze: with N_a2=1 it would drop the a2 dim
     % EV is over (d2*a1prime,a2,z)
 
     DiscountedEV=DiscountFactorParamsVec*repelem(EV,N_d1,N_a1,1);

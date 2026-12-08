@@ -127,12 +127,11 @@ if isfield(vfoptions,'localsearch')
         if n_a(1)<2*vfoptions.nlocalsearch+1
             error('vfoptions.nlocalsearch is too large for the grid: need n_a>=2*nlocalsearch+1')
         end
-        % The experience asset and quasi-hyperbolic branches below call their own single steps, bypassing
-        % the dispatchers, so without these the option would be silently ignored. The semi-exogenous branch
-        % calls the semi-exogenous dispatchers, which do the local search (per (d1,d2)).
-        if vfoptions.experienceasset>=1 || vfoptions.experienceassetz>=1
-            error('vfoptions.localsearch is not implemented with an experience asset')
-        end
+        % The quasi-hyperbolic branch below calls its own single steps, bypassing the dispatchers, so without
+        % this the option would be silently ignored. The semi-exogenous branch calls the semi-exogenous
+        % dispatchers, which do the local search (per (d1,d2)); the experience asset branches call the
+        % experience asset dispatchers, which do it over a1prime (per (d1,d2)), with the window around staying
+        % put in a1. The restricted sweeps have no lowmemory branch, and the dispatchers zero it.
         if ~strcmp(vfoptions.exoticpreferences,'None') && ~strcmp(vfoptions.exoticpreferences,'EpsteinZin')
             error('vfoptions.localsearch is not implemented with exoticpreferences other than EpsteinZin')
         end
