@@ -181,9 +181,12 @@ if N_semiz>0
             EVz=sum(EVz,4); % sum over e', [N_a,N_semiz,N_zr]
         end
         if N_z>0
-            EVz=EVz.*shiftdim(pi_z',-2); % [N_a,N_semiz,N_zprime,N_z]
-            EVz(isnan(EVz))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EVz=reshape(sum(EVz,3),[N_a,N_semiz,N_z]); % sum over z', aprime-by-semizprime-by-z
+            EVz=reshape(EVz,[N_a*N_semiz,N_z]); % (aprime,semizprime)-by-zprime
+            EVinf=(EVz==-Inf);
+            EVz(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVz=EVz*pi_z';
+            EVz(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+            EVz=reshape(EVz,[N_a,N_semiz,N_z]); % sum over z', aprime-by-semizprime-by-z
         end
 
         %% Evaluate at the policy aprime and d2, and take the expectation over semiz' (pi_semiz at the policy d2)
@@ -328,16 +331,21 @@ if N_semiz==0
             EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the probabilities)
             EV=sum(EV,2); % sum over e', [N_a,1]
         elseif N_z>0 && N_e==0
-            EV=Vnext.*shiftdim(pi_z',-1); % [N_a,N_zprime,N_z]
-            EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV=reshape(sum(EV,2),[N_a,N_z]); % sum over z', aprime-by-z
+            EVinf=(Vnext==-Inf);
+            EV=Vnext;
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_z';
+            EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,N_z]); % sum over z', aprime-by-z
         else % N_z>0 && N_e>0
             EV=reshape(Vnext,[N_a,N_z,N_e]).*shiftdim(pi_e,-2); % [N_a,N_z,N_e], aprime-by-zprime-by-eprime
             EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the probabilities)
             EV=sum(EV,3); % sum over e', [N_a,N_z], aprime-by-zprime
-            EV=EV.*shiftdim(pi_z',-1); % [N_a,N_zprime,N_z]
-            EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-            EV=reshape(sum(EV,2),[N_a,N_z]); % sum over z', aprime-by-z
+            EVinf=(EV==-Inf);
+            EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV=EV*pi_z';
+            EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+            EV=reshape(EV,[N_a,N_z]); % sum over z', aprime-by-z
         end
 
         %% Evaluate EV at the policy, and calculate V
