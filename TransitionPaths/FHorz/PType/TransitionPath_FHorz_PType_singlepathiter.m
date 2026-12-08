@@ -10,6 +10,7 @@ function [GEcondnPath,AggVarsPooledPath,AggVarsFullPath]=TransitionPath_FHorz_PT
 %   GEcondnPath       is (T-1)-by-nGeneralEqmEqns_acrossptypes (a general eqm condition that depends on
 %                     ptype, transpathoptions.GEptype, has N_i consecutive columns, one per ptype, and one that
 %                     depends on age, transpathoptions.GE_by_age, N_j, or N_j in each of its N_i blocks if both)
+%                     (with transpathoptions.finaleqm it is T-by-, its T-th row the final eqm's general eqm conditions)
 %   AggVarsPooledPath is (T-1)-by-numFnsToEvaluate
 %   AggVarsFullPath   is (T-1)-by-numFnsToEvaluate-by-N_i, the aggregate variables conditional on ptype
 %                     (zero where a FnsToEvaluate is not relevant to that ptype)
@@ -24,6 +25,18 @@ function [GEcondnPath,AggVarsPooledPath,AggVarsFullPath]=TransitionPath_FHorz_PT
 N_i=PTypeStructure.N_i;
 Names_i=PTypeStructure.Names_i;
 
+% transpathoptions.usefinaleqm=1 (internal only, set by TransitionPath_Case1_FHorz_PType when transpathoptions.finaleqm is
+% used): the final stationary eqm is evaluated at the period-T prices, ptype by ptype, with the stationary commands and the
+% inputs of that ptype (as the stationary commands with permanent types do it, stashed in PTypeStructure.(iistr).finaleqm).
+% Each ptype's value fn is its V_final (PTypeStructure.(iistr).V_final is not used), and the aggregates, pooled with the
+% ptype weights of period T, are what _tplus1 of an aggregate reads at T-1. The final eqm's general eqm conditions are a
+% T-th row of GEcondnPath (in the order of transpathoptions.finaleqm.GeneralEqmEqns, one per price; prices that depend on
+% ptype or age are refused with transpathoptions.finaleqm, so the path has the same number of columns).
+if ~isfield(transpathoptions,'usefinaleqm')
+    transpathoptions.usefinaleqm=0;
+end
+AggVarsFinalFull=zeros(PTypeStructure.numFnsToEvaluate,N_i,'gpuArray'); % the final eqm's aggregates conditional on ptype (only filled with transpathoptions.finaleqm)
+
 %% Solve each ptype, and keep its aggregate variables
 AggVarsFullPath=zeros(T-1,PTypeStructure.numFnsToEvaluate,N_i,'gpuArray'); % Does not include period T
 for ii=1:N_i
@@ -32,10 +45,76 @@ for ii=1:N_i
     % Some parts of PricePath may depend on ptype: get just the columns of the current ptype
     PricePathOld_ii=PricePathOld(:,PTypeStructure.(iistr).RelevantPricePath);
 
+    %% The final stationary eqm of this ptype at the period-T prices (transpathoptions.finaleqm)
+    V_final_ii=PTypeStructure.(iistr).V_final;
+    if transpathoptions.usefinaleqm==1
+        Parameters_final_ii=PTypeStructure.(iistr).Parameters;
+        for kk=1:length(PricePathNames)
+            Parameters_final_ii.(PricePathNames{kk})=gather(PricePathOld_ii(T,PricePathSizeVec_ii(1,kk):PricePathSizeVec_ii(2,kk)));
+        end
+        for kk=1:length(PTypeStructure.(iistr).ParamPathNames)
+            Parameters_final_ii.(PTypeStructure.(iistr).ParamPathNames{kk})=gather(PTypeStructure.(iistr).ParamPath(T,PTypeStructure.(iistr).ParamPathSizeVec(1,kk):PTypeStructure.(iistr).ParamPathSizeVec(2,kk)));
+        end
+        % The final eqm is stationary, so a _tminus1 or _tplus1 (in the ReturnFn, discount factor or FnsToEvaluate) is the period-T value itself
+        for pp=1:length(tminus1priceNames)
+            Parameters_final_ii.([tminus1priceNames{pp},'_tminus1'])=Parameters_final_ii.(tminus1priceNames{pp});
+        end
+        for pp=1:length(tminus1paramNames)
+            Parameters_final_ii.([tminus1paramNames{pp},'_tminus1'])=Parameters_final_ii.(tminus1paramNames{pp});
+        end
+        for pp=1:length(tplus1priceNames)
+            Parameters_final_ii.([tplus1priceNames{pp},'_tplus1'])=Parameters_final_ii.(tplus1priceNames{pp});
+        end
+        for pp=1:length(PTypeStructure.(iistr).transpathoptions.tplus1paramNames)
+            Parameters_final_ii.([PTypeStructure.(iistr).transpathoptions.tplus1paramNames{pp},'_tplus1'])=Parameters_final_ii.(PTypeStructure.(iistr).transpathoptions.tplus1paramNames{pp});
+        end
+        for pp=1:length(PTypeStructure.(iistr).transpathoptions.tplus1paramNamesGE)
+            Parameters_final_ii.([PTypeStructure.(iistr).transpathoptions.tplus1paramNamesGE{pp},'_tplus1'])=Parameters_final_ii.(PTypeStructure.(iistr).transpathoptions.tplus1paramNamesGE{pp});
+        end
+        [V_final_ii,Policy_final_ii]=ValueFnIter_Case1_FHorz(PTypeStructure.(iistr).finaleqm.n_d,PTypeStructure.(iistr).finaleqm.n_a,PTypeStructure.(iistr).finaleqm.n_z,PTypeStructure.(iistr).finaleqm.N_j,PTypeStructure.(iistr).finaleqm.d_grid,PTypeStructure.(iistr).finaleqm.a_grid,PTypeStructure.(iistr).finaleqm.z_grid,PTypeStructure.(iistr).finaleqm.pi_z,PTypeStructure.(iistr).finaleqm.ReturnFn,Parameters_final_ii,PTypeStructure.(iistr).finaleqm.DiscountFactorParamNames,[],PTypeStructure.(iistr).finaleqm.vfoptions);
+        StationaryDist_final_ii=StationaryDist_FHorz_Case1(PTypeStructure.(iistr).finaleqm.jequaloneDist,PTypeStructure.(iistr).finaleqm.AgeWeightParamNames,Policy_final_ii,PTypeStructure.(iistr).finaleqm.n_d,PTypeStructure.(iistr).finaleqm.n_a,PTypeStructure.(iistr).finaleqm.n_z,PTypeStructure.(iistr).finaleqm.N_j,PTypeStructure.(iistr).finaleqm.pi_z,Parameters_final_ii,PTypeStructure.(iistr).finaleqm.simoptions);
+        AggVars_final_ii=EvalFnOnAgentDist_AggVars_FHorz_Case1(StationaryDist_final_ii,Policy_final_ii,PTypeStructure.(iistr).finaleqm.FnsToEvaluate,Parameters_final_ii,[],PTypeStructure.(iistr).finaleqm.n_d,PTypeStructure.(iistr).finaleqm.n_a,PTypeStructure.(iistr).finaleqm.n_z,PTypeStructure.(iistr).finaleqm.N_j,PTypeStructure.(iistr).finaleqm.d_grid,PTypeStructure.(iistr).finaleqm.a_grid,PTypeStructure.(iistr).finaleqm.z_grid,PTypeStructure.(iistr).finaleqm.simoptions);
+        % Only the FnsToEvaluate relevant to this ptype (the others stay zero, as on the path)
+        for kk=1:PTypeStructure.numFnsToEvaluate
+            if PTypeStructure.(iistr).WhichFnsForCurrentPType(kk)>0
+                AggVarsFinalFull(kk,ii)=AggVars_final_ii.(FnNames{kk}).Mean;
+            end
+        end
+        clear Policy_final_ii StationaryDist_final_ii AggVars_final_ii Parameters_final_ii
+        % V_final into the shape of the transition path (as TransitionPath_Case1_FHorz_PType does with an input V_final;
+        % semi-exogenous states are refused with transpathoptions.finaleqm)
+        V_final_ii=gpuArray(V_final_ii);
+        if PTypeStructure.(iistr).N_e==0
+            if PTypeStructure.(iistr).N_z==0
+                V_final_ii=reshape(V_final_ii,[PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_j]);
+            else
+                if PTypeStructure.(iistr).transpathoptions.fastOLG==0
+                    V_final_ii=reshape(V_final_ii,[PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_z,PTypeStructure.(iistr).N_j]);
+                else % fastOLG==1
+                    V_final_ii=reshape(permute(reshape(V_final_ii,[PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_z,PTypeStructure.(iistr).N_j]),[1,3,2]),[PTypeStructure.(iistr).N_a*PTypeStructure.(iistr).N_j,PTypeStructure.(iistr).N_z]);
+                end
+            end
+        else
+            if PTypeStructure.(iistr).N_z==0
+                if PTypeStructure.(iistr).transpathoptions.fastOLG==0
+                    V_final_ii=reshape(V_final_ii,[PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_e,PTypeStructure.(iistr).N_j]);
+                else % fastOLG==1
+                    V_final_ii=reshape(permute(reshape(V_final_ii,[PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_e,PTypeStructure.(iistr).N_j]),[1,3,2]),[PTypeStructure.(iistr).N_a*PTypeStructure.(iistr).N_j,PTypeStructure.(iistr).N_e]);
+                end
+            else
+                if PTypeStructure.(iistr).transpathoptions.fastOLG==0
+                    V_final_ii=reshape(V_final_ii,[PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_z,PTypeStructure.(iistr).N_e,PTypeStructure.(iistr).N_j]);
+                else % fastOLG==1
+                    V_final_ii=reshape(permute(reshape(V_final_ii,[PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_z,PTypeStructure.(iistr).N_e,PTypeStructure.(iistr).N_j]),[1,4,2,3]),[PTypeStructure.(iistr).N_a*PTypeStructure.(iistr).N_j,PTypeStructure.(iistr).N_z,PTypeStructure.(iistr).N_e]);
+                end
+            end
+        end
+    end
+
     % No general eqm conditions (empty GeneralEqmEqnsCell), and no _tminus1 of the aggregate variables:
     % both need the aggregates of every ptype, so are done below. Likewise CustomModelStats, so with it each
     % ptype keeps its V, Policy and AgentDist of each period (CustomModelStatsStore_ii), and it is called below.
-    [~,AggVarsPath_ii,~,~,~,~,CustomModelStatsStore_ii]=TransitionPath_FHorz_singlepathiter(PricePathOld_ii, PricePathNames, PricePathSizeVec_ii, PTypeStructure.(iistr).ParamPath, PTypeStructure.(iistr).ParamPathNames, PTypeStructure.(iistr).ParamPathSizeVec, T, PTypeStructure.(iistr).V_final, PTypeStructure.(iistr).AgentDist_initial, PTypeStructure.(iistr).jequalOneDist, ...
+    [~,AggVarsPath_ii,~,~,~,~,CustomModelStatsStore_ii]=TransitionPath_FHorz_singlepathiter(PricePathOld_ii, PricePathNames, PricePathSizeVec_ii, PTypeStructure.(iistr).ParamPath, PTypeStructure.(iistr).ParamPathNames, PTypeStructure.(iistr).ParamPathSizeVec, T, V_final_ii, PTypeStructure.(iistr).AgentDist_initial, PTypeStructure.(iistr).jequalOneDist, ...
         PTypeStructure.(iistr).n_d,PTypeStructure.(iistr).n_a,PTypeStructure.(iistr).n_z,PTypeStructure.(iistr).n_e,PTypeStructure.(iistr).N_j, PTypeStructure.(iistr).N_d,PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_semiz,PTypeStructure.(iistr).N_z,PTypeStructure.(iistr).N_e, ...
         PTypeStructure.(iistr).l_d,PTypeStructure.(iistr).l_aprime,PTypeStructure.(iistr).l_a,PTypeStructure.(iistr).l_semiz,PTypeStructure.(iistr).l_z,PTypeStructure.(iistr).l_e, ...
         PTypeStructure.(iistr).d_gridvals, PTypeStructure.(iistr).aprime_gridvals,PTypeStructure.(iistr).a_gridvals,PTypeStructure.(iistr).a_grid,PTypeStructure.(iistr).semiz_gridvals_J,PTypeStructure.(iistr).z_gridvals_J,PTypeStructure.(iistr).e_gridvals_J,PTypeStructure.(iistr).semizze_gridvals_J_fastOLG, ...
@@ -60,13 +139,15 @@ end
 % A FnsToEvaluate that is only relevant to some ptypes is zero for the others, so this is the
 % ptweight-weighted sum over the ptypes it is relevant to (as in EvalFnOnTransPath_AggVars_Case1_FHorz_PType)
 AggVarsPooledPath=sum(AggVarsFullPath.*reshape(PTypeStructure.ptweights_T(:,1:T-1)',[T-1,1,N_i]),3);
+% The final stationary eqm (transpathoptions.finaleqm) is pooled with the ptype weights of period T, 1-by-numFnsToEvaluate
+AggVarsFinalPooled=sum(AggVarsFinalFull.*reshape(PTypeStructure.ptweights_T(:,T),[1,N_i]),2)';
 
 
 %% Evaluate the general eqm conditions, period by period
 % Each eqn is (GEptype?N_i:1)*(GE_by_age?N_j:1) columns, in eqn order, ptype the outer index (everything that depends
 % on age has the same N_j for every ptype, TransitionPath_Case1_FHorz_PType checks this)
 N_j=PTypeStructure.(Names_i{1}).N_j;
-GEcondnPath=zeros(T-1,sum((1+(N_i-1)*(transpathoptions.GEptype==1)).*(1+(N_j-1)*(transpathoptions.GE_by_age==1))),'gpuArray');
+GEcondnPath=zeros(T-1+transpathoptions.usefinaleqm,sum((1+(N_i-1)*(transpathoptions.GEptype==1)).*(1+(N_j-1)*(transpathoptions.GE_by_age==1))),'gpuArray');
 
 % Parameters holds the values common to all ptypes, Parameters_ii.(iistr) those of ptype iistr (for the
 % general eqm conditions that are evaluated conditional on ptype, transpathoptions.GEptype)
@@ -227,6 +308,11 @@ for tt=1:T-1
             for ii=1:N_i
                 Parameters_ii.(Names_i{ii}).([FnNames{ff},'_tplus1'])=AggVarsFullPath(tt+1,ff,ii);
             end
+        elseif transpathoptions.usefinaleqm==1 % the aggregates of the final stationary eqm at the current period-T prices
+            Parameters.([FnNames{ff},'_tplus1'])=AggVarsFinalPooled(ff);
+            for ii=1:N_i
+                Parameters_ii.(Names_i{ii}).([FnNames{ff},'_tplus1'])=AggVarsFinalFull(ff,ii);
+            end
         elseif isstruct(transpathoptions.finalvalues.(FnNames{ff}))
             Parameters.([FnNames{ff},'_tplus1'])=0;
             for ii=1:N_i
@@ -355,6 +441,72 @@ for tt=1:T-1
                 end
             end
         end
+    end
+end
+
+%% The general eqm conditions of the final stationary eqm (transpathoptions.finaleqm), as the T-th row of GEcondnPath
+% At the period-T prices and ParamPath with the aggregates of the final eqm (pooled with the ptype weights of period T, and
+% each ptype's as <name>_<ptype name>, as on the path). The intermediateEqns see the final eqm as stationary (every _tminus1
+% and _tplus1 the period-T value). Then, for the final eqm's own conditions only, name_tminus1 is period T-1 of the path
+% (this is what ties the final eqm to the path), and name_tplus1 is the period-T value. Prices that depend on ptype or age
+% are refused with transpathoptions.finaleqm, so every condition is evaluated once, on the pooled Parameters.
+if transpathoptions.usefinaleqm==1
+    Parameters=PTypeStructure.ParametersRaw;
+    for kk=1:length(PricePathNames)
+        Parameters.(PricePathNames{kk})=gather(PricePathOld(T,PricePathSizeVec(1,kk):PricePathSizeVec(2,kk)));
+    end
+    for kk=1:length(ParamPathNames)
+        Parameters.(ParamPathNames{kk})=gather(ParamPath(T,ParamPathSizeVec(1,kk):ParamPathSizeVec(2,kk)));
+    end
+    for pp=1:length(tminus1priceNames)
+        Parameters.([tminus1priceNames{pp},'_tminus1'])=Parameters.(tminus1priceNames{pp});
+    end
+    for pp=1:length(tminus1paramNames)
+        Parameters.([tminus1paramNames{pp},'_tminus1'])=Parameters.(tminus1paramNames{pp});
+    end
+    for pp=1:length(tplus1priceNames)
+        Parameters.([tplus1priceNames{pp},'_tplus1'])=Parameters.(tplus1priceNames{pp});
+    end
+    for pp=1:length(transpathoptions.tplus1paramNamesGE)
+        if any(strcmp(ParamPathNames,transpathoptions.tplus1paramNamesGE{pp}))
+            Parameters.([transpathoptions.tplus1paramNamesGE{pp},'_tplus1'])=Parameters.(transpathoptions.tplus1paramNamesGE{pp});
+        end
+    end
+    for ff=1:length(FnNames)
+        Parameters.(FnNames{ff})=AggVarsFinalPooled(ff);
+        for ii=1:N_i
+            Parameters.([FnNames{ff},'_',Names_i{ii}])=AggVarsFinalFull(ff,ii);
+        end
+    end
+    for pp=1:length(tminus1AggVarsNames)
+        Parameters.([tminus1AggVarsNames{pp},'_tminus1'])=Parameters.(tminus1AggVarsNames{pp});
+    end
+    for pp=1:length(transpathoptions.tplus1AggVarsNames)
+        Parameters.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=Parameters.(transpathoptions.tplus1AggVarsNames{pp});
+    end
+    if transpathoptions.useintermediateEqns==1
+        intEqnnames=fieldnames(transpathoptions.intermediateEqns);
+        for gg=1:length(intEqnnames)
+            Parameters.(intEqnnames{gg})=GeneralEqmConditions_Case1_v3g(transpathoptions.intermediateEqnsCell{gg}, transpathoptions.intermediateEqnParamNames(gg).Names, Parameters);
+        end
+    end
+    for pp=1:length(transpathoptions.finaleqm.tminus1priceNames)
+        kk=find(strcmp(PricePathNames,transpathoptions.finaleqm.tminus1priceNames{pp}));
+        Parameters.([transpathoptions.finaleqm.tminus1priceNames{pp},'_tminus1'])=gather(PricePathOld(T-1,PricePathSizeVec(1,kk):PricePathSizeVec(2,kk)));
+    end
+    for pp=1:length(transpathoptions.finaleqm.tminus1paramNames)
+        kk=find(strcmp(ParamPathNames,transpathoptions.finaleqm.tminus1paramNames{pp}));
+        Parameters.([transpathoptions.finaleqm.tminus1paramNames{pp},'_tminus1'])=gather(ParamPath(T-1,ParamPathSizeVec(1,kk):ParamPathSizeVec(2,kk)));
+    end
+    for pp=1:length(transpathoptions.finaleqm.tminus1AggVarsNames)
+        ff=find(strcmp(FnNames,transpathoptions.finaleqm.tminus1AggVarsNames{pp}));
+        Parameters.([transpathoptions.finaleqm.tminus1AggVarsNames{pp},'_tminus1'])=AggVarsPooledPath(T-1,ff);
+    end
+    for pp=1:length(transpathoptions.finaleqm.tplus1Names)
+        Parameters.([transpathoptions.finaleqm.tplus1Names{pp},'_tplus1'])=Parameters.(transpathoptions.finaleqm.tplus1Names{pp});
+    end
+    for gg=1:length(transpathoptions.finaleqm.GeneralEqmEqnsCell)
+        GEcondnPath(T,gg)=GeneralEqmConditions_Case1_v3(transpathoptions.finaleqm.GeneralEqmEqnsCell{gg}, transpathoptions.finaleqm.GeneralEqmEqnParamNames(gg).Names, Parameters);
     end
 end
 
