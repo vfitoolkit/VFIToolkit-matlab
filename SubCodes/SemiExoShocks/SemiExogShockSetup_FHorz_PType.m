@@ -30,6 +30,10 @@ N_i=length(Names_i);
 
 for ii=1:N_i
     iistr=Names_i{ii};
+    % Slice permanent-type-dependent parameters to this type (struct fields and N_i-dimension
+    % vectors/matrices, the single-level PType convention), so CreateVectorFromParams below gets
+    % scalars/age-vectors for the SemiExoStateFn parameters (as ExogShockSetup_FHorz_PType does)
+    Parameters_ii=PType_setup_Parameters(ii,iistr,N_i,Parameters,3);
     if isstruct(N_j) % per-type N_j
         N_j_temp=N_j.(iistr);
     else
@@ -184,7 +188,7 @@ for ii=1:N_i
                     % Create pi_semiz_J
                     pi_semiz_J=zeros(N_semiz,N_semiz,N_dsemiz,N_jpisemiz,'gpuArray');
                     for jj=1:N_jpisemiz
-                        SemiExoStateFnParamValues=CreateVectorFromParams(Parameters,SemiExoStateFnParamNames,jj);
+                        SemiExoStateFnParamValues=CreateVectorFromParams(Parameters_ii,SemiExoStateFnParamNames,jj);
                         pi_semiz_J(:,:,:,jj)=gpuArray(CreatePiSemiZ(n_dsemiz,n_semiz_ii,dsemiz_grid,semiz_gridvals_J(:,:,jj),SemiExoStateFn_ii,SemiExoStateFnParamValues));
                     end
                 else

@@ -516,12 +516,6 @@ if isfield(vfoptions,'n_semiz')
                 autocalibsemiexo=1;
             end
         end
-        vfoptions=SemiExogShockSetup_FHorz_PType(n_d,N_j,Names_i,d_grid,Parameters,vfoptions,3);
-        simoptions.semiz_gridvals_J=vfoptions.semiz_gridvals_J;
-        simoptions.pi_semiz_J=vfoptions.pi_semiz_J;
-        % Regardless of whether they are done here or in _objectivefn, they will be precomputed by the time we get to the value fn, stationary dist, etc. So
-        vfoptions.alreadygridvals_semiexo=1;
-        simoptions.alreadygridvals_semiexo=1;
     end
 end
 if usersetcalibsemiexo==1
@@ -530,6 +524,18 @@ if usersetcalibsemiexo==1
     end
 else
     estimoptions.calibsemiexo=autocalibsemiexo;
+end
+if isfield(vfoptions,'n_semiz')
+    if prod(vfoptions.n_semiz)>0
+        if estimoptions.calibsemiexo==0 % the semi-exogenous transitions do not depend on an estimated parameter: build them once here
+            vfoptions=SemiExogShockSetup_FHorz_PType(n_d,N_j,Names_i,d_grid,Parameters,vfoptions,3);
+            simoptions.semiz_gridvals_J=vfoptions.semiz_gridvals_J;
+            simoptions.pi_semiz_J=vfoptions.pi_semiz_J;
+        end % (otherwise the objective function builds them every evaluation from SemiExoStateFn, which the setup removes from the options once used: building here too left the objective without it; as CalibrateLifeCycleModel_PType, fixed there 2026-10-07, here 2026-12-08)
+        % Regardless of whether they are done here or in _objectivefn, they will be precomputed by the time we get to the value fn, stationary dist, etc. So
+        vfoptions.alreadygridvals_semiexo=1;
+        simoptions.alreadygridvals_semiexo=1;
+    end
 end
 
 
