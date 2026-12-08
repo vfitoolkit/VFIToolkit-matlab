@@ -166,13 +166,16 @@ if N_e==0
 
         else
             % fastOLG=1, z, no e
-            ValtPath=zeros(N_a*N_j,N_z,T,'gpuArray');
-            ValtPath(:,:,T)=V_final;
-            VPath=zeros(N_a*N_j,N_z,T,'gpuArray');
-            PolicyPath=zeros(PolicyChannels,N_a,N_j,N_z,T,'gpuArray');
-            PolicyPath(:,:,:,:,T)=Policy_final;
+            % VPath, ValtPath, PolicyPath and PolicyaltPath are stored in the standard layout, (a,z,j), one period at a
+            % time as each is solved (rather than in the fastOLG layout and permuted as a whole path at the end: a single
+            % permute of a whole-path gpuArray this size was seen to return zeros)
+            ValtPath=zeros(N_a,N_z,N_j,T,'gpuArray');
+            ValtPath(:,:,:,T)=permute(reshape(V_final,[N_a,N_j,N_z]),[1,3,2]);
+            VPath=zeros(N_a,N_z,N_j,T,'gpuArray');
+            PolicyPath=zeros(PolicyChannels,N_a,N_z,N_j,T,'gpuArray');
+            PolicyPath(:,:,:,:,T)=permute(Policy_final,[1,2,4,3]);
             if isNaive
-                PolicyaltPath=zeros(PolicyChannels,N_a,N_j,N_z,T,'gpuArray');
+                PolicyaltPath=zeros(PolicyChannels,N_a,N_z,N_j,T,'gpuArray');
             end
 
             V=V_final;
@@ -195,13 +198,13 @@ if N_e==0
                     [V, Policy, Vpersp]=ValueFnIter_FHorz_TPath_SingleStep_QH_fastOLG(V,n_d,n_a,n_z,N_j,d_grid, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
                 end
 
-                VPath(:,:,T-ttr)=Vpersp;
+                VPath(:,:,:,T-ttr)=permute(reshape(Vpersp,[N_a,N_j,N_z]),[1,3,2]); % fastOLG (a,j)-by-z to standard (a,z,j)
                 if ttr>0
-                    ValtPath(:,:,T-ttr)=V;
-                    PolicyPath(:,:,:,:,T-ttr)=Policy;
+                    ValtPath(:,:,:,T-ttr)=permute(reshape(V,[N_a,N_j,N_z]),[1,3,2]); % fastOLG (a,j)-by-z to standard (a,z,j)
+                    PolicyPath(:,:,:,:,T-ttr)=permute(reshape(Policy,[size(PolicyPath,1),N_a,N_j,N_z]),[1,2,4,3]); % fastOLG (a,j,z) to standard (a,z,j)
                 end
                 if isNaive
-                    PolicyaltPath(:,:,:,:,T-ttr)=Policyalt;
+                    PolicyaltPath(:,:,:,:,T-ttr)=permute(reshape(Policyalt,[size(PolicyaltPath,1),N_a,N_j,N_z]),[1,2,4,3]); % fastOLG (a,j,z) to standard (a,z,j)
                 end
             end
         end
@@ -252,13 +255,16 @@ else % N_e>0
 
         else
             % fastOLG=1, no z, e
-            ValtPath=zeros(N_a*N_j,N_e,T,'gpuArray');
-            ValtPath(:,:,T)=V_final;
-            VPath=zeros(N_a*N_j,N_e,T,'gpuArray');
-            PolicyPath=zeros(PolicyChannels,N_a,N_j,N_e,T,'gpuArray');
-            PolicyPath(:,:,:,:,T)=Policy_final;
+            % VPath, ValtPath, PolicyPath and PolicyaltPath are stored in the standard layout, (a,e,j), one period at a
+            % time as each is solved (rather than in the fastOLG layout and permuted as a whole path at the end: a single
+            % permute of a whole-path gpuArray this size was seen to return zeros)
+            ValtPath=zeros(N_a,N_e,N_j,T,'gpuArray');
+            ValtPath(:,:,:,T)=permute(reshape(V_final,[N_a,N_j,N_e]),[1,3,2]);
+            VPath=zeros(N_a,N_e,N_j,T,'gpuArray');
+            PolicyPath=zeros(PolicyChannels,N_a,N_e,N_j,T,'gpuArray');
+            PolicyPath(:,:,:,:,T)=permute(Policy_final,[1,2,4,3]);
             if isNaive
-                PolicyaltPath=zeros(PolicyChannels,N_a,N_j,N_e,T,'gpuArray');
+                PolicyaltPath=zeros(PolicyChannels,N_a,N_e,N_j,T,'gpuArray');
             end
 
             V=V_final;
@@ -281,13 +287,13 @@ else % N_e>0
                     [V, Policy, Vpersp]=ValueFnIter_FHorz_TPath_SingleStep_QH_fastOLG_noz_e(V,n_d,n_a,n_e,N_j,d_grid, a_grid, e_gridvals_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
                 end
 
-                VPath(:,:,T-ttr)=Vpersp;
+                VPath(:,:,:,T-ttr)=permute(reshape(Vpersp,[N_a,N_j,N_e]),[1,3,2]); % fastOLG (a,j)-by-e to standard (a,e,j)
                 if ttr>0
-                    ValtPath(:,:,T-ttr)=V;
-                    PolicyPath(:,:,:,:,T-ttr)=Policy;
+                    ValtPath(:,:,:,T-ttr)=permute(reshape(V,[N_a,N_j,N_e]),[1,3,2]); % fastOLG (a,j)-by-e to standard (a,e,j)
+                    PolicyPath(:,:,:,:,T-ttr)=permute(reshape(Policy,[size(PolicyPath,1),N_a,N_j,N_e]),[1,2,4,3]); % fastOLG (a,j,e) to standard (a,e,j)
                 end
                 if isNaive
-                    PolicyaltPath(:,:,:,:,T-ttr)=Policyalt;
+                    PolicyaltPath(:,:,:,:,T-ttr)=permute(reshape(Policyalt,[size(PolicyaltPath,1),N_a,N_j,N_e]),[1,2,4,3]); % fastOLG (a,j,e) to standard (a,e,j)
                 end
             end
         end
@@ -340,13 +346,16 @@ else % N_e>0
 
         else
             % fastOLG=1, z, e
-            ValtPath=zeros(N_a*N_j,N_z,N_e,T,'gpuArray');
-            ValtPath(:,:,:,T)=V_final;
-            VPath=zeros(N_a*N_j,N_z,N_e,T,'gpuArray');
-            PolicyPath=zeros(PolicyChannels,N_a,N_j,N_z,N_e,T,'gpuArray');
-            PolicyPath(:,:,:,:,:,T)=Policy_final;
+            % VPath, ValtPath, PolicyPath and PolicyaltPath are stored in the standard layout, (a,z,e,j), one period at a
+            % time as each is solved (rather than in the fastOLG layout and permuted as a whole path at the end: a single
+            % permute of a whole-path gpuArray this size was seen to return zeros)
+            ValtPath=zeros(N_a,N_z,N_e,N_j,T,'gpuArray');
+            ValtPath(:,:,:,:,T)=permute(reshape(V_final,[N_a,N_j,N_z,N_e]),[1,3,4,2]);
+            VPath=zeros(N_a,N_z,N_e,N_j,T,'gpuArray');
+            PolicyPath=zeros(PolicyChannels,N_a,N_z,N_e,N_j,T,'gpuArray');
+            PolicyPath(:,:,:,:,:,T)=permute(Policy_final,[1,2,4,5,3]);
             if isNaive
-                PolicyaltPath=zeros(PolicyChannels,N_a,N_j,N_z,N_e,T,'gpuArray');
+                PolicyaltPath=zeros(PolicyChannels,N_a,N_z,N_e,N_j,T,'gpuArray');
             end
 
             V=V_final;
@@ -373,13 +382,13 @@ else % N_e>0
                     [V, Policy, Vpersp]=ValueFnIter_FHorz_TPath_SingleStep_QH_fastOLG_e(V,n_d,n_a,n_z,n_e,N_j,d_grid, a_grid, z_gridvals_J, e_gridvals_J, pi_z_J, pi_e_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
                 end
 
-                VPath(:,:,:,T-ttr)=Vpersp;
+                VPath(:,:,:,:,T-ttr)=permute(reshape(Vpersp,[N_a,N_j,N_z,N_e]),[1,3,4,2]); % fastOLG (a,j)-by-z-by-e to standard (a,z,e,j)
                 if ttr>0
-                    ValtPath(:,:,:,T-ttr)=V;
-                    PolicyPath(:,:,:,:,:,T-ttr)=Policy;
+                    ValtPath(:,:,:,:,T-ttr)=permute(reshape(V,[N_a,N_j,N_z,N_e]),[1,3,4,2]); % fastOLG (a,j)-by-z-by-e to standard (a,z,e,j)
+                    PolicyPath(:,:,:,:,:,T-ttr)=permute(reshape(Policy,[size(PolicyPath,1),N_a,N_j,N_z,N_e]),[1,2,4,5,3]); % fastOLG (a,j,z,e) to standard (a,z,e,j)
                 end
                 if isNaive
-                    PolicyaltPath(:,:,:,:,:,T-ttr)=Policyalt;
+                    PolicyaltPath(:,:,:,:,:,T-ttr)=permute(reshape(Policyalt,[size(PolicyaltPath,1),N_a,N_j,N_z,N_e]),[1,2,4,5,3]); % fastOLG (a,j,z,e) to standard (a,z,e,j)
                 end
             end
         end
@@ -388,31 +397,8 @@ end
 
 
 %% Unkron to get into the shape for output (mirrors Case1)
-if transpathoptions.fastOLG==1
-    if N_e==0
-        if N_z==0
-            % no need to do anything
-        else
-            PolicyPath=permute(PolicyPath,[1,2,4,3,5]); % (daprime,a,j,z,t) -> (daprime,a,z,j,t)
-            if isNaive
-                PolicyaltPath=permute(PolicyaltPath,[1,2,4,3,5]);
-            end
-        end
-    else
-        if N_z==0
-            PolicyPath=permute(PolicyPath,[1,2,4,3,5]);
-            if isNaive
-                PolicyaltPath=permute(PolicyaltPath,[1,2,4,3,5]);
-            end
-        else
-            PolicyPath=permute(PolicyPath,[1,2,4,5,3,6]); % (daprime,a,j,z,e,t) -> (daprime,a,z,e,j,t)
-            if isNaive
-                PolicyaltPath=permute(PolicyaltPath,[1,2,4,5,3,6]);
-            end
-        end
-    end
-end
-
+% Both layouts store VPath, ValtPath, PolicyPath and PolicyaltPath in the standard ordering (fastOLG puts each
+% period into it as it is solved, see above), so all that is left is to unkron the endogenous state
 if N_e==0
     if N_z==0
         VPath=reshape(VPath,[n_a,N_j,T]);
@@ -422,13 +408,8 @@ if N_e==0
             PolicyaltPath=reshape(PolicyaltPath,[size(PolicyaltPath,1),n_a,N_j,T]);
         end
     else
-        if transpathoptions.fastOLG==0
-            VPath=reshape(VPath,[n_a,n_z,N_j,T]);
-            ValtPath=reshape(ValtPath,[n_a,n_z,N_j,T]);
-        else
-            VPath=reshape(permute(reshape(VPath,[N_a,N_j,N_z,T]),[1,3,2,4]),[n_a,n_z,N_j,T]);
-            ValtPath=reshape(permute(reshape(ValtPath,[N_a,N_j,N_z,T]),[1,3,2,4]),[n_a,n_z,N_j,T]);
-        end
+        VPath=reshape(VPath,[n_a,n_z,N_j,T]);
+        ValtPath=reshape(ValtPath,[n_a,n_z,N_j,T]);
         PolicyPath=reshape(PolicyPath,[size(PolicyPath,1),n_a,n_z,N_j,T]);
         if isNaive
             PolicyaltPath=reshape(PolicyaltPath,[size(PolicyaltPath,1),n_a,n_z,N_j,T]);
@@ -436,25 +417,15 @@ if N_e==0
     end
 else
     if N_z==0
-        if transpathoptions.fastOLG==0
-            VPath=reshape(VPath,[n_a,n_e,N_j,T]);
-            ValtPath=reshape(ValtPath,[n_a,n_e,N_j,T]);
-        else
-            VPath=reshape(permute(reshape(VPath,[N_a,N_j,N_e,T]),[1,3,2,4]),[n_a,n_e,N_j,T]);
-            ValtPath=reshape(permute(reshape(ValtPath,[N_a,N_j,N_e,T]),[1,3,2,4]),[n_a,n_e,N_j,T]);
-        end
+        VPath=reshape(VPath,[n_a,n_e,N_j,T]);
+        ValtPath=reshape(ValtPath,[n_a,n_e,N_j,T]);
         PolicyPath=reshape(PolicyPath,[size(PolicyPath,1),n_a,n_e,N_j,T]);
         if isNaive
             PolicyaltPath=reshape(PolicyaltPath,[size(PolicyaltPath,1),n_a,n_e,N_j,T]);
         end
     else
-        if transpathoptions.fastOLG==0
-            VPath=reshape(VPath,[n_a,n_z,n_e,N_j,T]);
-            ValtPath=reshape(ValtPath,[n_a,n_z,n_e,N_j,T]);
-        else
-            VPath=reshape(permute(reshape(VPath,[N_a,N_j,N_z,N_e,T]),[1,3,4,2,5]),[n_a,n_z,n_e,N_j,T]);
-            ValtPath=reshape(permute(reshape(ValtPath,[N_a,N_j,N_z,N_e,T]),[1,3,4,2,5]),[n_a,n_z,n_e,N_j,T]);
-        end
+        VPath=reshape(VPath,[n_a,n_z,n_e,N_j,T]);
+        ValtPath=reshape(ValtPath,[n_a,n_z,n_e,N_j,T]);
         PolicyPath=reshape(PolicyPath,[size(PolicyPath,1),n_a,n_z,n_e,N_j,T]);
         if isNaive
             PolicyaltPath=reshape(PolicyaltPath,[size(PolicyaltPath,1),n_a,n_z,n_e,N_j,T]);
