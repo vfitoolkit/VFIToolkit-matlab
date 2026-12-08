@@ -1,5 +1,10 @@
 function [RealizedPricePath, RealizedParamPath, PricePath, multirevealsummary]=MultipleRevealTransitionPath_FHorz_PType(PricePathShaper, ParamPath, T, StationaryDist_initial, jequaloneDist, n_d, n_a, n_z, N_j, Names_i, pi_z, d_grid,a_grid,z_grid, ReturnFn, FnsToEvaluate, GeneralEqmEqns, GeneralEqmEqns_Transition, Parameters, DiscountFactorParamNames, AgeWeightsParamNames, PTypeDistParamNames, transpathoptions, simoptions_path, vfoptions_path, heteroagentoptions, simoptions_finaleqm, vfoptions_finaleqm)
 
+% transpathoptions.finaleqm (the final stationary general eqm solved jointly with the path) is so far only implemented by
+% TransitionPath_Case1_FHorz, without permanent types
+if exist('transpathoptions','var')==1 && isstruct(transpathoptions) && isfield(transpathoptions,'finaleqm')
+    error('transpathoptions.finaleqm is not yet implemented for MultipleReveal transition paths (only by TransitionPath_Case1_FHorz, without permanent types)')
+end
 % This is essentially going to call each of HeteroAgentStationaryEqm_Case1_FHorz_PType and TransitionPath_Case1_FHorz_PType repeatedly
 % It is mostly just handling a large amount of for loops for you.
 

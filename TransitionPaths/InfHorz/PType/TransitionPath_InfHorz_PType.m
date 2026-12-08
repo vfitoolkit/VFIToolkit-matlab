@@ -13,6 +13,11 @@ function varargout=TransitionPath_InfHorz_PType(PricePath0, ParamPath, T, V_fina
 % transpathoptions.GEnewprice means the same as in TransitionPath_InfHorz: =2 is Anderson acceleration,
 % =3 is the shooting algorithm. =1 (quasi-Newton) is not implemented with permanent types.
 
+% transpathoptions.finaleqm (the final stationary general eqm solved jointly with the path) is so far only implemented by
+% TransitionPath_Case1_FHorz, without permanent types
+if exist('transpathoptions','var')==1 && isstruct(transpathoptions) && isfield(transpathoptions,'finaleqm')
+    error('transpathoptions.finaleqm is not yet implemented for InfHorz transition paths with permanent types (only by TransitionPath_Case1_FHorz, without permanent types)')
+end
 % Create N_i so I can use it
 if iscell(Names_i)
     N_i=length(Names_i);

@@ -47,7 +47,14 @@ if ~isfield(transpathoptions,'CustomModelStatsStore')
     transpathoptions.CustomModelStatsStore=0;
 end
 CustomModelStatsStore=repmat(struct('V',[],'Policy',[],'AgentDist',[],'z_gridvals_J',[],'pi_z_J',[]),T-1,1); % stays empty unless transpathoptions.CustomModelStatsStore=1
-GEcondnPath=zeros(T-1,sum(1+(N_j-1)*(transpathoptions.GE_by_age==1)),'gpuArray');
+% transpathoptions.usefinaleqm=1 (internal only, set by TransitionPath_Case1_FHorz when transpathoptions.finaleqm is used):
+% the final stationary eqm is evaluated at the period-T prices, giving V_final (the input V_final is not used) and the
+% aggregates that _tplus1 of an aggregate reads at T-1, and its general eqm conditions are a T-th row of GEcondnPath (in
+% the order of transpathoptions.finaleqm.GeneralEqmEqns; prices are scalars, so they have as many columns as the path's)
+if ~isfield(transpathoptions,'usefinaleqm')
+    transpathoptions.usefinaleqm=0;
+end
+GEcondnPath=zeros(T-1+transpathoptions.usefinaleqm,sum(1+(N_j-1)*(transpathoptions.GE_by_age==1)),'gpuArray');
 
 %%
 % interpret jequalOneDist input
@@ -71,6 +78,74 @@ end
 if ~isfield(transpathoptions,'tplus1paramNames')
     transpathoptions.tplus1paramNames={};
 end
+% transpathoptions.tplus1paramNamesGE (internal, set by TransitionPath_Case1_FHorz), defaulted here too as the final eqm
+% below reads it before the forward iteration does
+if ~isfield(transpathoptions,'tplus1paramNamesGE')
+    transpathoptions.tplus1paramNamesGE={};
+end
+
+%% The final stationary eqm at the period-T prices (transpathoptions.finaleqm)
+% With the user's own inputs (stashed by TransitionPath_Case1_FHorz), by the stationary commands. Its value fn is the V_final
+% of the backward pass, in the shape TransitionPath_Case1_FHorz otherwise gives V_final; its aggregates are what the
+% _tplus1 of an aggregate reads at T-1, and are used by the final eqm's own general eqm conditions after the forward iteration.
+if transpathoptions.usefinaleqm==1
+    Parameters_final=Parameters;
+    for pp=1:length(PricePathNames)
+        Parameters_final.(PricePathNames{pp})=gather(PricePathOld(T,PricePathSizeVec(1,pp):PricePathSizeVec(2,pp)));
+    end
+    for pp=1:length(ParamPathNames)
+        Parameters_final.(ParamPathNames{pp})=gather(ParamPath(T,ParamPathSizeVec(1,pp):ParamPathSizeVec(2,pp)));
+    end
+    % The final eqm is stationary, so a _tminus1 or _tplus1 (in the ReturnFn, discount factor or FnsToEvaluate) is the period-T value itself
+    for pp=1:length(tminus1priceNames)
+        Parameters_final.([tminus1priceNames{pp},'_tminus1'])=Parameters_final.(tminus1priceNames{pp});
+    end
+    for pp=1:length(tminus1paramNames)
+        Parameters_final.([tminus1paramNames{pp},'_tminus1'])=Parameters_final.(tminus1paramNames{pp});
+    end
+    for pp=1:length(tplus1priceNames)
+        Parameters_final.([tplus1priceNames{pp},'_tplus1'])=Parameters_final.(tplus1priceNames{pp});
+    end
+    for pp=1:length(transpathoptions.tplus1paramNames)
+        Parameters_final.([transpathoptions.tplus1paramNames{pp},'_tplus1'])=Parameters_final.(transpathoptions.tplus1paramNames{pp});
+    end
+    for pp=1:length(transpathoptions.tplus1paramNamesGE)
+        Parameters_final.([transpathoptions.tplus1paramNamesGE{pp},'_tplus1'])=Parameters_final.(transpathoptions.tplus1paramNamesGE{pp});
+    end
+    [V_final,Policy_final]=ValueFnIter_Case1_FHorz(transpathoptions.finaleqm.Inputs.n_d,transpathoptions.finaleqm.Inputs.n_a,transpathoptions.finaleqm.Inputs.n_z,N_j,transpathoptions.finaleqm.Inputs.d_grid,transpathoptions.finaleqm.Inputs.a_grid,transpathoptions.finaleqm.Inputs.z_grid,transpathoptions.finaleqm.Inputs.pi_z,transpathoptions.finaleqm.Inputs.ReturnFn,Parameters_final,transpathoptions.finaleqm.Inputs.DiscountFactorParamNames,[],transpathoptions.finaleqm.vfoptions);
+    StationaryDist_final=StationaryDist_FHorz_Case1(transpathoptions.finaleqm.Inputs.jequaloneDist,transpathoptions.finaleqm.Inputs.AgeWeightsParamNames,Policy_final,transpathoptions.finaleqm.Inputs.n_d,transpathoptions.finaleqm.Inputs.n_a,transpathoptions.finaleqm.Inputs.n_z,N_j,transpathoptions.finaleqm.Inputs.pi_z,Parameters_final,transpathoptions.finaleqm.simoptions);
+    AggVars_final=EvalFnOnAgentDist_AggVars_FHorz_Case1(StationaryDist_final,Policy_final,transpathoptions.finaleqm.Inputs.FnsToEvaluate,Parameters_final,[],transpathoptions.finaleqm.Inputs.n_d,transpathoptions.finaleqm.Inputs.n_a,transpathoptions.finaleqm.Inputs.n_z,N_j,transpathoptions.finaleqm.Inputs.d_grid,transpathoptions.finaleqm.Inputs.a_grid,transpathoptions.finaleqm.Inputs.z_grid,transpathoptions.finaleqm.simoptions);
+    clear Policy_final StationaryDist_final
+    % V_final into the shape of the transition path (as TransitionPath_Case1_FHorz does with an input V_final; semi-exogenous
+    % states are refused with transpathoptions.finaleqm)
+    V_final=gpuArray(V_final);
+    if N_e==0
+        if N_z==0
+            V_final=reshape(V_final,[N_a,N_j]);
+        else
+            if transpathoptions.fastOLG==0
+                V_final=reshape(V_final,[N_a,N_z,N_j]);
+            else % fastOLG==1
+                V_final=reshape(permute(reshape(V_final,[N_a,N_z,N_j]),[1,3,2]),[N_a*N_j,N_z]);
+            end
+        end
+    else
+        if N_z==0
+            if transpathoptions.fastOLG==0
+                V_final=reshape(V_final,[N_a,N_e,N_j]);
+            else % fastOLG==1
+                V_final=reshape(permute(reshape(V_final,[N_a,N_e,N_j]),[1,3,2]),[N_a*N_j,N_e]);
+            end
+        else
+            if transpathoptions.fastOLG==0
+                V_final=reshape(V_final,[N_a,N_z,N_e,N_j]);
+            else % fastOLG==1
+                V_final=reshape(permute(reshape(V_final,[N_a,N_z,N_e,N_j]),[1,4,2,3]),[N_a*N_j,N_z,N_e]);
+            end
+        end
+    end
+end
+
 if transpathoptions.skipStep1ValueFnIter==0
     if N_semiz==0
         [VPath,PolicyIndexesPath,aprimeReferencePath,lsdiag]=TransitionPath_FHorz_substeps_Step1_ValueFnIter(T,PolicyIndexesPath,aprimeReferencePath,V_final,Parameters,PricePathOld,ParamPath,PricePathSizeVec,ParamPathSizeVec,PricePathNames,ParamPathNames,n_d,n_a,n_z,n_e,N_j,N_z,N_e,d_gridvals, a_grid, z_gridvals_J,e_gridvals_J,pi_z_J,pi_e_J,ReturnFn,DiscountFactorParamNames, ReturnFnParamNames, transpathoptions,vfoptions,tminus1priceNames,tminus1paramNames,tplus1priceNames,transpathoptions.tplus1paramNames);
@@ -339,6 +414,8 @@ if transpathoptions.updatepert==0
         for pp=1:length(transpathoptions.tplus1AggVarsNames)
             if tt<T-1
                 Parameters.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=ParametersStore{tt+1}.(transpathoptions.tplus1AggVarsNames{pp});
+            elseif transpathoptions.usefinaleqm==1 % the aggregate of the final stationary eqm at the current period-T prices
+                Parameters.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=AggVars_final.(transpathoptions.tplus1AggVarsNames{pp}).Mean;
             else
                 Parameters.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=transpathoptions.finalvalues.(transpathoptions.tplus1AggVarsNames{pp});
             end
@@ -374,6 +451,47 @@ if transpathoptions.updatepert==0
                 gg_c=gg_c+N_j;
             end
         end
+    end
+end
+
+%% The general eqm conditions of the final stationary eqm (transpathoptions.finaleqm), as the T-th row of GEcondnPath
+% At the period-T prices and ParamPath with the stationary aggregates. The intermediateEqns see the final eqm as stationary
+% (every _tminus1 and _tplus1 the period-T value). Then, for the final eqm's own conditions only, name_tminus1 is period
+% T-1 of the path (this is what ties the final eqm to the path), and name_tplus1 is the period-T value.
+% (TransitionPath_Case1_FHorz refuses updatepert=1 with transpathoptions.finaleqm, so ParametersStore exists.)
+if transpathoptions.usefinaleqm==1
+    Parameters=Parameters_final;
+    for ff=1:length(AggVarNames)
+        Parameters.(AggVarNames{ff})=AggVars_final.(AggVarNames{ff}).Mean;
+    end
+    for pp=1:length(tminus1AggVarsNames)
+        Parameters.([tminus1AggVarsNames{pp},'_tminus1'])=Parameters.(tminus1AggVarsNames{pp});
+    end
+    for pp=1:length(transpathoptions.tplus1AggVarsNames)
+        Parameters.([transpathoptions.tplus1AggVarsNames{pp},'_tplus1'])=Parameters.(transpathoptions.tplus1AggVarsNames{pp});
+    end
+    if transpathoptions.useintermediateEqns==1
+        intEqnnames=fieldnames(transpathoptions.intermediateEqns);
+        for gg=1:length(intEqnnames)
+            Parameters.(intEqnnames{gg})=GeneralEqmConditions_Case1_v3g(transpathoptions.intermediateEqnsCell{gg}, transpathoptions.intermediateEqnParamNames(gg).Names, Parameters);
+        end
+    end
+    for pp=1:length(transpathoptions.finaleqm.tminus1priceNames)
+        kk=find(strcmp(PricePathNames,transpathoptions.finaleqm.tminus1priceNames{pp}));
+        Parameters.([transpathoptions.finaleqm.tminus1priceNames{pp},'_tminus1'])=gather(PricePathOld(T-1,PricePathSizeVec(1,kk):PricePathSizeVec(2,kk)));
+    end
+    for pp=1:length(transpathoptions.finaleqm.tminus1paramNames)
+        kk=find(strcmp(ParamPathNames,transpathoptions.finaleqm.tminus1paramNames{pp}));
+        Parameters.([transpathoptions.finaleqm.tminus1paramNames{pp},'_tminus1'])=gather(ParamPath(T-1,ParamPathSizeVec(1,kk):ParamPathSizeVec(2,kk)));
+    end
+    for pp=1:length(transpathoptions.finaleqm.tminus1AggVarsNames)
+        Parameters.([transpathoptions.finaleqm.tminus1AggVarsNames{pp},'_tminus1'])=ParametersStore{T-1}.(transpathoptions.finaleqm.tminus1AggVarsNames{pp});
+    end
+    for pp=1:length(transpathoptions.finaleqm.tplus1Names)
+        Parameters.([transpathoptions.finaleqm.tplus1Names{pp},'_tplus1'])=Parameters.(transpathoptions.finaleqm.tplus1Names{pp});
+    end
+    for gg=1:length(transpathoptions.finaleqm.GeneralEqmEqnsCell)
+        GEcondnPath(T,gg)=GeneralEqmConditions_Case1_v3(transpathoptions.finaleqm.GeneralEqmEqnsCell{gg}, transpathoptions.finaleqm.GeneralEqmEqnParamNames(gg).Names, Parameters);
     end
 end
 

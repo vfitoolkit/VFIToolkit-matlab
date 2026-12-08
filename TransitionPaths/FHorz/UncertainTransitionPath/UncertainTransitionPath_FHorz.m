@@ -105,6 +105,11 @@ function [PricePathTree, UncertainTPathSummary]=UncertainTransitionPath_FHorz(Pr
 %
 % Not yet: stockvars, experience assets, exoticpreferences, permanent types.
 
+% transpathoptions.finaleqm (the final stationary general eqm solved jointly with the path) is so far only implemented by
+% TransitionPath_Case1_FHorz, without permanent types
+if exist('transpathoptions','var')==1 && isstruct(transpathoptions) && isfield(transpathoptions,'finaleqm')
+    error('transpathoptions.finaleqm is not yet implemented for uncertain transition paths, which solve their own final eqms (only by TransitionPath_Case1_FHorz, without permanent types)')
+end
 %% Options
 if ~exist('transpathoptions','var') || isempty(transpathoptions)
     transpathoptions=struct();

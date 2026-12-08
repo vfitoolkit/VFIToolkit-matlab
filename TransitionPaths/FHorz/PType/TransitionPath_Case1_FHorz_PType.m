@@ -14,6 +14,11 @@ function varargout=TransitionPath_Case1_FHorz_PType(PricePath0, ParamPath, T, V_
 % and only the general eqm conditions are evaluated across types, on the aggregates pooled with the
 % ptweights. See TransitionPath_FHorz_PType_singlepathiter.
 
+% transpathoptions.finaleqm (the final stationary general eqm solved jointly with the path) is so far only implemented by
+% TransitionPath_Case1_FHorz, without permanent types
+if exist('transpathoptions','var')==1 && isstruct(transpathoptions) && isfield(transpathoptions,'finaleqm')
+    error('transpathoptions.finaleqm is not yet implemented with permanent types (only by TransitionPath_Case1_FHorz, without permanent types)')
+end
 % Remark to self: No real need for T as input, as this is anyway the length of PricePathOld
 
 % Create N_i so I can use it

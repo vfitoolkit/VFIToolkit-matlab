@@ -8,6 +8,11 @@ function varargout=TransitionPath_InfHorz(PricePath0, ParamPath, T, V_final, Age
 %
 % transpathoptions is not a required input.
 
+% transpathoptions.finaleqm (the final stationary general eqm solved jointly with the path) is so far only implemented by
+% TransitionPath_Case1_FHorz, without permanent types
+if exist('transpathoptions','var')==1 && isstruct(transpathoptions) && isfield(transpathoptions,'finaleqm')
+    error('transpathoptions.finaleqm is not yet implemented for InfHorz transition paths (only by TransitionPath_Case1_FHorz, without permanent types)')
+end
 % Remark to self: No real need for T as input, as this is anyway the length of PricePathOld
 
 if prod(n_z)>1 && all(size(d_grid)==[prod(n_z),prod(n_z)]) % prod(n_z)>1: without z (n_z=0) and without d, d_grid=[] is [0,0] and would trip this
