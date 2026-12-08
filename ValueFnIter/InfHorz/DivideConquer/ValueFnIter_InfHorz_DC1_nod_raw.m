@@ -1,4 +1,4 @@
-function [VKron, Policy]=ValueFnIter_InfHorz_DC1_nod_raw(V0, n_a, n_z, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions)
+function [V, Policy]=ValueFnIter_InfHorz_DC1_nod_raw(V0, n_a, n_z, a_grid, z_gridvals, pi_z, ReturnFn, DiscountFactorParamsVec, ReturnFnParamsCell, vfoptions)
 
 N_a=prod(n_a);
 N_z=prod(n_z);
@@ -44,8 +44,8 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
     % We can just reuse ReturnMatrixLvl1
     entireRHS_ii=ReturnMatrixLvl1+DiscountedEV;
 
-    % First, we want aprime conditional on (1,a,z)
-    [Vtempii,maxindex1]=max(entireRHS_ii,[],2);
+    % First, we want aprime conditional on (1,a,z); ReturnMatrixLvl1 is [N_a (aprime),level1n (a),N_z], so the max is over dim 1
+    [Vtempii,maxindex1]=max(entireRHS_ii,[],1); % [1,level1n,N_z]
 
     % Store
     % curraindex=level1ii';
@@ -62,31 +62,31 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
         if maxgap(ii)>0
             loweredge=min(maxindex1(1,ii,:),N_a-maxgap(ii)); % maxindex(ii,:), but avoid going off top of grid when we add maxgap(ii) points
             % loweredge is 1-by-1-by-n_z
-            aprimeindexes=loweredge+(0:1:maxgap(ii));
-            % aprime possibilities are maxgap(ii)+1-by-1-by-n_z
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid(aprimeindexes), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_gridvals, ReturnFnParamsCell,2);
-            aprimez=repelem(aprimeindexes-1,1,level1iidiff(ii),1)+N_a*shiftdim((0:1:N_z-1),-1); % the current aprimeii(ii):aprimeii(ii+1)
-            entireRHS_ii=ReturnMatrix_ii+DiscountedentireEV(reshape(aprimez,[(maxgap(ii)+1),level1iidiff(ii),N_z]));
+            aprimeindexes=loweredge+(0:1:maxgap(ii))';
+            % aprime possibilities are maxgap(ii)+1-by-1-by-n_z (aprime on dim 1, as the ReturnFn matrix builder reads it)
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid(aprimeindexes), a_grid(curraindex), z_gridvals, ReturnFnParamsCell,2);
+            % ReturnMatrix_ii is [maxgap(ii)+1,level1iidiff(ii),N_z]
+            aprimez=aprimeindexes+N_a*shiftdim((0:1:N_z-1),-1); % [maxgap(ii)+1,1,N_z]; linear index into DiscountedEV [N_a,1,N_z]
+            entireRHS_ii=ReturnMatrix_ii+DiscountedEV(aprimez);
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);
             V(curraindex,:)=shiftdim(Vtempii,1);
-            %  the a1prime is relative to loweredge(allind), need to 'add' the loweredge
-            zind=shiftdim((0:1:N_z-1),-1); % already includes -1
-            Policy(curraindex,:)=shiftdim(maxindex+N_d*(loweredge(zind)-1),1);
+            %  the aprime is relative to loweredge, need to 'add' the loweredge
+            Policy(curraindex,:)=shiftdim(maxindex+loweredge-1,1);
 
             % Need to keep Ftemp for Howards policy iteration improvement
             Ftemp(curraindex,:)=ReturnMatrix_ii(shiftdim(maxindex,1)+(maxgap(ii)+1)*(0:1:level1iidiff(ii)-1)'+(maxgap(ii)+1)*level1iidiff(ii)*(0:1:N_z-1));
 
         else
-            loweredge=maxindex1(:,1,ii,:);
+            loweredge=maxindex1(1,ii,:); % 1-by-1-by-n_z
             % Just use aprime(ii) for everything
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid(loweredge), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_gridvals, ReturnFnParamsCell,2);
-            aprimez=repelem(loweredge-1,1,level1iidiff(ii),1)+N_a*shiftdim((0:1:N_z-1),-1); % the current aprimeii(ii):aprimeii(ii+1)
-            entireRHS_ii=ReturnMatrix_ii+DiscountedentireEV(reshape(aprimez,[1,level1iidiff(ii),N_z]));
+            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1_nod(ReturnFn, n_z, a_grid(loweredge), a_grid(curraindex), z_gridvals, ReturnFnParamsCell,2);
+            % ReturnMatrix_ii is [1,level1iidiff(ii),N_z]
+            aprimez=loweredge+N_a*shiftdim((0:1:N_z-1),-1); % [1,1,N_z]; linear index into DiscountedEV [N_a,1,N_z]
+            entireRHS_ii=ReturnMatrix_ii+DiscountedEV(aprimez);
             [Vtempii,maxindex]=max(entireRHS_ii,[],1);
             V(curraindex,:)=shiftdim(Vtempii,1);
-            %  the aprime is relative to loweredge(allind), need to 'add' the loweredge
-            zind=shiftdim((0:1:N_z-1),-1); % already includes -1
-            Policy(curraindex,:)=shiftdim(maxindex+N_d*(loweredge(zind)-1),1);
+            %  the aprime is relative to loweredge, need to 'add' the loweredge
+            Policy(curraindex,:)=shiftdim(maxindex+loweredge-1,1);
 
             % Need to keep Ftemp for Howards policy iteration improvement
             Ftemp(curraindex,:)=ReturnMatrix_ii(shiftdim(maxindex,1)+(0:1:level1iidiff(ii)-1)'+level1iidiff(ii)*(0:1:N_z-1));
