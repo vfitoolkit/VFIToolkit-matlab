@@ -42,7 +42,6 @@ elseif vfoptions.lowmemory==1 % loop over e
 end
 % The rest, except putting d back into Policy at the end, is all just copy-paste from ValueFnIter_InfHorz_postGI_sparse_nod_e_raw()
 
-pi_z_alt=shiftdim(pi_z',-1); % 1-by-zprime-by-z
 pi_e_alt=shiftdim(pi_e,-2); % 1-by-1-by-e
 
 addindexforaze=gpuArray(N_a*(0:1:N_a-1)'+N_a*N_a*(0:1:N_z-1)+N_a*N_a*N_z*shiftdim((0:1:N_e-1),-1));
@@ -61,9 +60,11 @@ while currdist>(vfoptions.multigridswitch*vfoptions.tolerance) && tempcounter<=v
     EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the probabilities)
     EV=sum(EV,3); % sum over e', aprime-by-zprime
     % Then the expectation over z' conditional on z
-    EV=EV.*pi_z_alt;
-    EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % sum over z', leaving a singular second dimension, aprime-by-1-by-z
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z',2)]); % sum over z', leaving a singular second dimension, aprime-by-1-by-z
 
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*EV; % aprime by a by z by e (EV autoexpands over a and e)
 
@@ -85,9 +86,11 @@ while currdist>(vfoptions.multigridswitch*vfoptions.tolerance) && tempcounter<=v
             EVKrontemp=VKron.*pi_e_alt;
             EVKrontemp(isnan(EVKrontemp))=0;
             EVKrontemp=sum(EVKrontemp,3); % sum over e', aprime-by-zprime
-            EVKrontemp=EVKrontemp.*pi_z_alt;
-            EVKrontemp(isnan(EVKrontemp))=0;
-            EVKrontemp=reshape(sum(EVKrontemp,2),[N_a*N_z,1]); % sum over z', aprime-by-z (as a column)
+            EVinf=(EVKrontemp==-Inf);
+            EVKrontemp(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVKrontemp=EVKrontemp*pi_z'; % expectation over zprime as a matrix product
+            EVKrontemp(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+            EVKrontemp=reshape(EVKrontemp,[N_a*N_z,1]); % sum over z', aprime-by-z (as a column)
             % GPU sparse*vector gives NaN when the vector holds -Inf, even where the row has no entry for that column (CPU gives the finite
             % product), so the -Inf entries are zeroed for the product and put back after: a row that puts positive weight on a -Inf entry is
             % -Inf itself. (CoreInfHorzVFIAlgoTests doPart(11); InfHorzGI_InfNaN_proposal.md, class B)
@@ -169,9 +172,11 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
     EV=VKron.*pi_e_alt;
     EV(isnan(EV))=0;
     EV=sum(EV,3); % sum over e', aprime-by-zprime
-    EV=EV.*pi_z_alt;
-    EV(isnan(EV))=0;
-    EV=reshape(sum(EV,2),[N_a,N_z]); % sum over z', aprime-by-z
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_a,N_z]); % sum over z', aprime-by-z
     % Switch EV into being over vfoptions.maxaprimediff
     EV=EV(aprimeindexz); % [N_aprimediff,N_a,N_z,N_e]
 
@@ -202,9 +207,11 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
             EVKrontemp=VKron.*pi_e_alt;
             EVKrontemp(isnan(EVKrontemp))=0;
             EVKrontemp=sum(EVKrontemp,3); % sum over e', aprime-by-zprime
-            EVKrontemp=EVKrontemp.*pi_z_alt;
-            EVKrontemp(isnan(EVKrontemp))=0;
-            EVKrontemp=reshape(sum(EVKrontemp,2),[N_a*N_z,1]); % sum over z', aprime-by-z (as a column)
+            EVinf=(EVKrontemp==-Inf);
+            EVKrontemp(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVKrontemp=EVKrontemp*pi_z'; % expectation over zprime as a matrix product
+            EVKrontemp(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+            EVKrontemp=reshape(EVKrontemp,[N_a*N_z,1]); % sum over z', aprime-by-z (as a column)
             % GPU sparse*vector gives NaN when the vector holds -Inf, even where the row has no entry for that column (CPU gives the finite
             % product), so the -Inf entries are zeroed for the product and put back after: a row that puts positive weight on a -Inf entry is
             % -Inf itself. (CoreInfHorzVFIAlgoTests doPart(11); InfHorzGI_InfNaN_proposal.md, class B)
@@ -291,9 +298,11 @@ while vfoptions.postGIrepeat>0
         EV=VKron.*pi_e_alt;
         EV(isnan(EV))=0;
         EV=sum(EV,3); % sum over e', aprime-by-zprime
-        EV=EV.*pi_z_alt;
-        EV(isnan(EV))=0;
-        EV=reshape(sum(EV,2),[N_a,N_z]); % sum over z', aprime-by-z
+        EVinf=(EV==-Inf);
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_z'; % expectation over zprime as a matrix product
+        EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,N_z]); % sum over z', aprime-by-z
         % Switch EV into being over vfoptions.maxaprimediff
         EV=EV(aprimeindexz); % [N_aprimediff,N_a,N_z,N_e]
 
@@ -324,9 +333,11 @@ while vfoptions.postGIrepeat>0
                 EVKrontemp=VKron.*pi_e_alt;
                 EVKrontemp(isnan(EVKrontemp))=0;
                 EVKrontemp=sum(EVKrontemp,3); % sum over e', aprime-by-zprime
-                EVKrontemp=EVKrontemp.*pi_z_alt;
-                EVKrontemp(isnan(EVKrontemp))=0;
-                EVKrontemp=reshape(sum(EVKrontemp,2),[N_a*N_z,1]); % sum over z', aprime-by-z (as a column)
+                EVinf=(EVKrontemp==-Inf);
+                EVKrontemp(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+                EVKrontemp=EVKrontemp*pi_z'; % expectation over zprime as a matrix product
+                EVKrontemp(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+                EVKrontemp=reshape(EVKrontemp,[N_a*N_z,1]); % sum over z', aprime-by-z (as a column)
                 % GPU sparse*vector gives NaN when the vector holds -Inf, even where the row has no entry for that column (CPU gives the finite
                 % product), so the -Inf entries are zeroed for the product and put back after: a row that puts positive weight on a -Inf entry is
                 % -Inf itself. (CoreInfHorzVFIAlgoTests doPart(11); InfHorzGI_InfNaN_proposal.md, class B)

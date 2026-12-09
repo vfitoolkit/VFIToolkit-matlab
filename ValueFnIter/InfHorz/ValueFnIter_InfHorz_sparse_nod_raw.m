@@ -2,7 +2,6 @@ function [VKron, Policy]=ValueFnIter_InfHorz_sparse_nod_raw(VKron,N_a,N_z,pi_z,D
 % Does pretty much exactly the same as ValueFnIter_Case1, only without any decision variable (n_d=0)
 
 pi_z_transpose = transpose(pi_z);
-pi_z_alt       = shiftdim(pi_z_transpose,-1);
 
 % Precompute variables for Howard improvement step
 NaVec = gpuArray.colon(1,N_a)';
@@ -18,9 +17,12 @@ while currdist>Tolerance && tempcounter<=maxiter
     VKronold=VKron;
 
     % Calc the condl expectation term (except beta), which depends on z but not on control variables
-    EV=VKronold.*pi_z_alt;
-    EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % sum over z', leaving a singular second dimension
+    EV=VKronold;
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z_transpose; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z_transpose>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z_transpose,2)]); % sum over z', leaving a singular second dimension
 
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*EV; %aprime by a by z
 

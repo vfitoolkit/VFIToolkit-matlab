@@ -7,7 +7,6 @@ N_a=prod(n_a);
 N_z=prod(n_z);
 N_e=prod(n_e);
 
-pi_z_alt=shiftdim(pi_z',-1); % 1-by-zprime-by-z
 pi_e_alt=shiftdim(pi_e,-2); % 1-by-1-by-e
 
 addindexforaze=gpuArray((0:1:N_a-1)'*N_d*N_a+(0:1:N_z-1)*N_d*N_a*N_a+shiftdim((0:1:N_e-1),-1)*N_d*N_a*N_a*N_z);
@@ -25,9 +24,11 @@ while currdist>Tolerance && tempcounter<=maxiter
     EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the probabilities)
     EV=sum(EV,3); % sum over e', aprime-by-zprime
     % Then the expectation over z' conditional on z
-    EV=EV.*pi_z_alt;
-    EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % sum over z', leaving a singular second dimension, aprime-by-1-by-z
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z',2)]); % sum over z', leaving a singular second dimension, aprime-by-1-by-z
 
     entireRHS=ReturnMatrix+beta*repelem(EV,N_d,1); % (d,aprime) by a by z by e (EV autoexpands over a and e)
 
@@ -52,9 +53,11 @@ while currdist>Tolerance && tempcounter<=maxiter
             EVKrontemp=VKron.*pi_e_alt;
             EVKrontemp(isnan(EVKrontemp))=0;
             EVKrontemp=sum(EVKrontemp,3); % sum over e', aprime-by-zprime
-            EVKrontemp=EVKrontemp.*pi_z_alt;
-            EVKrontemp(isnan(EVKrontemp))=0;
-            EVKrontemp=reshape(sum(EVKrontemp,2),[N_a,N_z]); % sum over z', aprime-by-z
+            EVinf=(EVKrontemp==-Inf);
+            EVKrontemp(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVKrontemp=EVKrontemp*pi_z'; % expectation over zprime as a matrix product
+            EVKrontemp(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+            EVKrontemp=reshape(EVKrontemp,[N_a,N_z]); % sum over z', aprime-by-z
             VKron=Ftemp+beta*EVKrontemp(Policy_aprimez);
         end
     end

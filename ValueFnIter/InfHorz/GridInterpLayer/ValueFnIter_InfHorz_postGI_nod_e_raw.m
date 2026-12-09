@@ -12,7 +12,6 @@ N_e=prod(n_e);
 
 ReturnMatrix=CreateReturnFnMatrix_Case2_Disc_e(ReturnFn, n_a, n_a, n_z, n_e, a_grid, a_grid, z_gridvals, e_gridvals, ReturnFnParams); % aprime by a by z by e
 
-pi_z_alt=shiftdim(pi_z',-1); % 1-by-zprime-by-z
 pi_e_alt=shiftdim(pi_e,-2); % 1-by-1-by-e
 
 addindexforaze=gpuArray(N_a*(0:1:N_a-1)'+N_a*N_a*(0:1:N_z-1)+N_a*N_a*N_z*shiftdim((0:1:N_e-1),-1));
@@ -32,9 +31,11 @@ while currdist>(vfoptions.multigridswitch*vfoptions.tolerance) && tempcounter<=v
     EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the probabilities)
     EV=sum(EV,3); % sum over e', aprime-by-zprime
     % Then the expectation over z' conditional on z
-    EV=EV.*pi_z_alt;
-    EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % sum over z', leaving a singular second dimension, aprime-by-1-by-z
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z',2)]); % sum over z', leaving a singular second dimension, aprime-by-1-by-z
 
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*EV; % aprime by a by z by e (EV autoexpands over a and e)
 
@@ -55,9 +56,11 @@ while currdist>(vfoptions.multigridswitch*vfoptions.tolerance) && tempcounter<=v
             EVKrontemp=VKron.*pi_e_alt;
             EVKrontemp(isnan(EVKrontemp))=0;
             EVKrontemp=sum(EVKrontemp,3); % sum over e', aprime-by-zprime
-            EVKrontemp=EVKrontemp.*pi_z_alt;
-            EVKrontemp(isnan(EVKrontemp))=0;
-            EVKrontemp=reshape(sum(EVKrontemp,2),[N_a,N_z]); % sum over z', aprime-by-z
+            EVinf=(EVKrontemp==-Inf);
+            EVKrontemp(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVKrontemp=EVKrontemp*pi_z'; % expectation over zprime as a matrix product
+            EVKrontemp(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+            EVKrontemp=reshape(EVKrontemp,[N_a,N_z]); % sum over z', aprime-by-z
             VKron=Ftemp+DiscountFactorParamsVec*EVKrontemp(Policyz);
         end
     end
@@ -110,9 +113,11 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
     EV=VKron.*pi_e_alt;
     EV(isnan(EV))=0;
     EV=sum(EV,3); % sum over e', aprime-by-zprime
-    EV=EV.*pi_z_alt;
-    EV(isnan(EV))=0;
-    EV=reshape(sum(EV,2),[N_a,N_z]); % sum over z', aprime-by-z
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[N_a,N_z]); % sum over z', aprime-by-z
     % Switch EV into being over vfoptions.maxaprimediff
     EV=EV(aprimeindexz); % [N_aprimediff,N_a,N_z,N_e]
     % Interpolate EV over aprime_grid
@@ -142,9 +147,11 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
             EVKrontemp=VKron.*pi_e_alt;
             EVKrontemp(isnan(EVKrontemp))=0;
             EVKrontemp=sum(EVKrontemp,3); % sum over e', aprime-by-zprime
-            EVKrontemp=EVKrontemp.*pi_z_alt;
-            EVKrontemp(isnan(EVKrontemp))=0;
-            EVKrontemp=reshape(sum(EVKrontemp,2),[N_a,N_z]); % sum over z', aprime-by-z
+            EVinf=(EVKrontemp==-Inf);
+            EVKrontemp(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EVKrontemp=EVKrontemp*pi_z'; % expectation over zprime as a matrix product
+            EVKrontemp(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+            EVKrontemp=reshape(EVKrontemp,[N_a,N_z]); % sum over z', aprime-by-z
             EVlower=Policy_lowerprob.*EVKrontemp(Policy_lowerindz);
             EVlower(Policy_lowerprob==0)=0; % zero weight times -Inf gives NaN, this replaces them with zeros
             EVupper=(1-Policy_lowerprob).*EVKrontemp(Policy_lowerindz+1);
@@ -205,9 +212,11 @@ while vfoptions.postGIrepeat>0
         EV=VKron.*pi_e_alt;
         EV(isnan(EV))=0;
         EV=sum(EV,3); % sum over e', aprime-by-zprime
-        EV=EV.*pi_z_alt;
-        EV(isnan(EV))=0;
-        EV=reshape(sum(EV,2),[N_a,N_z]); % sum over z', aprime-by-z
+        EVinf=(EV==-Inf);
+        EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EV=EV*pi_z'; % expectation over zprime as a matrix product
+        EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+        EV=reshape(EV,[N_a,N_z]); % sum over z', aprime-by-z
         % Switch EV into being over vfoptions.maxaprimediff
         EV=EV(aprimeindexz); % [N_aprimediff,N_a,N_z,N_e]
         % Interpolate EV over aprime_grid
@@ -237,9 +246,11 @@ while vfoptions.postGIrepeat>0
                 EVKrontemp=VKron.*pi_e_alt;
                 EVKrontemp(isnan(EVKrontemp))=0;
                 EVKrontemp=sum(EVKrontemp,3); % sum over e', aprime-by-zprime
-                EVKrontemp=EVKrontemp.*pi_z_alt;
-                EVKrontemp(isnan(EVKrontemp))=0;
-                EVKrontemp=reshape(sum(EVKrontemp,2),[N_a,N_z]); % sum over z', aprime-by-z
+                EVinf=(EVKrontemp==-Inf);
+                EVKrontemp(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+                EVKrontemp=EVKrontemp*pi_z'; % expectation over zprime as a matrix product
+                EVKrontemp(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+                EVKrontemp=reshape(EVKrontemp,[N_a,N_z]); % sum over z', aprime-by-z
                 EVlower=Policy_lowerprob.*EVKrontemp(Policy_lowerindz);
                 EVlower(Policy_lowerprob==0)=0; % zero weight times -Inf gives NaN, this replaces them with zeros
                 EVupper=(1-Policy_lowerprob).*EVKrontemp(Policy_lowerindz+1);
