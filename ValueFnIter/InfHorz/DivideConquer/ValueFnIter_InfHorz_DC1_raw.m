@@ -23,7 +23,6 @@ ccc=kron(ones(N_a,1,'gpuArray'),bbb);
 aaa=reshape(ccc,[N_a*N_z,N_z]);
 
 % precompute
-Epi_z=shiftdim(pi_z',-1); % pi_z in the form we need it to compute the expectations
 
 % I want the print that tells you distance to have number of decimal points corresponding to vfoptions.tolerance
 distvstolstr=['ValueFnIter: after %i iterations the dist is %4.',num2str(-round(log10(vfoptions.tolerance))),'f \n'];
@@ -37,9 +36,12 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
     Vold=V;
 
     %Calc the condl expectation term (except beta), which depends on z but not on control variables
-    EV=Vold.*Epi_z;
-    EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % sum over z', leaving a singular second dimension
+    EV=Vold;
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z',2)]); % sum over z', leaving a singular second dimension
 
     DiscountedEV=DiscountFactorParamsVec*shiftdim(EV,-1); % [1,N_a,1,N_z]; d-dim is singleton, broadcasts at use sites
 
