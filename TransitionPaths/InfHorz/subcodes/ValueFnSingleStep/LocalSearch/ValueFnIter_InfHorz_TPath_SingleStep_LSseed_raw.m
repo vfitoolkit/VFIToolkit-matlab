@@ -50,9 +50,12 @@ DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
 if vfoptions.lowmemory==0
 
     %% Expected value
-    EV=Vnext.*shiftdim(pi_z',-1);
-    EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % [N_a,1,N_z]
+    EV=Vnext;
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z',2)]); % [N_a,1,N_z]
 
     % Level 1 keeps d and aprime in separate dimensions, (d,aprime,a,z), which is what the per-d max
     % below needs. The folded raw uses level 0 and repelem(EV,N_d,1,1); unfolded, EV broadcasts.

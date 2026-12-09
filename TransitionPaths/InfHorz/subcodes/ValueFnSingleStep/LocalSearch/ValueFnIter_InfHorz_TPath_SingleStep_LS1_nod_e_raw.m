@@ -33,9 +33,11 @@ aprimeindexes=shiftdim(loweredge,-1)+(0:1:2*n)';       % [2n+1,N_a,N_z,N_e]
 EV=Vnext.*shiftdim(pi_e,-2); % [N_a,N_z,N_e], aprime-by-zprime-by-eprime
 EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the probabilities)
 EV=sum(EV,3); % sum over e', [N_a,N_z]
-EV=EV.*shiftdim(pi_z',-1); % [N_a,N_zprime,N_z]
-EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-EV=sum(EV,2); % [N_a,1,N_z]
+EVinf=(EV==-Inf);
+EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+EV=EV*pi_z'; % expectation over zprime as a matrix product
+EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+EV=reshape(EV,[size(EVinf,1),1,size(pi_z',2)]); % [N_a,1,N_z]
 DiscountedEV=DiscountFactorParamsVec*EV;
 
 %% Return matrix on the window only
