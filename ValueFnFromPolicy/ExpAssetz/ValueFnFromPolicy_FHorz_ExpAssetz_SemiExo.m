@@ -198,8 +198,12 @@ for reverse_j=0:N_j-1
 
         % Step 3b: integrate over z' (markov, does not depend on d_semiz)
         V_next_r=reshape(V_next, [N_a, N_semiz, N_z]);
-        EVw=V_next_r .* shiftdim(pi_z_J(:,:,jj)', -2); EVw(isnan(EVw))=0; % a zero weight against an infinite node gives 0*(-Inf)=NaN, so zero the terms BEFORE summing
-        EV_after_z=sum(EVw,3); % [N_a, N_semiz, 1, N_z_from]
+        EVw=V_next_r;
+        EVinf=(EVw==-Inf);
+        EVw(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EVw=reshape(EVw,[],size(pi_z_J(:,:,jj)',1))*pi_z_J(:,:,jj)'; % expectation over zprime as a matrix product, leading dims folded
+        EVw(reshape(EVinf,[],size(pi_z_J(:,:,jj)',1))*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
+        EV_after_z=reshape(EVw,[size(V_next_r,1),size(V_next_r,2),1,size(pi_z_J(:,:,jj)',2)]); % [N_a, N_semiz, 1, N_z_from]
         EV_after_z=reshape(EV_after_z, [N_a, N_semiz, N_z]);
 
         % Step 3c: for each d_semiz, integrate over semiz' -> EVnext_byd2(a, semiz_from, z_from, d_semiz)

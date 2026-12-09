@@ -277,8 +277,12 @@ if vfoptions.gridinterplayer==1
                 end
             else
                 V_next_r=reshape(V_next, [N_a, N_semiz, N_z]);
-                EVw=V_next_r .* shiftdim(pi_z_J(:,:,jj)', -2); EVw(isnan(EVw))=0; % a zero weight against an infinite node gives 0*(-Inf)=NaN, so zero the terms BEFORE summing
-                EV_after_z=sum(EVw,3);
+                EVw=V_next_r;
+                EVinf=(EVw==-Inf);
+                EVw(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+                EVw=reshape(EVw,[],size(pi_z_J(:,:,jj)',1))*pi_z_J(:,:,jj)'; % expectation over zprime as a matrix product, leading dims folded
+                EVw(reshape(EVinf,[],size(pi_z_J(:,:,jj)',1))*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
+                EV_after_z=reshape(EVw,[size(V_next_r,1),size(V_next_r,2),1,size(pi_z_J(:,:,jj)',2)]);
                 EV_after_z=reshape(EV_after_z, [N_a, N_semiz, N_z]);
                 EVnext_byd2=zeros(N_a, N_semiz, N_z, N_dsemiz, 'gpuArray');
                 for d2_c=1:N_dsemiz
@@ -481,8 +485,12 @@ else % no grid interpolation layer
                 V_next_r=reshape(V_next, [N_a, N_semiz, N_z]);
                 % Step 1: integrate over z' (does not depend on d_semiz)
                 % EV_after_z[anext, semiz_to, z_from] = sum_{z_to} pi_z_J(z_from, z_to, jj) * V_next[anext, semiz_to, z_to]
-                EVw=V_next_r .* shiftdim(pi_z_J(:,:,jj)', -2); EVw(isnan(EVw))=0; % a zero weight against an infinite node gives 0*(-Inf)=NaN, so zero the terms BEFORE summing
-                EV_after_z=sum(EVw,3); % [N_a, N_semiz_to, 1, N_z_from]
+                EVw=V_next_r;
+                EVinf=(EVw==-Inf);
+                EVw(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+                EVw=reshape(EVw,[],size(pi_z_J(:,:,jj)',1))*pi_z_J(:,:,jj)'; % expectation over zprime as a matrix product, leading dims folded
+                EVw(reshape(EVinf,[],size(pi_z_J(:,:,jj)',1))*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
+                EV_after_z=reshape(EVw,[size(V_next_r,1),size(V_next_r,2),1,size(pi_z_J(:,:,jj)',2)]); % [N_a, N_semiz_to, 1, N_z_from]
                 EV_after_z=reshape(EV_after_z, [N_a, N_semiz, N_z]); % [anext, semiz_to, z_from]
                 % Step 2: for each d_semiz, integrate over semiz'
                 EVnext_byd2=zeros(N_a, N_semiz, N_z, N_dsemiz, 'gpuArray');
