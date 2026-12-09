@@ -94,6 +94,31 @@ else
         if ~isfield(vfoptions,'ngridinterp')
             error('When using vfoptions.gridinterplayer=1 you must set vfoptions.ngridinterp')
         end
+        % Maximum 'rough grid' change in aprime allowed when solving the fine problem (postGI). The default is the same as
+        % in the grid interpolation layer, but set here so that it can be checked against n_a
+        % Sophisticated quasi-hyperbolic has NO default: ValueFnIter_InfHorz_QuasiHyperbolic refuses a missing maxaprimediff
+        % (a window too narrow for the quasi-hyperbolic policy gap returns a wrong answer with no error), so leave it unset
+        if ~isfield(vfoptions,'maxaprimediff') ...
+                && ~(isfield(vfoptions,'exoticpreferences') && strcmp(vfoptions.exoticpreferences,'QuasiHyperbolic') && isfield(vfoptions,'quasi_hyperbolic') && strcmp(vfoptions.quasi_hyperbolic,'Sophisticated'))
+            if N_d==0 && isscalar(n_a)
+                % The small default is only safe when a1prime is the sole choice (see ValueFnIter_InfHorz_GridInterpLayer)
+                vfoptions.maxaprimediff=5; % only used for postGI (for vfoptions.preGI=0)
+            else
+                if n_a(1)<300
+                    vfoptions.maxaprimediff=ceil(n_a(1)/5);
+                else
+                    vfoptions.maxaprimediff=ceil(n_a(1)/10);
+                end
+                if vfoptions.verbose_advice==1
+                    warning('vfoptions.postGI=1 is not guaranteed to converge globally. The default of vfoptions.maxaprimediff is set to a conservatively large value to hopefully achieve global convergence. You can try higher/lower values, and see if the solution is sensitive.')
+                end
+            end
+        end
+        % postGI searches the fine grid within a window of 1+2*maxaprimediff points of the first endogenous state, around the rough grid solution, so the window must fit in the grid
+        % (only when maxaprimediff is set: for Sophisticated quasi-hyperbolic it may still be missing, and is refused later)
+        if isfield(vfoptions,'maxaprimediff') && vfoptions.preGI==0 && n_a(1)<1+2*vfoptions.maxaprimediff
+            error('With vfoptions.gridinterplayer=1 (postGI) the fine-grid search window covers 1+2*vfoptions.maxaprimediff=%i points of the first endogenous state, which must fit in n_a(1)=%i: set vfoptions.maxaprimediff to at most floor((n_a(1)-1)/2)=%i',1+2*vfoptions.maxaprimediff,n_a(1),floor((n_a(1)-1)/2))
+        end
     end
     if ~isfield(vfoptions,'lowmemory')
         vfoptions.lowmemory=0;
