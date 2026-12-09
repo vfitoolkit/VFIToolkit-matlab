@@ -658,7 +658,7 @@ else
 end
 
 %% Implement new way of handling ReturnFn inputs
-ReturnFnParamNames=ReturnFnParamNamesFn(ReturnFn,n_d,n_a,n_z,0,vfoptions,Parameters);
+ReturnFnParamNames=ReturnFnParamNamesFn(ReturnFn,n_d,n_a,n_z,0,vfoptions,Parameters,[PricePathNames(:);ParamPathNames(:)]); % X_tminus1 of a price or ParamPath parameter need not be in Parameters
 
 %% Set up exogenous shock processes
 [z_gridvals, pi_z, pi_z_sparse, e_gridvals, pi_e, pi_e_sparse, ze_gridvals, transpathoptions, simoptions]=ExogShockSetup_InfHorz_TPath(n_z,z_grid,pi_z,Parameters,PricePathNames,ParamPath,ParamPathNames,ParamPathSizeVec,T,transpathoptions,simoptions,4);

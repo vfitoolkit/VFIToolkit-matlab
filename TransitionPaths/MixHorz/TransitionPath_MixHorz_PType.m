@@ -504,7 +504,7 @@ for ii=1:PTypeStructure.N_i
         end
     end
     %% Implement new way of handling ReturnFn inputs
-    ReturnFnParamNames=ReturnFnParamNamesFn(PTypeStructure.(iistr).ReturnFn,PTypeStructure.(iistr).n_d,PTypeStructure.(iistr).n_a,PTypeStructure.(iistr).n_z,PTypeStructure.(iistr).N_j,PTypeStructure.(iistr).vfoptions,Parameters);
+    ReturnFnParamNames=ReturnFnParamNamesFn(PTypeStructure.(iistr).ReturnFn,PTypeStructure.(iistr).n_d,PTypeStructure.(iistr).n_a,PTypeStructure.(iistr).n_z,PTypeStructure.(iistr).N_j,PTypeStructure.(iistr).vfoptions,Parameters,[PricePathNames(:);ParamPathNames(:)]); % path names, so that a X_tminus1 gets the not-yet-implemented refusal below rather than a missing-parameter error
     PTypeStructure.(iistr).ReturnFnParamNames=ReturnFnParamNames;
     % _tminus1/_tplus1 of a price or ParamPath parameter in the ReturnFn or discount factor is not yet implemented for MixHorz
     % (its value fn steps are not given the names, so they would be read as fixed parameters)

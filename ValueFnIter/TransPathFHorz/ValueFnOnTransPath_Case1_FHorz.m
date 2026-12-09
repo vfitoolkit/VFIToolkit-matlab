@@ -294,7 +294,7 @@ end
 
 
 %% Implement new way of handling ReturnFn inputs
-ReturnFnParamNames=ReturnFnParamNamesFn(ReturnFn,n_d,n_a,n_z,N_j,vfoptions,Parameters);
+ReturnFnParamNames=ReturnFnParamNamesFn(ReturnFn,n_d,n_a,n_z,N_j,vfoptions,Parameters,[PricePathNames(:);ParamPathNames(:)]); % X_tminus1 of a price or ParamPath parameter need not be in Parameters
 
 %% _tminus1 and _tplus1
 % The ReturnFn can use _tminus1 (not _tplus1), and the discount factor _tplus1 and _tminus1. Found by the same

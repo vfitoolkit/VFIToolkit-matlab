@@ -694,7 +694,7 @@ for ii=1:PTypeStructure.N_i
     end
 
     %% Implement new way of handling ReturnFn inputs
-    ReturnFnParamNames_ii=ReturnFnParamNamesFn(ReturnFn_ii,n_d_ii,n_a_ii,n_z_ii,0,vfoptions_ii,Parameters_ii);
+    ReturnFnParamNames_ii=ReturnFnParamNamesFn(ReturnFn_ii,n_d_ii,n_a_ii,n_z_ii,0,vfoptions_ii,Parameters_ii,[PricePathNames(:);ParamPathNamesAll(:)]); % X_tminus1 of a price or ParamPath parameter need not be in Parameters (one not on this ptype's path is refused below, with the other _tminus1 checks)
 
     %% Set up exogenous shock processes
     [z_gridvals_ii, pi_z_ii, pi_z_sparse_ii, e_gridvals_ii, pi_e_ii, pi_e_sparse_ii, ze_gridvals_ii, transpathoptions_ii, simoptions_ii]=ExogShockSetup_InfHorz_TPath(n_z_ii,z_grid_ii,pi_z_ii,Parameters_ii,PricePathNames,ParamPath_ii,ParamPathNames_ii,ParamPathSizeVec_ii,T,transpathoptions_ii,simoptions_ii,4);

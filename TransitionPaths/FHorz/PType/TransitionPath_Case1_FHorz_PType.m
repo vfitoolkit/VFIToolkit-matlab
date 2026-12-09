@@ -912,7 +912,7 @@ for ii=1:PTypeStructure.N_i
     end
 
     %% Implement new way of handling ReturnFn inputs
-    ReturnFnParamNames_ii=ReturnFnParamNamesFn(ReturnFn_ii,n_d_ii,n_a_ii,n_z_ii,N_j_ii,vfoptions_ii,Parameters_ii);
+    ReturnFnParamNames_ii=ReturnFnParamNamesFn(ReturnFn_ii,n_d_ii,n_a_ii,n_z_ii,N_j_ii,vfoptions_ii,Parameters_ii,[PricePathNames(:);ParamPathNamesAll(:)]); % X_tminus1 of a price or ParamPath parameter need not be in Parameters (one not on this ptype's path is refused below, with the other _tminus1 checks)
 
     %% CustomModelStats: this ptype's single path iteration keeps its V, Policy and AgentDist of each period, rather than calling CustomModelStats
     if transpathoptions_ii.useCustomModelStats==1

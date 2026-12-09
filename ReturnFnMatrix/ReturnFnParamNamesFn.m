@@ -1,4 +1,11 @@
-function ReturnFnParamNames=ReturnFnParamNamesFn(ReturnFn,n_d,n_a,n_z,N_j,vfoptions,Parameters)
+function ReturnFnParamNames=ReturnFnParamNamesFn(ReturnFn,n_d,n_a,n_z,N_j,vfoptions,Parameters,TPathNames)
+% TPathNames is an optional input, used only by transition paths: the names of the prices and the ParamPath parameters,
+% [PricePathNames(:); ParamPathNames(:)]. A ReturnFn input X_tminus1 with X in TPathNames is the lag of a price or ParamPath
+% parameter, which the transition path sets each period (from the path, or from transpathoptions.initialvalues in period 1),
+% so it need not be in Parameters. Everything else is checked against Parameters as usual.
+if ~exist('TPathNames','var')
+    TPathNames={};
+end
 
 if isempty(N_j) % N_j is optional input
     N_j=0; % Infinite horizon
@@ -83,7 +90,9 @@ end
 % Decided to do the check of the parameters to here.
 % Inputs to ReturnFn should all be in Parameters, and should either be scalar or age-dependent
 for pp=1:length(ReturnFnParamNames)
-    if ~isfield(Parameters,ReturnFnParamNames{pp})
+    if length(ReturnFnParamNames{pp})>8 && strcmp(ReturnFnParamNames{pp}(end-7:end),'_tminus1') && any(strcmp(ReturnFnParamNames{pp}(1:end-8),TPathNames))
+        % lag of a price or ParamPath parameter on a transition path (set by the transition path, not read from Parameters)
+    elseif ~isfield(Parameters,ReturnFnParamNames{pp})
         error(['Cannot find the parameter ',ReturnFnParamNames{pp}, ' in the Parameters structure (it is needed as an input to the ReturnFn)'])
     else
         if isscalar(Parameters.(ReturnFnParamNames{pp}))
