@@ -6,7 +6,6 @@ function [VKron, Policy]=ValueFnIter_InfHorz_EndogenousVFI_sparse_nod_e_raw(VKro
 % VKron is a-by-z-by-e, ReturnMatrix is aprime-by-a-by-z-by-e, pi_e is a column vector of probabilities
 
 pi_z_transpose = transpose(pi_z);
-pi_z_alt       = shiftdim(pi_z_transpose,-1); % 1-by-zprime-by-z
 pi_e_alt       = shiftdim(pi_e,-2); % 1-by-1-by-e
 
 % Precompute variables for Howard improvement step
@@ -30,9 +29,11 @@ while currdist>Tolerance && tempcounter<=maxiter
     EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the probabilities)
     EV=sum(EV,3); % sum over e', aprime-by-zprime
     % Then the expectation over z' conditional on z
-    EV=EV.*pi_z_alt;
-    EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % sum over z', leaving a singular second dimension, aprime-by-1-by-z
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z_transpose; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z_transpose>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z_transpose,2)]); % sum over z', leaving a singular second dimension, aprime-by-1-by-z
 
     entireRHS=ReturnMatrix+DiscountFactorParamsVec*EV; % aprime by a by z by e (EV autoexpands over a and e)
 
