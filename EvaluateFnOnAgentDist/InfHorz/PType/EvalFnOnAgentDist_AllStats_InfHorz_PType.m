@@ -246,7 +246,6 @@ for ii=1:N_i
     whichstats_ii(:,:,4)=ws4;
     whichcombos_ii=max(whichcombosAll(:,:,ii),whichcombosG).*any(whichstats_ii,3); % a combination asking for no statistic is skipped
 
-    tic;
     % First set up simoptions
     simoptions_temp=PType_Options(simoptions,iistr); % Note: already check for existence of simoptions and created it if it was not inputted
 

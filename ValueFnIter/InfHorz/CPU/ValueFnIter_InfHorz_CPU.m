@@ -166,7 +166,6 @@ end
 %%
 if vfoptions.verbose==1
     disp('Transforming Value Fn and Optimal Policy matrices back out of Kronecker Form')
-    tic;
 end
 
 

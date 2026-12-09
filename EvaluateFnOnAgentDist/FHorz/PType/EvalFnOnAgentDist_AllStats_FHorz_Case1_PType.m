@@ -210,7 +210,6 @@ RestrictionMask=cell(N_i,1); % becomes cell(N_i,nRestr) on first use; logical ov
 for ii=1:N_i
     iistr=Names_i{ii};
 
-    tic;
 
     % First set up simoptions
     simoptions_temp=PType_Options(simoptions,iistr); % Note: already check for existence of simoptions and created it if it was not inputted
