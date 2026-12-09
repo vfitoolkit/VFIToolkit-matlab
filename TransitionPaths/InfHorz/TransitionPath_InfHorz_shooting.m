@@ -24,6 +24,18 @@ itercounter=1;
 if ~isfield(transpathoptions,'useconstraints')
     transpathoptions.useconstraints=0;
 end
+% transpathoptions.usefinaleqm=1 (internal, set by TransitionPath_InfHorz when transpathoptions.finaleqm is used): period T is
+% the final stationary eqm, solved together with the path. GEcondnPath then has a T-th row (the final eqm's general eqm
+% conditions, weighted by transpathoptions.finaleqm.multiGEweights), and period T is updated, and measured, like the others.
+% Defaulted here, above its read.
+if ~isfield(transpathoptions,'usefinaleqm')
+    transpathoptions.usefinaleqm=0;
+end
+Tupd=T-1+transpathoptions.usefinaleqm; % the periods whose prices are updated
+GEweightsMatrix=repmat(transpathoptions.multiGEweights,T-1,1);
+if transpathoptions.usefinaleqm==1
+    GEweightsMatrix=[GEweightsMatrix; transpathoptions.finaleqm.multiGEweights];
+end
 nconstraintcuts=0; % how many (period,price) elements the constraints cut back on the most recent update
 nconstraintiters=0; % how many updates the constraints cut back at all
 
@@ -110,16 +122,17 @@ while itercounter<=transpathoptions.maxiter % convergence is tested further down
             'starting price path closer to the solution.'],itercounter)
     end
 
-    PricePathDist=max(abs(reshape(PricePathNew(1:T-1,:)-PricePathOld(1:T-1,:),[numel(PricePathOld(1:T-1,:)),1])));
-    % Notice that the distance is always calculated ignoring the time t=T periods, as these needn't ever converges
+    PricePathDist=max(abs(reshape(PricePathNew(1:Tupd,:)-PricePathOld(1:Tupd,:),[numel(PricePathOld(1:Tupd,:)),1])));
+    % Notice that the distance is calculated ignoring the time t=T periods, as these needn't ever converges (except with
+    % transpathoptions.finaleqm, where period T is the final stationary eqm and is updated like the others)
     % And how far the general eqm conditions are from zero. Scalarize across the general eqm eqns in each
     % time period the same way the stationary general eqm does, then take the L-Infinity norm over time
     % (the same norm as is used for the prices). GEcondnPath is the raw conditions, before the permute
     % and before updateaccuracycutoff is applied.
     if transpathoptions.multiGEcriterion==0
-        GEcondnPathDist=max(sum(abs(transpathoptions.multiGEweights.*GEcondnPath),2));
+        GEcondnPathDist=max(sum(abs(GEweightsMatrix.*GEcondnPath),2));
     elseif transpathoptions.multiGEcriterion==1
-        GEcondnPathDist=max(sqrt(sum(transpathoptions.multiGEweights.*(GEcondnPath.^2),2)));
+        GEcondnPathDist=max(sqrt(sum(GEweightsMatrix.*(GEcondnPath.^2),2)));
     end
 
     if transpathoptions.verbose==1
@@ -132,7 +145,7 @@ while itercounter<=transpathoptions.maxiter % convergence is tested further down
     end
 
     % Create plots of the transition path (before we update pricepath)
-    createTPathFeedbackPlots(PricePathNames,AggVarNames,GEeqnNames,PricePathOld,AggVarsPath,GEcondnPath,transpathoptions,PricePathSizeVec);
+    createTPathFeedbackPlots(PricePathNames,AggVarNames,GEeqnNames,PricePathOld,AggVarsPath,GEcondnPath(1:T-1,:),transpathoptions,PricePathSizeVec);
 
 
     TransPathConvergence=max(PricePathDist/transpathoptions.toleranceGEprices,GEcondnPathDist/transpathoptions.toleranceGEcondns); % So when this gets to 1 we have convergence, we require convergence in both
@@ -248,19 +261,19 @@ while itercounter<=transpathoptions.maxiter % convergence is tested further down
         % Fraction-to-the-boundary: any (period,price) that the update would take to or past its bound moves only
         % constraintstepfraction of the way from its current value to that bound instead. Everything else is the
         % update exactly as proposed. PricePathOld is strictly inside the bounds (the initial guess is checked, and
-        % this rule keeps it there), so the result is too. Row T is never updated.
+        % this rule keeps it there), so the result is too. Row T is never updated (except with transpathoptions.finaleqm).
         % Done by logical indexing, never by multiplying by an indicator: an unconstrained column has bounds -Inf and
         % Inf, and 0*Inf is NaN.
-        Theta=repmat(transpathoptions.constraintstepfractionvec,T-1,1); % the step fraction can differ by price
-        LB=repmat(transpathoptions.pricepathlowerbound,T-1,1);
-        UB=repmat(transpathoptions.pricepathupperbound,T-1,1);
-        Pprop=PricePathProposed(1:T-1,:);
-        Pold=PricePathOld(1:T-1,:);
+        Theta=repmat(transpathoptions.constraintstepfractionvec,Tupd,1); % the step fraction can differ by price
+        LB=repmat(transpathoptions.pricepathlowerbound,Tupd,1);
+        UB=repmat(transpathoptions.pricepathupperbound,Tupd,1);
+        Pprop=PricePathProposed(1:Tupd,:);
+        Pold=PricePathOld(1:Tupd,:);
         belowlb=(Pprop<=LB);
         aboveub=(Pprop>=UB);
         Pprop(belowlb)=Pold(belowlb)+Theta(belowlb).*(LB(belowlb)-Pold(belowlb));
         Pprop(aboveub)=Pold(aboveub)+Theta(aboveub).*(UB(aboveub)-Pold(aboveub));
-        PricePathProposed(1:T-1,:)=Pprop;
+        PricePathProposed(1:Tupd,:)=Pprop;
         nconstraintcuts=gather(sum(belowlb(:))+sum(aboveub(:)));
         if nconstraintcuts>0
             nconstraintiters=nconstraintiters+1;

@@ -12,6 +12,9 @@ function [PricePathOld,GEcondnPath]=TransitionPath_InfHorz_PType_Anderson(PriceP
 % depends on ptype has N_i columns. Period T is included even though it never moves:
 % updatePricePathNew_TPath_T copies the terminal row through unchanged, so those coordinates are a
 % fixed point of G() and contribute nothing to the Anderson history.
+% Except with transpathoptions.finaleqm, where period T is the final stationary eqm, solved together
+% with the path: the residual then has a T-th row (the final eqm's general eqm conditions), and
+% updatePricePathNew_TPath_T updates period T from it.
 % A general eqm condition that depends on ptype (transpathoptions.GEptype) is N_i conditions, so
 % there are nGeneralEqmEqns_acrossptypes of them, and setupGEnewprice3_shooting has already expanded
 % howtoupdate to match.
@@ -33,11 +36,23 @@ itercounter=1;
 % is cheap because it is handed the general eqm conditions rather than recomputing them. DistanceFn is
 % the convergence criterion, and is also what the safeguard judges trial points on.
 GEcondnsFn=@(p) reshape(TransitionPath_InfHorz_PType_singlepathiter(reshape(p,T,nPrices), PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure),[],1);
-ShootingMapFn=@(p,GEc) reshape(updatePricePathNew_TPath_T(reshape(GEc,T-1,nGEcondns),reshape(p,T,nPrices),T,itercounter,transpathoptions),[],1);
+% transpathoptions.usefinaleqm=1 (internal, set by TransitionPath_InfHorz_PType when transpathoptions.finaleqm is used):
+% the general eqm conditions have a T-th row, those of the final stationary eqm (in the order of
+% transpathoptions.finaleqm.GeneralEqmEqns, one per price), which update the period-T prices; they enter the distance with
+% their own weights, transpathoptions.finaleqm.multiGEweights. Defaulted here, above its read.
+if ~isfield(transpathoptions,'usefinaleqm')
+    transpathoptions.usefinaleqm=0;
+end
+nGErows=T-1+transpathoptions.usefinaleqm;
+GEweightsMatrix=repmat(transpathoptions.multiGEweights,T-1,1);
+if transpathoptions.usefinaleqm==1
+    GEweightsMatrix=[GEweightsMatrix; transpathoptions.finaleqm.multiGEweights];
+end
+ShootingMapFn=@(p,GEc) reshape(updatePricePathNew_TPath_T(reshape(GEc,nGErows,nGEcondns),reshape(p,T,nPrices),T,itercounter,transpathoptions),[],1);
 if transpathoptions.multiGEcriterion==0
-    DistanceFn=@(GEc) max(sum(abs(transpathoptions.multiGEweights.*reshape(GEc,T-1,nGEcondns)),2));
+    DistanceFn=@(GEc) max(sum(abs(GEweightsMatrix.*reshape(GEc,nGErows,nGEcondns)),2));
 elseif transpathoptions.multiGEcriterion==1
-    DistanceFn=@(GEc) max(sqrt(sum(transpathoptions.multiGEweights.*(reshape(GEc,T-1,nGEcondns).^2),2)));
+    DistanceFn=@(GEc) max(sqrt(sum(GEweightsMatrix.*(reshape(GEc,nGErows,nGEcondns).^2),2)));
 end
 
 andersonoptions=transpathoptions.anderson;
@@ -83,7 +98,7 @@ end
 [p,GEcondns,output]=AndersonAcceleration(GEcondnsFn,ShootingMapFn,DistanceFn,reshape(PricePathOld,[],1),transpathoptions.toleranceGEcondns,andersonoptions);
 
 PricePathOld=reshape(p,T,nPrices);
-GEcondnPath=reshape(GEcondns,T-1,nGEcondns);
+GEcondnPath=reshape(GEcondns,nGErows,nGEcondns); % with transpathoptions.finaleqm, row T is the final eqm's conditions
 
 % One line whenever constraints were set (as for shooting): whether they bound is what the user needs to know
 if transpathoptions.useconstraints==1
@@ -108,7 +123,7 @@ if transpathoptions.graphpricepath==1 || transpathoptions.graphaggvarspath==1 ||
     if transpathoptions.graphaggvarspath==1
         [~,AggVarsPooledPath]=TransitionPath_InfHorz_PType_singlepathiter(PricePathOld, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure);
     end
-    createTPathFeedbackPlots(PricePathNames_plot,FnNames,GEeqnNames_plot,PricePathOld,AggVarsPooledPath,GEcondnPath,transpathoptions,PricePathSizeVec);
+    createTPathFeedbackPlots(PricePathNames_plot,FnNames,GEeqnNames_plot,PricePathOld,AggVarsPooledPath,GEcondnPath(1:T-1,:),transpathoptions,PricePathSizeVec);
 end
 
 end
