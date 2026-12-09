@@ -26,7 +26,6 @@ n_bothz=[n_semiz,n_z];
 ReturnMatrix=reshape(ReturnMatrix,[N_d2,N_a,N_a,N_semiz,N_z,N_e]);
 
 pi_e_alt=shiftdim(pi_e,-3); % 1-by-1-by-1-by-eprime
-pi_z_alt=shiftdim(pi_z',-2); % 1-by-1-by-zprime-by-z
 pi_semiz_alt=permute(pi_semiz,[4,2,1,5,3]); % 1-by-semizprime-by-semiz-by-1-by-d2
 
 % For Howards we need
@@ -52,9 +51,12 @@ while currdist>(vfoptions.multigridswitch*vfoptions.tolerance) && tempcounter<=v
     EVe(isnan(EVe))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the probabilities)
     EVe=sum(EVe,4); % sum over eprime, aprime-by-semizprime-by-zprime
     % Then the expectation over zprime
-    EVz=EVe.*pi_z_alt;
-    EVz(isnan(EVz))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EVz=sum(EVz,3); % sum over zprime, aprime-by-semizprime-by-1-by-z
+    EVz=EVe;
+    EVinf=(EVz==-Inf);
+    EVz(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EVz=reshape(EVz,[],size(pi_z',1))*pi_z'; % expectation over zprime as a matrix product, leading dims folded
+    EVz(reshape(EVinf,[],size(pi_z',1))*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EVz=reshape(EVz,[size(EVinf,1),size(EVinf,2),1,size(pi_z',2)]); % sum over zprime, aprime-by-semizprime-by-1-by-z
     % Then the expectation over semizprime, conditional on semiz and d2
     EV=reshape(EVz,[N_a,N_semiz,1,N_z]).*pi_semiz_alt;
     EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
@@ -146,9 +148,12 @@ while currdist>vfoptions.tolerance && tempcounter<=vfoptions.maxiter
     EVe=reshape(VKronold,[N_a,N_semiz,N_z,N_e]).*pi_e_alt;
     EVe(isnan(EVe))=0;
     EVe=sum(EVe,4); % sum over eprime
-    EVz=EVe.*pi_z_alt;
-    EVz(isnan(EVz))=0;
-    EVz=sum(EVz,3); % sum over zprime, aprime-by-semizprime-by-1-by-z
+    EVz=EVe;
+    EVinf=(EVz==-Inf);
+    EVz(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EVz=reshape(EVz,[],size(pi_z',1))*pi_z'; % expectation over zprime as a matrix product, leading dims folded
+    EVz(reshape(EVinf,[],size(pi_z',1))*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EVz=reshape(EVz,[size(EVinf,1),size(EVinf,2),1,size(pi_z',2)]); % sum over zprime, aprime-by-semizprime-by-1-by-z
     EV=reshape(EVz,[N_a,N_semiz,1,N_z]).*pi_semiz_alt;
     EV(isnan(EV))=0;
     EV=reshape(sum(EV,2),[N_a,N_bothz,N_d2]); % sum over semizprime, aprime-by-(semiz,z)-by-d2
