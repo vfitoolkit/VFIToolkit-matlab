@@ -45,9 +45,11 @@ EV(aprimeProbs==1)=Vlower(aprimeProbs==1);
 
 if vfoptions.lowmemory==0
 
-    EV=EV.*shiftdim(pi_z',-2);
-    EV(isnan(EV))=0; %multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=squeeze(sum(EV,3)); % sum over z', leaving a singular third dimension
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=reshape(EV,[],size(pi_z',1))*pi_z'; % expectation over zprime as a matrix product, leading dims folded
+    EV(reshape(EVinf,[],size(pi_z',1))*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=squeeze(reshape(EV,[size(EVinf,1),size(EVinf,2),1,size(pi_z',2)])); % sum over z', leaving a singular third dimension
 
     ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals, ReturnFnParamsCell,0,0); % Level=0, Refine=0
 

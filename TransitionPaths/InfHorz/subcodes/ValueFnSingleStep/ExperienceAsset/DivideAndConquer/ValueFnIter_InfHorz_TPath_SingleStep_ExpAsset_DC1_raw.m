@@ -55,9 +55,11 @@ EV(aprimeProbs==1)=Vlower(aprimeProbs==1);
 
 if vfoptions.lowmemory==0
     % EV is over (d2,a1prime,a2,zprime)
-    EV=EV.*shiftdim(pi_z',-2);
-    EV(isnan(EV))=0; % remove nan created where value fn is -Inf but probability is zero
-    EV=squeeze(sum(EV,3));
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=reshape(EV,[],size(pi_z',1))*pi_z'; % expectation over zprime as a matrix product, leading dims folded
+    EV(reshape(EVinf,[],size(pi_z',1))*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=squeeze(reshape(EV,[size(EVinf,1),size(EVinf,2),1,size(pi_z',2)]));
     % EV is over (d2,a1prime,a2,z)
     DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d2,N_a1,1,N_a2,N_z]); % (d2,a1prime,1,a2,zprime)
 
