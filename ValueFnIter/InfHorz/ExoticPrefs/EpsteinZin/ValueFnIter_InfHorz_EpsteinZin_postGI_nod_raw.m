@@ -30,7 +30,6 @@ becareful=isfinite(ReturnMatrix); % a zero return is a value, not infeasible: 0^
 temp2=ReturnMatrix;
 temp2(becareful)=ReturnMatrix(becareful).^ezc2;
 
-pi_z_alt=shiftdim(pi_z',-1);
 pi_z_howards=repelem(pi_z,N_a,1);
 addindexforaz=gpuArray(N_a*(0:1:N_a-1)'+N_a*N_a*(0:1:N_z-1));
 
@@ -52,9 +51,12 @@ while currdist>(vfoptions.multigridswitch*vfoptions.tolerance) && tempcounter<=v
     temp(VKronold==-Inf)=-Inf*ezc4; % a -Inf (dead) continuation must stay infinitely bad: with ezc4=-1 the untouched -Inf would come out of ezc3*beta*(.) as +Inf
 
     % Calc the condl expectation term (except beta), which depends on z but not on control variables
-    EV=temp.*pi_z_alt;
-    EV(isnan(EV))=0; % multiplications of -Inf with 0 gives NaN, this replaces them with zeros (as the zeros come from the transition probabilities)
-    EV=sum(EV,2); % sum over z', leaving a singular second dimension: aprime-by-1-by-z
+    EV=temp;
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z',2)]); % sum over z', leaving a singular second dimension: aprime-by-1-by-z
 
     temp4=EV;
     temp4(~(temp4==-Inf))=temp4(~(temp4==-Inf)).^ezc6;

@@ -27,7 +27,6 @@ beta0beta=beta0*beta;
 
 ReturnMatrix=CreateReturnFnMatrix_Case2_Disc(ReturnFn, n_a, n_a, n_z, a_grid, a_grid, z_gridvals, ReturnFnParams);
 
-pi_z_alt=shiftdim(pi_z',-1);
 
 addindexforaz=gpuArray(N_a*(0:1:N_a-1)'+N_a*N_a*(0:1:N_z-1));
 
@@ -39,9 +38,12 @@ currdist=Inf;
 while currdist>(vfoptions.multigridswitch*vfoptions.tolerance) && tempcounter<=vfoptions.maxiter
     Vunderbarold=Vunderbar;
 
-    EV=Vunderbarold.*pi_z_alt;
-    EV(isnan(EV))=0;
-    EV=sum(EV,2);
+    EV=Vunderbarold;
+    EVinf=(EV==-Inf);
+    EV(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+    EV=EV*pi_z'; % expectation over zprime as a matrix product
+    EV(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+    EV=reshape(EV,[size(EVinf,1),1,size(pi_z',2)]);
 
     entireRHS_QH=ReturnMatrix+beta0beta*EV;
     [Vhat,Policy]=max(entireRHS_QH,[],1);
