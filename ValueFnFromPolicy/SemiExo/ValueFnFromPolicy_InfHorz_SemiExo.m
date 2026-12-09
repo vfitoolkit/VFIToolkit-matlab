@@ -112,7 +112,6 @@ if vfoptions.gridinterplayer==1 && N_e>0 && N_z==0
     V=reshape(VKron,[n_a,n_semiz,vfoptions.n_e]);
 elseif vfoptions.gridinterplayer==1 && N_e>0
     pi_e_alt=shiftdim(vfoptions.pi_e,-3); % 1-by-1-by-1-by-eprime
-    pi_z_alt=shiftdim(pi_z',-2); % 1-by-1-by-zprime-by-z
     zind=gpuArray(repmat(repelem((1:1:N_z)',N_a*N_semiz,1),N_e,1)); % z of each state (a,semiz,z,e)
     EVindex=gpuArray(Policy_aprime)+N_a*gpuArray(0:1:N_semiz-1)+N_a*N_semiz*(zind-1); % [N_a*N_allz,N_semiz], index for (aprime lower,semizprime,z) in EVz
 
@@ -124,9 +123,12 @@ elseif vfoptions.gridinterplayer==1 && N_e>0
         EVe=reshape(VKron,[N_a,N_semiz,N_z,N_e]).*pi_e_alt;
         EVe(isnan(EVe))=0;
         EVe=sum(EVe,4); % aprime-by-semizprime-by-zprime
-        EVz=EVe.*pi_z_alt;
-        EVz(isnan(EVz))=0;
-        EVz=reshape(sum(EVz,3),[N_a,N_semiz,N_z]); % aprime-by-semizprime-by-z
+        EVz=EVe;
+        EVinf=(EVz==-Inf);
+        EVz(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EVz=reshape(EVz,[],size(pi_z',1))*pi_z'; % expectation over zprime as a matrix product, leading dims folded
+        EVz(reshape(EVinf,[],size(pi_z',1))*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+        EVz=reshape(EVz,[N_a,N_semiz,N_z]); % aprime-by-semizprime-by-z
         EVlower=(1-PolicyProbUpper).*EVz(EVindex);
         EVlower(PolicyProbUpper==1,:)=0; % zero weight times -Inf gives NaN, a zero weight contributes nothing (the solver raws do the same)
         EVupper=PolicyProbUpper.*EVz(EVindex+1);
@@ -164,7 +166,6 @@ elseif N_e>0 && N_z==0
     V=reshape(VKron,[n_a,n_semiz,vfoptions.n_e]);
 elseif N_e>0
     pi_e_alt=shiftdim(vfoptions.pi_e,-3); % 1-by-1-by-1-by-eprime
-    pi_z_alt=shiftdim(pi_z',-2); % 1-by-1-by-zprime-by-z
     zind=gpuArray(repmat(repelem((1:1:N_z)',N_a*N_semiz,1),N_e,1)); % z of each state (a,semiz,z,e)
     EVindex=gpuArray(Policy_aprime)+N_a*gpuArray(0:1:N_semiz-1)+N_a*N_semiz*(zind-1); % [N_a*N_allz,N_semiz], index for (aprime,semizprime,z) in EVz
 
@@ -175,9 +176,12 @@ elseif N_e>0
         EVe=reshape(VKron,[N_a,N_semiz,N_z,N_e]).*pi_e_alt;
         EVe(isnan(EVe))=0;
         EVe=sum(EVe,4); % aprime-by-semizprime-by-zprime
-        EVz=EVe.*pi_z_alt;
-        EVz(isnan(EVz))=0;
-        EVz=reshape(sum(EVz,3),[N_a,N_semiz,N_z]); % aprime-by-semizprime-by-z
+        EVz=EVe;
+        EVinf=(EVz==-Inf);
+        EVz(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EVz=reshape(EVz,[],size(pi_z',1))*pi_z'; % expectation over zprime as a matrix product, leading dims folded
+        EVz(reshape(EVinf,[],size(pi_z',1))*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+        EVz=reshape(EVz,[N_a,N_semiz,N_z]); % aprime-by-semizprime-by-z
         EVKrontemp=EVz(EVindex).*Pdz;
         EVKrontemp(isnan(EVKrontemp))=0;
         EVKrontemp=sum(EVKrontemp,2); % sum over semizprime
@@ -210,7 +214,6 @@ elseif vfoptions.gridinterplayer==1 && N_z==0
 
     V=reshape(VKron,[n_a,n_semiz]);
 elseif vfoptions.gridinterplayer==1
-    pi_z_alt=shiftdim(pi_z',-2); % 1-by-1-by-zprime-by-z
     zind=gpuArray(repelem((1:1:N_z)',N_a*N_semiz,1)); % z of each state (a,semiz,z)
     EVindex=gpuArray(Policy_aprime)+N_a*gpuArray(0:1:N_semiz-1)+N_a*N_semiz*(zind-1); % [N_a*N_bothz,N_semiz], index for (aprime lower,semizprime,z) in EVz
 
@@ -219,9 +222,12 @@ elseif vfoptions.gridinterplayer==1
 
         % First the expectation over zprime, then the two aprime points with the L2 weights, then over semizprime
         % conditional on semiz and the policy d2
-        EVz=reshape(VKron,[N_a,N_semiz,N_z]).*pi_z_alt;
-        EVz(isnan(EVz))=0;
-        EVz=reshape(sum(EVz,3),[N_a,N_semiz,N_z]); % aprime-by-semizprime-by-z
+        EVz=reshape(VKron,[N_a,N_semiz,N_z]);
+        EVinf=(EVz==-Inf);
+        EVz(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EVz=reshape(EVz,[],size(pi_z',1))*pi_z'; % expectation over zprime as a matrix product, leading dims folded
+        EVz(reshape(EVinf,[],size(pi_z',1))*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+        EVz=reshape(EVz,[N_a,N_semiz,N_z]); % aprime-by-semizprime-by-z
         EVlower=(1-PolicyProbUpper).*EVz(EVindex);
         EVlower(PolicyProbUpper==1,:)=0; % zero weight times -Inf gives NaN, a zero weight contributes nothing (the solver raws do the same)
         EVupper=PolicyProbUpper.*EVz(EVindex+1);
@@ -253,7 +259,6 @@ elseif N_z==0
 
     V=reshape(VKron,[n_a,n_semiz]);
 else
-    pi_z_alt=shiftdim(pi_z',-2); % 1-by-1-by-zprime-by-z
     zind=gpuArray(repelem((1:1:N_z)',N_a*N_semiz,1)); % z of each state (a,semiz,z)
     EVindex=gpuArray(Policy_aprime)+N_a*gpuArray(0:1:N_semiz-1)+N_a*N_semiz*(zind-1); % [N_a*N_bothz,N_semiz], index for (aprime,semizprime,z) in EVz
 
@@ -261,9 +266,12 @@ else
         VKronold=VKron;
 
         % First the expectation over zprime, then over semizprime conditional on semiz and the policy d2
-        EVz=reshape(VKron,[N_a,N_semiz,N_z]).*pi_z_alt;
-        EVz(isnan(EVz))=0;
-        EVz=reshape(sum(EVz,3),[N_a,N_semiz,N_z]); % aprime-by-semizprime-by-z
+        EVz=reshape(VKron,[N_a,N_semiz,N_z]);
+        EVinf=(EVz==-Inf);
+        EVz(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EVz=reshape(EVz,[],size(pi_z',1))*pi_z'; % expectation over zprime as a matrix product, leading dims folded
+        EVz(reshape(EVinf,[],size(pi_z',1))*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+        EVz=reshape(EVz,[N_a,N_semiz,N_z]); % aprime-by-semizprime-by-z
         EVKrontemp=EVz(EVindex).*Pdz;
         EVKrontemp(isnan(EVKrontemp))=0;
         EVKrontemp=sum(EVKrontemp,2); % sum over semizprime

@@ -180,7 +180,6 @@ elseif N_z==0 && N_e>0
 else % N_z>0 && N_e>0
     Policy=KronPolicyIndexes_forValueFnFromPolicy(Policy, n_d, n_a, [n_z,vfoptions.n_e], 0, vfoptions); % e passed as part of z
 
-    pi_z_alt=shiftdim(pi_z',-1); % 1-by-zprime-by-z
     pi_e_alt=shiftdim(vfoptions.pi_e,-2); % 1-by-1-by-e
 
     alowerindex=reshape(ceil(Policy(index_a1,:,:)),[1,N_a*N_z*N_e]); % a1 lower grid point, 1 to n_a(1)-1
@@ -201,9 +200,11 @@ else % N_z>0 && N_e>0
         EVKrontemp=VKron.*pi_e_alt;
         EVKrontemp(isnan(EVKrontemp))=0;
         EVKrontemp=sum(EVKrontemp,3); % aprime-by-zprime
-        EVKrontemp=EVKrontemp.*pi_z_alt;
-        EVKrontemp(isnan(EVKrontemp))=0;
-        EVKrontemp=reshape(sum(EVKrontemp,2),[N_a,N_z]); % aprime-by-z
+        EVinf=(EVKrontemp==-Inf);
+        EVKrontemp(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EVKrontemp=EVKrontemp*pi_z'; % expectation over zprime as a matrix product
+        EVKrontemp(EVinf*(pi_z'>0)>0)=-Inf; % exact -Inf restoration
+        EVKrontemp=reshape(EVKrontemp,[N_a,N_z]); % aprime-by-z
         % then interpolate it
         EVKrontemp=reshape(EVKrontemp(aprimeindex),[2,N_a*N_z*N_e]);
         EVKrontemp=PolicyProbs.*EVKrontemp;
