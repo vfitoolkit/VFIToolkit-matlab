@@ -280,8 +280,8 @@ vfoptions=SetupNonStandardEndoStates_FHorz(n_d,n_a,d_grid,a_grid,vfoptions);
 % returns. Everything after this block is therefore the exoticpreferences='None' path.
 % First a whitelist check on the string: an unrecognized name would otherwise fall through the
 % whole dispatch and silently solve the standard (exponential discounting) problem.
-if ~any(strcmp(vfoptions.exoticpreferences,{'None','QuasiHyperbolic','EpsteinZin','GulPesendorfer','AmbiguityAversion'}))
-    error(['vfoptions.exoticpreferences=',vfoptions.exoticpreferences,' is not a recognized option (must be one of None, QuasiHyperbolic, EpsteinZin, GulPesendorfer, AmbiguityAversion; check spelling and capital letters)'])
+if ~any(strcmp(vfoptions.exoticpreferences,{'None','QuasiHyperbolic','EpsteinZin','GulPesendorfer','AmbiguityAversion','RankDependentEUtility'}))
+    error(['vfoptions.exoticpreferences=',vfoptions.exoticpreferences,' is not a recognized option (must be one of None, QuasiHyperbolic, EpsteinZin, GulPesendorfer, AmbiguityAversion, RankDependentEUtility; check spelling and capital letters)'])
 end
 if strcmp(vfoptions.exoticpreferences,'None')
     % Nothing to dispatch on: fall through to the asset-type blocks below.
@@ -310,6 +310,10 @@ elseif strcmp(vfoptions.exoticpreferences,'GulPesendorfer')
     return
 elseif strcmp(vfoptions.exoticpreferences,'AmbiguityAversion')
     [V, Policy]=ValueFnIter_FHorz_AmbiguityAversion(n_d,n_a,n_z,N_j,d_grid,a_grid,z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions); % d_grid (not d_gridvals): the riskyasset branch splits it by refine_d
+    varargout={V, Policy};
+    return
+elseif strcmp(vfoptions.exoticpreferences,'RankDependentEUtility')
+    [V, Policy]=ValueFnIter_FHorz_RankDependentEUtility(n_d,n_a,n_z,N_j,d_gridvals,a_grid,z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
     varargout={V, Policy};
     return
 end

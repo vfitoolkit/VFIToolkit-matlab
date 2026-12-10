@@ -89,6 +89,14 @@ if isfield(vfoptions,'exoticpreferences') && strcmp(vfoptions.exoticpreferences,
     return
 end
 
+%% Dispatch to RankDependentEUtility subfn if exoticpreferences=='RankDependentEUtility'
+% It handles gridinterplayer itself (hence dispatched before the GI subfn below).
+if isfield(vfoptions,'exoticpreferences') && strcmp(vfoptions.exoticpreferences,'RankDependentEUtility')
+    V=ValueFnFromPolicy_FHorz_RankDependentEUtility(Policy,n_d,n_a,n_z,N_j,d_grid,a_grid,z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, vfoptions);
+    varargout={V};
+    return
+end
+
 %% Dispatch to GulPesendorfer subfn if exoticpreferences=='GulPesendorfer'
 % V = u(policy) + v(policy) - max v + beta*EV(policy): the generic path below would omit the
 % temptation terms, so GP must have its own subfn. It handles gridinterplayer itself (the
