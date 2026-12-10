@@ -11,8 +11,8 @@ function AggVars=EvalFnOnAgentDist_AggVars_FHorz_PType2L(StationaryDist,Policy,F
 %
 % Output (FnsToEvaluate must be a structure):
 %   AggVars.(fn).(topname).(ptypeNNN).Mean  per-(top,bottom) mean
-%   AggVars.(fn).(topname).Mean             grouped over bottom (always set)
-%   AggVars.(fn).Mean                       grouped over top (simoptions.grouptopptypesforstats=1)
+%   AggVars.(fn).(topname).Mean             grouped over bottom (simoptions.groupptypesforstats=1, default)
+%   AggVars.(fn).Mean                       grouped over top, the whole population (simoptions.grouptopptypesforstats=1, default)
 
 if ~iscell(Names_i)
     error('Names_i must be a cell array of top-level PType names for the two-level PType command.')
@@ -50,9 +50,7 @@ for ii_top=1:N_topi
 
     % First set up simoptions
     simoptions_temp=PType_Options_2L(simoptions,iistr);
-    if ~isfield(simoptions_temp,'groupptypesforstats')
-        simoptions_temp.groupptypesforstats=1; % needed so inner returns .(fn).Mean grouped over bottom
-    end
+    simoptions_temp.groupptypesforstats=1; % the inner command always returns .(fn).Mean grouped over bottom, as the whole-population Mean is built from it (it is removed again below if simoptions.groupptypesforstats=0)
     if ~isfield(simoptions_temp,'verbose')
         simoptions_temp.verbose=0;
     end
@@ -93,7 +91,17 @@ for ii_top=1:N_topi
         Parameters_temp
     end
 
-    AggVars_tt=EvalFnOnAgentDist_AggVars_FHorz_Case1_PType(StationaryDist.(iistr),Policy.(iistr),FnsToEvaluate,Parameters_temp,n_d_temp,n_a_temp,n_z_temp,N_j_temp,N_i_temp,d_grid_temp,a_grid_temp,z_grid_temp,simoptions_temp);
+    % FnsToEvaluate: a function given as a structure with a field for this top type is that field (which can itself be a structure keyed by the bottom names)
+    FnsToEvaluate_top=struct();
+    for ff=1:length(FnNames)
+        if isstruct(FnsToEvaluate.(FnNames{ff})) && isfield(FnsToEvaluate.(FnNames{ff}),iistr)
+            FnsToEvaluate_top.(FnNames{ff})=FnsToEvaluate.(FnNames{ff}).(iistr);
+        else
+            FnsToEvaluate_top.(FnNames{ff})=FnsToEvaluate.(FnNames{ff});
+        end
+    end
+
+    AggVars_tt=EvalFnOnAgentDist_AggVars_FHorz_Case1_PType(StationaryDist.(iistr),Policy.(iistr),FnsToEvaluate_top,Parameters_temp,n_d_temp,n_a_temp,n_z_temp,N_j_temp,N_i_temp,d_grid_temp,a_grid_temp,z_grid_temp,simoptions_temp);
 
     for ff=1:length(FnNames)
         AggVars.(FnNames{ff}).(iistr)=AggVars_tt.(FnNames{ff});
@@ -109,11 +117,17 @@ if simoptions.grouptopptypesforstats==1 && isfield(StationaryDist,'topptweights'
         m=0;
         for ii_top=1:N_topi
             iistr=Names_i{ii_top};
-            if isfield(AggVars.(FnNames{ff}).(iistr),'Mean')
-                m=m+topptweights(ii_top)*AggVars.(FnNames{ff}).(iistr).Mean;
-            end
+            m=m+topptweights(ii_top)*AggVars.(FnNames{ff}).(iistr).Mean;
         end
         AggVars.(FnNames{ff}).Mean=m;
+    end
+end
+% The Mean conditional on each top type is only reported with simoptions.groupptypesforstats=1
+if simoptions.groupptypesforstats==0
+    for ff=1:length(FnNames)
+        for ii_top=1:N_topi
+            AggVars.(FnNames{ff}).(Names_i{ii_top})=rmfield(AggVars.(FnNames{ff}).(Names_i{ii_top}),'Mean');
+        end
     end
 end
 
