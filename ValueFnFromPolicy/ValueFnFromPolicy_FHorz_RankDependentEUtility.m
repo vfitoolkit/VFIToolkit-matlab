@@ -22,6 +22,16 @@ end
 if ~isfield(vfoptions,'probweightingFn')
     error('When using vfoptions.exoticpreferences=RankDependentEUtility you must declare the probability weighting function vfoptions.probweightingFn')
 end
+if isfield(vfoptions,'residualasset') && vfoptions.residualasset==1
+    if length(n_a)>2
+        error('RankDependentEUtility with a residual asset is not yet implemented for more than one standard endogenous state (you have length(n_a)>2, the last being the residual asset)')
+    end
+    if prod(vfoptions.n_semiz)>0
+        error('RankDependentEUtility is not implemented for semi-exogenous states (vfoptions.n_semiz)')
+    end
+    V=ValueFnFromPolicy_FHorz_ResidAsset_RankDepEU(Policy,n_d,n_a,n_z,N_j,d_grid,a_grid,z_gridvals_J,pi_z_J,ReturnFn,Parameters,DiscountFactorParamNames,vfoptions);
+    return
+end
 if ~isscalar(n_a)
     error('RankDependentEUtility is not yet implemented for more than one endogenous state (you have length(n_a)>1)')
 end

@@ -22,7 +22,11 @@ end
 if ~isfield(vfoptions,'probweightingFn')
     error('When using vfoptions.exoticpreferences=RankDependentEUtility you must declare the probability weighting function vfoptions.probweightingFn')
 end
-if ~isscalar(n_a)
+if vfoptions.residualasset==1
+    if length(n_a)>2
+        error('RankDependentEUtility with a residual asset is not yet implemented for more than one standard endogenous state (you have length(n_a)>2, the last being the residual asset)')
+    end
+elseif ~isscalar(n_a)
     error('RankDependentEUtility is not yet implemented for more than one endogenous state (you have length(n_a)>1)')
 end
 if isfield(vfoptions,'n_semiz')
@@ -35,9 +39,6 @@ if vfoptions.riskyasset==1
 end
 if vfoptions.experienceasset>=1 || vfoptions.experienceassetu>=1 || vfoptions.experienceassetz>=1 || vfoptions.experienceassete>=1 || vfoptions.experienceassetze>=1 || vfoptions.experienceassetsemiz>=1
     error('RankDependentEUtility is not implemented for the experience assets (only for the standard endogenous states)')
-end
-if vfoptions.residualasset==1
-    error('RankDependentEUtility is not implemented for residualasset')
 end
 if vfoptions.dynasty==1
     error('RankDependentEUtility is not implemented for dynasty')
@@ -69,6 +70,12 @@ for jj=1:N_j
     if any(diff(w_check)<-1e-12)
         error(['vfoptions.probweightingFn must be nondecreasing on [0,1], at age j=',num2str(jj)])
     end
+end
+
+%% Residual asset: its own raws (they handle divide-and-conquer and grid interpolation layer themselves)
+if vfoptions.residualasset==1
+    [V,Policy]=ValueFnIter_FHorz_ResidAsset_RankDepEU(n_d,n_a,n_z,N_j,d_gridvals, a_grid, z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
+    return
 end
 
 %% Dispatch on divide-and-conquer/grid-interpolation-layer
