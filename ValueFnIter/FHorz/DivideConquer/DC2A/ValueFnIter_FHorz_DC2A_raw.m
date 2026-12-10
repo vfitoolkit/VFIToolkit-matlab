@@ -13,9 +13,9 @@ Policy=zeros(N_a,N_z,N_j,'gpuArray'); %first dim indexes the optimal choice for 
 n_a1=n_a(1);
 n_a2=n_a(2:end);
 N_a1=n_a1;
-N_a2=n_a2;
+N_a2=prod(n_a2);
 a1_grid=a_grid(1:N_a1);
-a2_grid=a_grid(N_a1+1:end);
+a2_grid=CreateGridvals(n_a2,a_grid(N_a1+1:end),1); % N_a2-by-l_a2 gridvals (a column when only one a2 state); the ReturnFn helpers unpack the columns
 
 % n-Monotonicity
 level1ii=round(linspace(1,n_a(1),vfoptions.level1n));

@@ -47,10 +47,10 @@ if isscalar(n_a)
 %% 2 endogenous states
 elseif length(n_a)>=2
     if length(vfoptions.level1n)>1
-        if vfoptions.level1n(2)>=n_a(2) % Don't bother with divide-and-conquer on the second endogenous state
+        if length(vfoptions.level1n)==length(n_a) && all(vfoptions.level1n(2:end)>=n_a(2:end)) % Don't bother with divide-and-conquer on the second (and later) endogenous states
             vfoptions.level1n=vfoptions.level1n(1); % Only first one is relevant for DC2A
         else
-            error('With two endogenous states, can only do divide-and-conquer in the first endogenous state (not in both)')
+            error('With more than one endogenous state, can only do divide-and-conquer in the first endogenous state (set vfoptions.level1n to a scalar, or set vfoptions.level1n(2:end)=n_a(2:end))')
         end
     end
         

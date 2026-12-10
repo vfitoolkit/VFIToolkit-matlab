@@ -432,6 +432,11 @@ end
 if prod(vfoptions.n_semiz)>0 && (vfoptions.experienceasset>=1 || vfoptions.experienceassetz>=1)
     error('experienceasset (or experienceassetz) together with a semi-exogenous state is not yet implemented on a transition path (email me if you want this)')
 end
+% Divide-and-conquer and the grid interpolation layer handle three or four standard endogenous states
+% in ValueFnIter_Case1_FHorz, but not yet on a transition path
+if (vfoptions.divideandconquer==1 || vfoptions.gridinterplayer==1) && length(n_a)>2 && vfoptions.experienceasset==0 && vfoptions.experienceassetz==0
+    error('On a transition path, vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 only allow one or two standard endogenous states (you have length(n_a)>2)')
+end
 % The GE path does not reuse ValueFnOnTransPath_FHorz_QuasiHyperbolic; it has its own
 % implementation in TransitionPath_FHorz_substeps_Step1_ValueFnIter_QuasiHyperbolic, which
 % is reached only after the experienceasset branches have already returned, and which never

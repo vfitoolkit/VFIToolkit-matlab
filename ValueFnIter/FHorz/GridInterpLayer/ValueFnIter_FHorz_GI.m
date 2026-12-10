@@ -35,8 +35,8 @@ if isscalar(n_a)
             end
         end
     end
-elseif length(n_a)==2
-    %% 2 endogenous states
+elseif length(n_a)>=2 && length(n_a)<=4
+    %% 2 endogenous states (the second, third and fourth are Kron'd together as a2)
     if isscalar(vfoptions.ngridinterp)
         if N_e==0
             if N_z==0
@@ -71,7 +71,7 @@ elseif length(n_a)==2
         error('vfoptions.gridinterplayer=1 with two endogenous states can only be applied to the first of the two endo states (you have length(vfoptions.ngridinterp)>1)')
     end
 else
-    error('Cannot use vfoptions.gridinterplayer with more than two endogenous states (you have length(n_a)>2)')
+    error('Cannot use vfoptions.gridinterplayer with more than four endogenous states (you have length(n_a)>4)')
 end
 
 

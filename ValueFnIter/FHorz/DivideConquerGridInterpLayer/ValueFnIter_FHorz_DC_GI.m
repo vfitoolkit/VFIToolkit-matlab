@@ -10,8 +10,8 @@ if ~isfield(vfoptions,'level1n')
         if n_a(1)<5
             error('cannot use vfoptions.divideandconquer=1 with less than 5 points in the a variable (you need to turn off divide-and-conquer, or put more points into the a variable)')
         end
-    elseif length(n_a)==2
-        vfoptions.level1n=[floor(sqrt(n_a(1))),n_a(2)]; % default DC2A: level1n(2)==n_a(2) triggers DC2A branch
+    else % two, three or four standard endogenous states
+        vfoptions.level1n=[floor(sqrt(n_a(1))),n_a(2:end)]; % default DC2A: level1n(2:end)==n_a(2:end) triggers DC2A branch (states after the first are Kron'd together)
         if n_a(1)<5
             error('cannot use vfoptions.divideandconquer=1 with less than 5 points in the a variable (you need to turn off divide-and-conquer, or put more points into the a variable)')
         end
@@ -55,10 +55,10 @@ if isscalar(n_a)
 %% 2 endogenous states
 elseif length(n_a)>=2
     if length(vfoptions.level1n)>1
-        if vfoptions.level1n(2)>=n_a(2) % Don't bother with divide-and-conquer on the second endogenous state
+        if length(vfoptions.level1n)==length(n_a) && all(vfoptions.level1n(2:end)>=n_a(2:end)) % Don't bother with divide-and-conquer on the second (and later) endogenous states
             vfoptions.level1n=vfoptions.level1n(1); % Only first one is relevant for DC2A
         else
-            error('With two endogenous states, can only do divide-and-conquer in the first endogenous state (not in both)')
+            error('With more than one endogenous state, can only do divide-and-conquer in the first endogenous state (set vfoptions.level1n to a scalar, or set vfoptions.level1n(2:end)=n_a(2:end))')
         end
     end
 

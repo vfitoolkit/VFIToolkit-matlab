@@ -172,6 +172,11 @@ if ~isfield(vfoptions,'residualasset')
 elseif vfoptions.residualasset>=1
     error('vfoptions.residualasset is not yet implemented on a transition path (email me if you want this)')
 end
+% Divide-and-conquer and the grid interpolation layer handle three or four standard endogenous states
+% in ValueFnIter_Case1_FHorz, but not yet on a transition path
+if (vfoptions.divideandconquer==1 || vfoptions.gridinterplayer==1) && length(n_a)>2 && vfoptions.experienceasset==0 && vfoptions.experienceassetz==0
+    error('On a transition path, vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 only allow one or two standard endogenous states (you have length(n_a)>2)')
+end
 % The semiz-with-experienceasset and semiz-with-QuasiHyperbolic guards live in their own
 % dispatch blocks further down, beside the call they are protecting.
 

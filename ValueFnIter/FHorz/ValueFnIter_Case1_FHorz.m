@@ -286,6 +286,11 @@ end
 if strcmp(vfoptions.exoticpreferences,'None')
     % Nothing to dispatch on: fall through to the asset-type blocks below.
 elseif strcmp(vfoptions.exoticpreferences,'QuasiHyperbolic')
+    % The quasi-hyperbolic DC/GI codes only handle one or two standard endogenous states (the standard
+    % codes Kron the second to fourth together, the quasi-hyperbolic ones do not)
+    if (vfoptions.divideandconquer==1 || vfoptions.gridinterplayer==1) && length(n_a)>2 && vfoptions.experienceasset==0 && vfoptions.experienceassetu==0 && vfoptions.experienceassete==0 && vfoptions.experienceassetz==0 && vfoptions.experienceassetze==0 && vfoptions.experienceassetsemiz==0 && vfoptions.riskyasset==0 && vfoptions.residualasset==0
+        error('Quasi-hyperbolic discounting with vfoptions.divideandconquer=1 or vfoptions.gridinterplayer=1 only allows one or two standard endogenous states (you have length(n_a)>2)')
+    end
     % All of quasi-hyperbolic now goes through this one dispatcher, including the experience-asset
     % variants: it reads beta0 once and then dispatches on the asset type.
     [V,Policy, Valt,Policyalt]=ValueFnIter_FHorz_QuasiHyperbolic(n_d,n_a,n_z,N_j,d_grid,a_grid,z_gridvals_J, pi_z_J, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
@@ -493,6 +498,14 @@ if vfoptions.dynasty==1
 end
 
 
+
+%% Divide-and-conquer and grid interpolation layer: number of standard endogenous states
+% (with or without semi-exogenous states) The second to fourth standard endogenous states are Kron'd
+% together and solved as one 'a2' (DC and GI apply to the first only); the ReturnFn codes for this
+% allow up to three of them.
+if (vfoptions.divideandconquer==1 || vfoptions.gridinterplayer==1) && length(n_a)>4
+    error('vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 allow at most four endogenous states (you have length(n_a)>4)')
+end
 
 %% Semi-exogenous state
 % The transition matrix of the exogenous shocks depends on the value of the 'last' decision variable(s).

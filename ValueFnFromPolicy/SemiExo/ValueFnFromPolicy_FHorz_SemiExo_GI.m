@@ -117,14 +117,22 @@ if l_a==1
     %% GI1
     aprime_lower_idx=a1_lower;
     aprime_upper_idx=a1_upper;
-elseif l_a==2
-    %% GI2A: a1 is interpolated, a2 is on the standard grid
+elseif l_a>=2 && l_a<=4
+    %% GI2A: a1 is interpolated, a2 (and a3, a4) are on the standard grid
     a2_idx=shiftdim(Policy_k(l_d+2,:,:,:,:),1);
     a2_off=n_a(1)*(a2_idx-1);
+    if l_a>=3
+        a3_idx=shiftdim(Policy_k(l_d+3,:,:,:,:),1);
+        a2_off=a2_off+n_a(1)*n_a(2)*(a3_idx-1);
+    end
+    if l_a==4
+        a4_idx=shiftdim(Policy_k(l_d+4,:,:,:,:),1);
+        a2_off=a2_off+n_a(1)*n_a(2)*n_a(3)*(a4_idx-1);
+    end
     aprime_lower_idx=a1_lower+a2_off;
     aprime_upper_idx=a1_upper+a2_off;
 else
-    error('ValueFnFromPolicy_FHorz_SemiExo_GI: only l_a==1 (GI1) and l_a==2 (GI2A) are supported')
+    error('ValueFnFromPolicy_FHorz_SemiExo_GI: only one to four standard endogenous states are supported (GI1 and GI2A)')
 end
 
 %% Joint shock gridvals for ReturnFn

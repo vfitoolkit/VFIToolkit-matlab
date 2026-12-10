@@ -841,6 +841,11 @@ for ii=1:PTypeStructure.N_i
             end
         end
     end
+    % Divide-and-conquer and the grid interpolation layer handle three or four standard endogenous states
+    % in ValueFnIter_Case1_FHorz, but not yet on a transition path
+    if (vfoptions_ii.divideandconquer==1 || vfoptions_ii.gridinterplayer==1) && length(n_a_ii)>2 && vfoptions_ii.experienceasset==0 && vfoptions_ii.experienceassetz==0
+        error('On a transition path, vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 only allow one or two standard endogenous states (you have length(n_a)>2)')
+    end
     % Exogenous shocks: z (and e, in vfoptions and simoptions)
     [n_z_ii,z_grid_ii,pi_z_ii,vfoptions_ii]=PType_setup_ExogShocks(ii,iistr,N_i,n_z,z_grid,pi_z,vfoptions_ii,3);
     [~,~,~,simoptions_ii]=PType_setup_ExogShocks(ii,iistr,N_i,n_z,z_grid,pi_z,simoptions_ii,3);

@@ -6,7 +6,8 @@ function Fmatrix=CreateReturnFnMatrix_Disc_DC2A_noz(ReturnFn, n_d, d_gridvals, a
 
 N_d=prod(n_d);
 N_a1=length(a1_grid);
-N_a2=length(a2_grid);
+N_a2=size(a2_grid,1); % a2_grid can be N_a2-by-l_a2 gridvals: the standard endo states after the first, Kron'd together (a column when there is only one)
+l_a2=size(a2_grid,2); % 1, 2 or 3 (two, three or four standard endo states in total)
 
 l_d=length(n_d); % won't get here if l_d=0
 if l_d>4
@@ -24,14 +25,38 @@ elseif Level==5 % Level 2 inputs, but for doing semiz without d1, so d2 is singu
 end
 N_a2prime=N_a2;
 
-if l_d==1
-    Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1), a1prime_grid, shiftdim(a2prime_grid,-2), shiftdim(a1_grid,-3), shiftdim(a2_grid,-4), ReturnFnParamsCell{:});
-elseif l_d==2
-    Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2), a1prime_grid, shiftdim(a2prime_grid,-2), shiftdim(a1_grid,-3), shiftdim(a2_grid,-4), ReturnFnParamsCell{:});
-elseif l_d==3
-    Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2),d_gridvals(:,3), a1prime_grid, shiftdim(a2prime_grid,-2), shiftdim(a1_grid,-3), shiftdim(a2_grid,-4), ReturnFnParamsCell{:});
-elseif l_d==4
-    Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2),d_gridvals(:,3),d_gridvals(:,4), a1prime_grid, shiftdim(a2prime_grid,-2), shiftdim(a1_grid,-3), shiftdim(a2_grid,-4), ReturnFnParamsCell{:});
+% The standard endo states after the first are Kron'd together into a2 (a2_grid is N_a2-by-l_a2 gridvals);
+% each of them is a separate input to ReturnFn, all on the same (Kron'd a2) dimension.
+if l_a2==1
+    if l_d==1
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1), a1prime_grid, shiftdim(a2prime_grid,-2), shiftdim(a1_grid,-3), shiftdim(a2_grid,-4), ReturnFnParamsCell{:});
+    elseif l_d==2
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2), a1prime_grid, shiftdim(a2prime_grid,-2), shiftdim(a1_grid,-3), shiftdim(a2_grid,-4), ReturnFnParamsCell{:});
+    elseif l_d==3
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2),d_gridvals(:,3), a1prime_grid, shiftdim(a2prime_grid,-2), shiftdim(a1_grid,-3), shiftdim(a2_grid,-4), ReturnFnParamsCell{:});
+    elseif l_d==4
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2),d_gridvals(:,3),d_gridvals(:,4), a1prime_grid, shiftdim(a2prime_grid,-2), shiftdim(a1_grid,-3), shiftdim(a2_grid,-4), ReturnFnParamsCell{:});
+    end
+elseif l_a2==2 % three standard endo states
+    if l_d==1
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1), a1prime_grid, shiftdim(a2prime_grid(:,1),-2), shiftdim(a2prime_grid(:,2),-2), shiftdim(a1_grid,-3), shiftdim(a2_grid(:,1),-4), shiftdim(a2_grid(:,2),-4), ReturnFnParamsCell{:});
+    elseif l_d==2
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2), a1prime_grid, shiftdim(a2prime_grid(:,1),-2), shiftdim(a2prime_grid(:,2),-2), shiftdim(a1_grid,-3), shiftdim(a2_grid(:,1),-4), shiftdim(a2_grid(:,2),-4), ReturnFnParamsCell{:});
+    elseif l_d==3
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2),d_gridvals(:,3), a1prime_grid, shiftdim(a2prime_grid(:,1),-2), shiftdim(a2prime_grid(:,2),-2), shiftdim(a1_grid,-3), shiftdim(a2_grid(:,1),-4), shiftdim(a2_grid(:,2),-4), ReturnFnParamsCell{:});
+    elseif l_d==4
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2),d_gridvals(:,3),d_gridvals(:,4), a1prime_grid, shiftdim(a2prime_grid(:,1),-2), shiftdim(a2prime_grid(:,2),-2), shiftdim(a1_grid,-3), shiftdim(a2_grid(:,1),-4), shiftdim(a2_grid(:,2),-4), ReturnFnParamsCell{:});
+    end
+elseif l_a2==3 % four standard endo states
+    if l_d==1
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1), a1prime_grid, shiftdim(a2prime_grid(:,1),-2), shiftdim(a2prime_grid(:,2),-2), shiftdim(a2prime_grid(:,3),-2), shiftdim(a1_grid,-3), shiftdim(a2_grid(:,1),-4), shiftdim(a2_grid(:,2),-4), shiftdim(a2_grid(:,3),-4), ReturnFnParamsCell{:});
+    elseif l_d==2
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2), a1prime_grid, shiftdim(a2prime_grid(:,1),-2), shiftdim(a2prime_grid(:,2),-2), shiftdim(a2prime_grid(:,3),-2), shiftdim(a1_grid,-3), shiftdim(a2_grid(:,1),-4), shiftdim(a2_grid(:,2),-4), shiftdim(a2_grid(:,3),-4), ReturnFnParamsCell{:});
+    elseif l_d==3
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2),d_gridvals(:,3), a1prime_grid, shiftdim(a2prime_grid(:,1),-2), shiftdim(a2prime_grid(:,2),-2), shiftdim(a2prime_grid(:,3),-2), shiftdim(a1_grid,-3), shiftdim(a2_grid(:,1),-4), shiftdim(a2_grid(:,2),-4), shiftdim(a2_grid(:,3),-4), ReturnFnParamsCell{:});
+    elseif l_d==4
+        Fmatrix=arrayfun(ReturnFn, d_gridvals(:,1),d_gridvals(:,2),d_gridvals(:,3),d_gridvals(:,4), a1prime_grid, shiftdim(a2prime_grid(:,1),-2), shiftdim(a2prime_grid(:,2),-2), shiftdim(a2prime_grid(:,3),-2), shiftdim(a1_grid,-3), shiftdim(a2_grid(:,1),-4), shiftdim(a2_grid(:,2),-4), shiftdim(a2_grid(:,3),-4), ReturnFnParamsCell{:});
+    end
 end
 
 if Level==1 || Level==3 % For GI

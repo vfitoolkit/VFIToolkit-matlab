@@ -19,7 +19,7 @@ n_a2=n_a(2:end);
 N_a1=prod(n_a1);
 N_a2=prod(n_a2);
 a1_grid=a_grid(1:N_a1);
-a2_grid=a_grid(N_a1+1:end);
+a2_grid=CreateGridvals(n_a2,a_grid(N_a1+1:end),1); % N_a2-by-l_a2 gridvals (a column when only one a2 state); the ReturnFn helpers unpack the columns
 
 %% Grid interpolation
 n2short=vfoptions.ngridinterp;
