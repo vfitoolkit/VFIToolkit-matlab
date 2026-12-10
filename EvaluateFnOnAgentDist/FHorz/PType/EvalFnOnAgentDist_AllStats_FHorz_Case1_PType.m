@@ -520,6 +520,12 @@ for ff=1:numFnsToEvaluate % Each of the functions to be evaluated on the grid
         % Do unique() before we calculate stats
         [PoolValues,~,sortindex]=unique(PoolValues);
         PoolWeights=accumarray(sortindex,PoolWeights,[],@sum);
+        % Normalise to mass one: StatsFromWeightedGrid assumes the weights sum to one, and the pooled weights sum to the mass of the
+        % ptypes this function applies to, which is less than one when it applies to only some of them (before 2026-12-10 they were not
+        % normalised, so the grouped Median, quantiles and shares of such a function were wrong; Mean and StdDeviation are overwritten below)
+        if sum(PoolWeights)>0
+            PoolWeights=PoolWeights/sum(PoolWeights);
+        end
         if whichcombosG(ff,1)==1 % the grouped unrestricted stats of this function are wanted
             tempStats=StatsFromWeightedGrid(PoolValues,PoolWeights,simoptions.npoints,simoptions.nquantiles,simoptions.tolerance,2,ws1); % 2: sorted, but a ptype of zero mass contributes zero weights
             allstatnames=fieldnames(tempStats);
@@ -527,7 +533,12 @@ for ff=1:numFnsToEvaluate % Each of the functions to be evaluated on the grid
         if useCondlRest==1
             for rr=1:length(CondlRestnFnNames)
                 if whichcombosG(ff,1+rr)==1 % the grouped stats of this restriction are wanted for this function
-                    PoolRestrWeights{rr}=accumarray(sortindex,PoolRestrWeights{rr}/sum(StationaryDist.ptweights(:).*restrictedsamplemass(:,rr)),[],@sum); % normalised by the population mass in the restriction
+                    PoolRestrWeights{rr}=accumarray(sortindex,PoolRestrWeights{rr},[],@sum);
+                    % Normalised by the mass in the restriction of the ptypes this function applies to (before 2026-12-10 by the mass in the restriction of
+                    % every ptype, which is less than one when the function applies to only some ptypes)
+                    if sum(PoolRestrWeights{rr})>0
+                        PoolRestrWeights{rr}=PoolRestrWeights{rr}/sum(PoolRestrWeights{rr});
+                    end
                     tempStatsRestricted=StatsFromWeightedGrid(PoolValues,PoolRestrWeights{rr},simoptions.npoints,simoptions.nquantiles,simoptions.tolerance,2,reshape(whichstatsG(ff,1+rr,:),[1,7])); % 2: sorted, with zero weights (outside the restriction)
                     % Following is necessary as just AllStats=StatsFromWeightedGrid() overwrote the existing subfields
                     rallstatnames=fieldnames(tempStatsRestricted);
