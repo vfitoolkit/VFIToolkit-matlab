@@ -187,8 +187,9 @@ N_semiz=prod(simoptions.n_semiz);
 if simoptions.alreadygridvals_semiexo==0
     if N_semiz>0
         % Internally, only ever use age-dependent joint-grids (makes all the code much easier to write)
-        if simoptions.experienceassetsemiz>=1
+        if simoptions.experienceassetsemiz>=1 || simoptions.residualasset>=1
             % experienceassetsemiz drives the asset off semiz, so the agent-dist side needs semiz_gridvals_J (flag=3 builds it);
+            % residualasset evaluates rprimeFn(d,a1prime,a1,semiz,...), so it needs semiz_gridvals_J too;
             % gather pi_semiz_J back to cpu (as flag=2 would) since the dist iteration runs on cpu
             simoptions=SemiExogShockSetup_FHorz(n_d,N_j,simoptions.d_grid,Parameters,simoptions,3);
             simoptions.pi_semiz_J=gather(simoptions.pi_semiz_J);

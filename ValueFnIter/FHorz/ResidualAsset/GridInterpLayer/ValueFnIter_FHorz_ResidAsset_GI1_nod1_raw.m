@@ -1,0 +1,163 @@
+function [V,Policy]=ValueFnIter_FHorz_ResidAsset_GI1_nod1_raw(n_a,n_r,n_z,N_j, a_grid, r_grid, z_gridvals_J, pi_z_J, ReturnFn, rprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, rprimeFnParamNames, vfoptions)
+% Grid interpolation layer on aprime (the standard endogenous state). With z (no e, no semiz), and no decision variable.
+% First layer: maximise on the coarse grid, exactly as in ValueFnIter_FHorz_ResidAsset_nod1_raw.
+% Second layer: n2long fine aprime points around the first-layer choice. At a fine aprime, rprime is
+% evaluated at that fine aprime and this period's z, rprime=rprimeFn(aprimefine,a,z), and the expectation
+% over zprime of next period V is interpolated linearly in aprime (onto the fine grid) and then linearly in r
+% (onto rprime).
+% lowmemory=1 loops over z (the ReturnFn evaluations are done one z at a time).
+
+N_d=1; % no d, there is just a singular first dimension
+N_a=prod(n_a);
+N_r=prod(n_r);
+N_z=prod(n_z);
+
+V=zeros(N_a*N_r*N_z,N_j,'gpuArray');
+Policy=zeros(3,N_a*N_r*N_z,N_j,'gpuArray'); % aprime midpoint, aprimeL2ind, L2flag; rest of dimensions a,r,z
+Policy(3,:,:)=2; % L2 flag: 1=all weight to lower coarse aprime, 2=usual linear weights, 3=all weight to upper coarse aprime
+
+%%
+r_grid=gpuArray(r_grid);
+a_gridvals=CreateGridvals(n_a,a_grid,1);
+
+% Grid interpolation
+n2short=vfoptions.ngridinterp; % number of (evenly spaced) points to put between each grid point (not counting the two points themselves)
+n2long=vfoptions.ngridinterp*2+3; % total number of aprime points we end up looking at in second layer
+aprime_grid=interp1(1:1:n_a(1),a_gridvals,linspace(1,n_a(1),n_a(1)+(n_a(1)-1)*n2short));
+N_aprime=length(aprime_grid);
+
+aprimeIndexes=repmat((1:1:N_a)',N_a*N_z,1); % aprime over (aprime,a,z)
+zIndexes=repelem((1:1:N_z)',N_a*N_a,1); % z (this period) over (aprime,a,z)
+
+% lowmemory: blocks of z for the ReturnFn evaluations
+if vfoptions.lowmemory==0
+    zblocks={1:1:N_z};
+elseif vfoptions.lowmemory==1
+    zblocks=num2cell(1:1:N_z);
+else
+    error('vfoptions.lowmemory can only be 0 or 1 for residual assets')
+end
+
+%% Iterate backwards through j.
+for reverse_j=0:N_j-1
+    jj=N_j-reverse_j;
+
+    if vfoptions.verbose==1
+        fprintf('Finite horizon: %i of %i \n',jj, N_j)
+    end
+
+    % Create a vector containing all the return function parameters (in order)
+    ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,jj);
+    rprimeFnParamsCell=CreateCellFromParams(Parameters, rprimeFnParamNames,jj);
+
+    nocontinuation=(jj==N_j && ~isfield(vfoptions,'V_Jplus1'));
+    if nocontinuation
+        DiscountedEV=zeros(N_d,N_a,N_a,1,N_z,'gpuArray'); % no continuation value
+    else
+        DiscountFactorParamsVec=CreateVectorFromParams(Parameters, DiscountFactorParamNames,jj);
+        DiscountFactorParamsVec=prod(DiscountFactorParamsVec);
+
+        if jj==N_j
+            EVpre=reshape(vfoptions.V_Jplus1,[N_a*N_r,N_z]);    % First, switch V_Jplus1 into Kron form
+        else
+            EVpre=reshape(V(:,jj+1),[N_a*N_r,N_z]);
+        end
+        % Expectation over zprime: EVpre is over (aprime,r,z)
+        EVinf=(EVpre==-Inf);
+        EVpre(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+        EVpre=EVpre*pi_z_J(:,:,jj)';
+        EVpre(EVinf*(pi_z_J(:,:,jj)'>0)>0)=-Inf; % exact -Inf restoration
+
+        % Residual asset, on the coarse grid:
+        % EVpre is over (aprime,r,z)
+        % Need to convert to be over (d,aprime,a,z)
+        [rprimeIndexes,rprimeProbs]=CreateResidualAssetFnMatrix_Case1(rprimeFn, 0, n_a, n_r, n_z, 0, a_grid, r_grid, z_gridvals_J(:,:,jj), rprimeFnParamsCell);  % Note, is actually rprime_grid (but r_grid is anyway same for all ages)
+        % Note: rprimeIndex is [N_a*N_a*N_z,1], and rprimeProbs is [N_a*N_a*N_z,1]
+
+        % lower r index (size is N_d*N_a*N_a*N_z)
+        fullindex=aprimeIndexes+N_a*(rprimeIndexes-1)+N_a*N_r*(zIndexes-1); % index for (a',r',z), as function of (d,a',a,z)
+        Vindex1=EVpre(fullindex);
+        % upper r index
+        fullindex=aprimeIndexes+N_a*rprimeIndexes+N_a*N_r*(zIndexes-1); % index for (a',r',z), as function of (d,a',a,z)
+        Vindex2=EVpre(fullindex);
+        % So now we have expected next period value function, but with state (d,a',a,z)
+        Vindex1=Vindex1.*rprimeProbs;
+        Vindex1(rprimeProbs==0)=0; % zero weight on lower point: stop -Inf*0 -> NaN
+        Vindex2=Vindex2.*(1-rprimeProbs);
+        Vindex2(rprimeProbs==1)=0; % zero weight on upper point: stop -Inf*0 -> NaN
+        EV=Vindex1+Vindex2;
+
+        DiscountedEV=DiscountFactorParamsVec*reshape(EV,[N_d,N_a,N_a,1,N_z]); % (d,aprime,a,1,z)
+
+        % Interpolate EVpre over aprime_grid, so it is over (aprimefine,r,z)
+        EVpreinterp=interp1(a_gridvals,reshape(EVpre,[N_a,N_r*N_z]),aprime_grid); % [N_aprime,N_r*N_z]
+    end
+
+    for zb=1:length(zblocks)
+        zinds=zblocks{zb};
+        N_zb=length(zinds);
+        z_vals=z_gridvals_J(zinds,:,jj);
+        rzidx=reshape((0:1:N_r-1)'+N_r*(zinds-1),[N_r*N_zb,1]); % (r,z) of this block, already includes -1
+        stateidx=reshape((1:1:N_a)'+N_a*rzidx',[N_a*N_r*N_zb,1]); % the (a,r,z) of this block
+        zindglobal=shiftdim(zinds(:),-4); % [1,1,1,1,N_zb]
+        aind=gpuArray(0:1:N_a*N_r*N_zb-1); % already includes -1; over (a,r,z) of this block
+
+        % First layer: coarse grid
+        ReturnMatrix=CreateReturnFnMatrix_ResidAsset_Disc_DCGI(ReturnFn, 0, n_a, n_a, n_r, N_zb, [], a_gridvals, a_gridvals, r_grid, z_vals, ReturnFnParamsCell,1); % [N_d,N_aprime,N_a,N_r,N_zb]; Level=1
+
+        entireRHS=ReturnMatrix+DiscountedEV(:,:,:,1,zinds); % autofill 4th dim to N_r
+
+        % Calc the max and it's index
+        [~,maxindex]=max(entireRHS,[],2);
+
+        % Turn this into the 'midpoint'
+        midpoint=max(min(maxindex,n_a(1)-1),2); % avoid the top end (inner), and avoid the bottom end (outer)
+        % midpoint is 1-by-1-by-n_a-by-n_r-by-N_zb
+        aprimeindexesfine=(midpoint+(midpoint-1)*n2short)+(-n2short-1:1:1+n2short); % aprime points either side of midpoint, fine index
+        % aprime possibilities are 1-by-n2long-by-n_a-by-n_r-by-N_zb
+
+        % Second layer: fine grid
+        ReturnMatrix_ii=CreateReturnFnMatrix_ResidAsset_Disc_DCGI(ReturnFn, 0, n2long, n_a, n_r, N_zb, [], aprime_grid(aprimeindexesfine), a_gridvals, r_grid, z_vals, ReturnFnParamsCell,2); % [N_d*n2long,N_a*N_r*N_zb]; Level=2
+
+        if nocontinuation
+            entireRHS_ii=ReturnMatrix_ii;
+        else
+            % rprime at the fine aprime
+            [rprimeIndexesfine,rprimeProbsfine]=CreateResidualAssetFnMatrix_GI(rprimeFn, 0, [], aprime_grid(aprimeindexesfine), a_gridvals, z_vals, r_grid, rprimeFnParamsCell); % [N_d,n2long,N_a,N_r,N_zb]
+            % lower and upper r index, into EVpreinterp [N_aprime,N_r*N_z]
+            Vindex1=EVpreinterp(aprimeindexesfine+N_aprime*(rprimeIndexesfine-1)+N_aprime*N_r*(zindglobal-1));
+            Vindex2=EVpreinterp(aprimeindexesfine+N_aprime*rprimeIndexesfine+N_aprime*N_r*(zindglobal-1));
+            Vindex1=Vindex1.*rprimeProbsfine;
+            Vindex1(rprimeProbsfine==0)=0; % zero weight on lower point: stop -Inf*0 -> NaN
+            Vindex2=Vindex2.*(1-rprimeProbsfine);
+            Vindex2(rprimeProbsfine==1)=0; % zero weight on upper point: stop -Inf*0 -> NaN
+            EVfine=Vindex1+Vindex2; % [N_d,n2long,N_a,N_r,N_zb]
+
+            entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EVfine,[N_d*n2long,N_a*N_r*N_zb]);
+        end
+
+        [Vtempii,maxindexL2]=max(entireRHS_ii,[],1);
+        V(stateidx,jj)=shiftdim(Vtempii,1);
+        Policy(1,stateidx,jj)=reshape(midpoint,[1,N_a*N_r*N_zb]); % aprime midpoint
+        Policy(2,stateidx,jj)=maxindexL2; % aprimeL2ind
+        % L2 flag: detect -Inf on the coarse aprime neighbour we'd put weight on
+        L2offset      = maxindexL2;
+        linidx_lower  = 1        + n2long*aind;
+        linidx_upper  = n2long   + n2long*aind;
+        isInfLower    = (ReturnMatrix_ii(linidx_lower) == -Inf);
+        isInfUpper    = (ReturnMatrix_ii(linidx_upper) == -Inf);
+        inLowerStrict = (L2offset >= 2)         & (L2offset <= n2short+1);
+        inUpperStrict = (L2offset >= n2short+3) & (L2offset <= n2long-1);
+        Policy(3,stateidx,jj) = 2 + (inLowerStrict & isInfLower) - (inUpperStrict & isInfUpper);
+    end
+end
+
+
+%% Currently Policy(1,:) is the midpoint, and Policy(2,:) the second layer index from 1 to n2long
+% we switch Policy(1,:) to 'lower grid point' and then have Policy(2,:)
+% counting 0:nshort+1 up from this.
+adjust=(Policy(2,:,:)<1+n2short+1); % if second layer is choosing below midpoint
+Policy(1,:,:)=Policy(1,:,:)-adjust; % lower grid point
+Policy(2,:,:)=Policy(2,:,:)-(n2short+1)*(~adjust); % from 1 (lower grid point) to 1+n2short+1 (upper grid point)
+
+end

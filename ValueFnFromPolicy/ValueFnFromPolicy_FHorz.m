@@ -12,6 +12,7 @@ if ~exist('vfoptions','var')
     vfoptions.experienceassetze=0;
     vfoptions.experienceassetsemiz=0;
     vfoptions.riskyasset=0;
+    vfoptions.residualasset=0;
     vfoptions.gridinterplayer=0;
     % divide-and-conquer is not relevant for ValueFnFromPolicy
 else
@@ -44,6 +45,9 @@ else
     end
     if ~isfield(vfoptions,'riskyasset')
         vfoptions.riskyasset=0;
+    end
+    if ~isfield(vfoptions,'residualasset')
+        vfoptions.residualasset=0;
     end
     if ~isfield(vfoptions,'gridinterplayer')
         vfoptions.gridinterplayer=0;
@@ -150,6 +154,13 @@ end
 %% Dispatch to RiskyAsset subfn if riskyasset==1
 if vfoptions.riskyasset==1
     V=ValueFnFromPolicy_FHorz_RiskyAsset(Policy,n_d,n_a,n_z,N_j,d_grid,a_grid,z_grid, pi_z, ReturnFn, Parameters, DiscountFactorParamNames, vfoptions);
+    varargout={V};
+    return
+end
+
+%% Dispatch to ResidAsset subfn if residualasset==1
+if vfoptions.residualasset==1
+    V=ValueFnFromPolicy_FHorz_ResidAsset(Policy,n_d,n_a,n_z,N_j,d_grid,a_grid,z_grid, pi_z, ReturnFn, Parameters, DiscountFactorParamNames, vfoptions);
     varargout={V};
     return
 end

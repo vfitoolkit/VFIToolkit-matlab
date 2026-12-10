@@ -43,6 +43,9 @@ end
 if isfield(simoptions,'riskyasset') && simoptions.riskyasset>0
     l_aprime=length(n_aprime)-1;
 end
+if isfield(simoptions,'residualasset') && simoptions.residualasset>0
+    l_aprime=length(n_aprime)-1;
+end
 
 N_a=prod(n_a);
 N_z=prod(n_z);

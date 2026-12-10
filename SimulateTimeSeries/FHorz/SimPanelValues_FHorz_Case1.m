@@ -26,6 +26,7 @@ if ~exist('simoptions','var')
     simoptions.experienceassetze=0;
     simoptions.experienceassetsemiz=0;
     simoptions.riskyasset=0;
+    simoptions.residualasset=0;
     simoptions.n_semiz=0;
     simoptions.n_e=0;
     % When calling as a subcommand, the following is used internally
@@ -76,6 +77,9 @@ else
     if ~isfield(simoptions,'riskyasset')
         simoptions.riskyasset=0;
     end
+    if ~isfield(simoptions,'residualasset')
+        simoptions.residualasset=0;
+    end
     if ~isfield(simoptions,'n_semiz')
         simoptions.n_semiz=0;
     end
@@ -103,11 +107,15 @@ else
         error('When using any kind of experience asset you must set simoptions.d_grid')
     elseif simoptions.riskyasset==1
         error('When using a risky asset you must set simoptions.d_grid')
+    elseif simoptions.residualasset==1 && n_d(1)>0
+        error('When using a residual asset you must set simoptions.d_grid')
     end
     if isfield(simoptions,'a_grid')
         simoptions.a_grid=gpuArray(simoptions.a_grid);
     elseif simoptions.experienceasset>=1 || simoptions.experienceassetz>=1 || simoptions.experienceassete>=1 || simoptions.experienceassetze>=1 || simoptions.experienceassetu>=1 || simoptions.experienceassetsemiz>=1
         error('When using any kind of experience asset you must set simoptions.a_grid')
+    elseif simoptions.residualasset==1
+        error('When using a residual asset you must set simoptions.a_grid')
     end
     if isfield(simoptions,'z_grid')
         simoptions.z_grid=gpuArray(simoptions.z_grid);
@@ -115,6 +123,8 @@ else
         error('When using experienceassetz you must set simoptions.z_grid')
     elseif simoptions.experienceassetze>=1
         error('When using experienceassetze you must set simoptions.z_grid')
+    elseif simoptions.residualasset==1 && n_z(1)>0
+        error('When using a residual asset you must set simoptions.z_grid')
     end
 end
 
@@ -236,6 +246,9 @@ elseif simoptions.experienceassetze>=1
     else
         SimPanelIndexes=SimPanelIndexes_FHorz_ExpAssetze_semiz(gather(InitialDist),Policy,n_d,n_a,n_z,N_j,z_gridvals_J,gather(pi_z_J), Parameters, simoptions);
     end
+elseif simoptions.residualasset==1
+    % SimPanelIndexes_FHorz_ResidAsset handles z, e and semiz itself
+    SimPanelIndexes=SimPanelIndexes_FHorz_ResidAsset(gather(InitialDist),Policy,n_d,n_a,n_z,N_j,z_gridvals_J,gather(pi_z_J), Parameters, simoptions);
 elseif simoptions.riskyasset==1
     if N_semiz==0
         SimPanelIndexes=SimPanelIndexes_FHorz_RiskyAsset(gather(InitialDist),Policy,n_d,n_a,n_z,N_j,gather(pi_z_J), Parameters, simoptions);
@@ -281,6 +294,8 @@ elseif simoptions.experienceassetze>=1
 elseif simoptions.experienceassetsemiz>=1
     l_aprime=l_aprime-simoptions.experienceassetsemiz;
 elseif simoptions.riskyasset>=1
+    l_aprime=l_aprime-1;
+elseif simoptions.residualasset>=1
     l_aprime=l_aprime-1;
 end
 l_daprime=l_d+l_aprime;
