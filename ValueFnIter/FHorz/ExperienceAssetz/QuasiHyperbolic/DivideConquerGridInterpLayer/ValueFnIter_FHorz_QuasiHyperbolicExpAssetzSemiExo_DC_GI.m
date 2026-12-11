@@ -17,6 +17,9 @@ if ~isfield(vfoptions,'level1n')
         error('cannot use vfoptions.divideandconquer=1 with less than 5 points in the a variable (you need to turn off divide-and-conquer, or put more points into the a variable)')
     end
 end
+if ~isscalar(n_a1) && isscalar(vfoptions.level1n)
+    vfoptions.level1n=[vfoptions.level1n,n_a1(2:end)]; % level1n only divides the first standard endogenous state, so fill out the rest with n_a1(2:end) (as ValueFnIter_FHorz_DC does); otherwise the min() below broadcasts the scalar to every standard endogenous state
+end
 vfoptions.level1n=min(vfoptions.level1n,n_a1);
 
 %% DC2A+GI2A path: two (or more) standard endogenous states. a is divided into a1 (first standard endogenous state, divide-and-conquer and grid interpolation layer), a2 (remaining standard endogenous states, folded) and a3 (experience asset)

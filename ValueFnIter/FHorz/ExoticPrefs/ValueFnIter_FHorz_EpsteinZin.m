@@ -19,6 +19,10 @@ end
 if vfoptions.dynasty==1
     error('Epstein-Zin preferences are not implemented for dynasty')
 end
+% The Epstein-Zin riskyasset divide-and-conquer and grid interpolation codes (with or without semiz) only handle one standard endogenous state
+if vfoptions.riskyasset==1 && (vfoptions.divideandconquer==1 || vfoptions.gridinterplayer==1) && length(n_a)>2
+    error('Epstein-Zin preferences with riskyasset and vfoptions.divideandconquer=1 or vfoptions.gridinterplayer=1 only allow one standard endogenous state (you have length(n_a)>2, the last being the riskyasset)')
+end
 
 %% Some Epstein-Zin specific options need to be set if they are not already declared
 if ~isfield(vfoptions,'EZriskaversion')

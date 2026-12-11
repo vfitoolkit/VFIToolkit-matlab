@@ -177,6 +177,10 @@ end
 if (vfoptions.divideandconquer==1 || vfoptions.gridinterplayer==1) && length(n_a)>2 && vfoptions.experienceasset==0 && vfoptions.experienceassetz==0
     error('On a transition path, vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 only allow one or two standard endogenous states (you have length(n_a)>2)')
 end
+% The transition path experience asset codes only have DC1/GI1 (one standard endogenous state) single steps
+if (vfoptions.divideandconquer==1 || vfoptions.gridinterplayer==1) && length(n_a)>2 && (vfoptions.experienceasset>=1 || vfoptions.experienceassetz>=1)
+    error('On a transition path, vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 with an experience asset only allow one standard endogenous state (you have length(n_a)>2, the last being the experience asset)')
+end
 % The semiz-with-experienceasset and semiz-with-QuasiHyperbolic guards live in their own
 % dispatch blocks further down, beside the call they are protecting.
 

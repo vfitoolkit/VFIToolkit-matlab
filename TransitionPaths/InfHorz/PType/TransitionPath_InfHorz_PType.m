@@ -596,6 +596,10 @@ for ii=1:PTypeStructure.N_i
     elseif vfoptions_ii.localsearch~=0
         error('vfoptions.localsearch is not yet implemented on a transition path with permanent types (email me if you want this)')
     end
+    % The transition path experience asset codes only have DC1 (one standard endogenous state) single steps
+    if vfoptions_ii.divideandconquer==1 && length(n_a_ii)>2 && vfoptions_ii.experienceasset>=1
+        error('On an InfHorz transition path, vfoptions.divideandconquer=1 with an experience asset only allows one standard endogenous state (you have length(n_a)>2, the last being the experience asset)')
+    end
     vfoptions_ii.parallel=2; % transition path is GPU only
 
     %% Combinations that are not implemented on a transition path

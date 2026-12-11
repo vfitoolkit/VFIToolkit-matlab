@@ -446,6 +446,10 @@ if vfoptions.divideandconquer==1
     end
 end
 vfoptions.parallel=2; % GPU, has to be or transpath will already have thrown an error
+% The transition path experience asset codes only have DC1 (one standard endogenous state) single steps
+if vfoptions.divideandconquer==1 && length(n_a)>2 && vfoptions.experienceasset>=1
+    error('On an InfHorz transition path, vfoptions.divideandconquer=1 with an experience asset only allows one standard endogenous state (you have length(n_a)>2, the last being the experience asset)')
+end
 
 %% Semi-exogenous states, vfoptions.n_semiz
 % The last vfoptions.l_dsemiz decision variables (d2) drive the semiz transitions pi_semiz(semiz,semiz',d2); any others

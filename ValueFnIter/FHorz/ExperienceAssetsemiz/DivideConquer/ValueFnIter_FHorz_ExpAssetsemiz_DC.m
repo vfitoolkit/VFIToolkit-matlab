@@ -26,6 +26,9 @@ if ~isfield(vfoptions,'level1n')
         fprintf('Suggestion: When using vfoptions.divideandconquer it will be faster or slower if you set different values of vfoptions.level1n (for smaller models 7 or 9 is good, but for larger models something 15 or 21 can be better) \n')
     end
 end
+if ~isscalar(n_a1) && isscalar(vfoptions.level1n)
+    vfoptions.level1n=[vfoptions.level1n,n_a1(2:end)]; % level1n only divides the first standard endogenous state, so fill out the rest with n_a1(2:end) (as ValueFnIter_FHorz_DC does); otherwise the min() below broadcasts the scalar to every standard endogenous state
+end
 vfoptions.level1n=min(vfoptions.level1n,n_a1);
 
 if length(n_a1)>1

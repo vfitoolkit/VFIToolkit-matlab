@@ -110,6 +110,13 @@ n_a1=n_a1(1);
 if ~isfield(vfoptions,'level1n')
     vfoptions.level1n=floor(sqrt(n_a1));
 end
+if length(vfoptions.level1n)>1 % level1n must reach the raws as a scalar
+    if vfoptions.level1n(2)>=n_a2(1) % only divide-and-conquer on the first standard endogenous state
+        vfoptions.level1n=vfoptions.level1n(1);
+    else
+        error('With quasi-hyperbolic ExpAssetz DC2A, can only do divide-and-conquer on the first standard endogenous state')
+    end
+end
 vfoptions.level1n=min(vfoptions.level1n,n_a1);
 
 if N_e>0

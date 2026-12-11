@@ -846,6 +846,10 @@ for ii=1:PTypeStructure.N_i
     if (vfoptions_ii.divideandconquer==1 || vfoptions_ii.gridinterplayer==1) && length(n_a_ii)>2 && vfoptions_ii.experienceasset==0 && vfoptions_ii.experienceassetz==0
         error('On a transition path, vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 only allow one or two standard endogenous states (you have length(n_a)>2)')
     end
+    % The transition path experience asset codes only have DC1/GI1 (one standard endogenous state) single steps
+    if (vfoptions_ii.divideandconquer==1 || vfoptions_ii.gridinterplayer==1) && length(n_a_ii)>2 && (vfoptions_ii.experienceasset>=1 || vfoptions_ii.experienceassetz>=1)
+        error('On a transition path, vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 with an experience asset only allow one standard endogenous state (you have length(n_a)>2, the last being the experience asset)')
+    end
     % Exogenous shocks: z (and e, in vfoptions and simoptions)
     [n_z_ii,z_grid_ii,pi_z_ii,vfoptions_ii]=PType_setup_ExogShocks(ii,iistr,N_i,n_z,z_grid,pi_z,vfoptions_ii,3);
     [~,~,~,simoptions_ii]=PType_setup_ExogShocks(ii,iistr,N_i,n_z,z_grid,pi_z,simoptions_ii,3);

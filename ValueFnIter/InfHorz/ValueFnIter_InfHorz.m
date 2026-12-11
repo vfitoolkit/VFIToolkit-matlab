@@ -609,6 +609,10 @@ end
 %% Experience asset
 if vfoptions.experienceasset>=1
     % It is simply assumed that the experience asset is the last asset, and that the decision that influences it is the last decision.
+    % The InfHorz experience asset divide-and-conquer codes only handle one standard endogenous state
+    if vfoptions.divideandconquer==1 && length(n_a)>2
+        error('InfHorz cannot yet handle more than one standard endogenous state alongside an experience asset while using divide-and-conquer (you have length(n_a)>2, the last being the experience asset)')
+    end
 
     % Split decision variables into the standard ones and the one relevant to the experience asset
     if isscalar(n_d)
