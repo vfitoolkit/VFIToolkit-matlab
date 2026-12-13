@@ -1,10 +1,12 @@
 function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_LSseed_raw(V,n_d1,n_d2,n_a1,n_a2,n_z,N_j, d_gridvals,d2_gridvals,a1_gridvals,a2_grid, z_gridvals_J, pi_z_J, ReturnFn, aprimeFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, aprimeFnParamNames, vfoptions)
 % The SEED sweep for vfoptions.localsearch, experience asset, fastOLG, with d1, with z: EXACTLY the unrestricted
-% ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_raw at lowmemory=0 and EVpre=0, and in addition, as the third output, the a1prime
+% ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_raw at EVpre=0, and in addition, as the third output, the a1prime
 % argmax PER d, [N_d,N_a,N_j,N_z] (d1 fastest, the fastOLG (a,j,z) order), which is what the local search sweeps centre
 % their windows on. V and Policy are those of the unrestricted raw (same creator, same arithmetic, same max).
-% lowmemory is not read here (the seed raws have no lowmemory branch; the top level refuses localsearch with an
-% experience asset and lowmemory>0).
+% lowmemory: exactly the levels of the unrestricted raw, 0 and 1 (1 loops over z, all ages at once in each z).
+% Only the return matrix (and so the RHS) is built per z; EV (DiscountedEV is the lowmemory=0 array, sliced),
+% the max over the folded (d,a1prime) and the a1prime argmax per d are the same arithmetic as at lowmemory=0,
+% so V, Policy and aprimeReferencePolicyNew are bit-identical (and of the same shapes).
 
 N_d1=prod(n_d1);
 N_d2=prod(n_d2);
@@ -18,6 +20,9 @@ N_z=prod(n_z);
 % EVpre=0 (EVpre=1 is the Matched Expectations Path, which never sets localsearch).
 if vfoptions.EVpre~=0
     error('vfoptions.localsearch requires vfoptions.EVpre=0 (ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_LSseed_raw)')
+end
+if vfoptions.lowmemory>1
+    error('vfoptions.lowmemory=%i not supported for ValueFnIter_FHorz_TPath_SingleStep_fastOLG_ExpAsset_LSseed_raw',vfoptions.lowmemory)
 end
 
 z_gridvals_J=shiftdim(z_gridvals_J,-4); % [1,1,1,1,N_j,N_z,l_z]
@@ -65,20 +70,46 @@ EV=reshape(permute(EV,[1,3,2]),[N_d2*N_a1,N_a2,N_j,N_z]); % (aprime,1,j,z), 2nd 
 
 DiscountedEV=DiscountFactorParamsVec.*repelem(EV,N_d1,N_a1,1,1);
 
-ReturnMatrix=CreateReturnFnMatrix_fastOLG_ExpAsset_Disc(ReturnFn, n_d1, n_d2, n_a1, n_a1,n_a2, n_z,N_j, d_gridvals, a1_gridvals, a1_gridvals, a2_grid, z_gridvals_J, ReturnFnParamsAgeMatrix,0,0); % Level=0, Refine=0
+if vfoptions.lowmemory==0
+    ReturnMatrix=CreateReturnFnMatrix_fastOLG_ExpAsset_Disc(ReturnFn, n_d1, n_d2, n_a1, n_a1,n_a2, n_z,N_j, d_gridvals, a1_gridvals, a1_gridvals, a2_grid, z_gridvals_J, ReturnFnParamsAgeMatrix,0,0); % Level=0, Refine=0
 
-entireRHS=ReturnMatrix+DiscountedEV;
+    entireRHS=ReturnMatrix+DiscountedEV;
 
-% Calc the max and it's index
-[Vtemp,maxindex]=max(entireRHS,[],1);
+    % Calc the max and it's index
+    [Vtemp,maxindex]=max(entireRHS,[],1);
 
-V=reshape(Vtemp,[N_a*N_j,N_z]);
-Policy=shiftdim(maxindex,1);
+    V=reshape(Vtemp,[N_a*N_j,N_z]);
+    Policy=shiftdim(maxindex,1);
 
 
-% The seed reference: the a1prime argmax per d (the Level-0 fold is d fastest)
-[~,a1primeperd]=max(reshape(entireRHS,[N_d,N_a1,N_a,N_j,N_z]),[],2);
-aprimeReferencePolicyNew=reshape(a1primeperd,[N_d,N_a,N_j,N_z]);
+    % The seed reference: the a1prime argmax per d (the Level-0 fold is d fastest)
+    [~,a1primeperd]=max(reshape(entireRHS,[N_d,N_a1,N_a,N_j,N_z]),[],2);
+    aprimeReferencePolicyNew=reshape(a1primeperd,[N_d,N_a,N_j,N_z]);
+
+elseif vfoptions.lowmemory==1
+    special_n_z=ones(1,length(n_z),'gpuArray');
+    V=zeros(N_a*N_j,N_z,'gpuArray');
+    Policy=zeros(N_a,N_j,N_z,'gpuArray'); % the shape of shiftdim(maxindex,1) at lowmemory=0
+    aprimeReferencePolicyNew=zeros(N_d,N_a,N_j,N_z,'gpuArray');
+
+    for z_c=1:N_z
+        z_val=z_gridvals_J(:,:,:,:,:,z_c,:); % z_gridvals_J is [1,1,1,1,N_j,N_z,l_z], z on dim 6
+        DiscountedEV_z=DiscountedEV(:,:,:,z_c);
+
+        ReturnMatrix_z=CreateReturnFnMatrix_fastOLG_ExpAsset_Disc(ReturnFn, n_d1, n_d2, n_a1, n_a1,n_a2, special_n_z,N_j, d_gridvals, a1_gridvals, a1_gridvals, a2_grid, z_val, ReturnFnParamsAgeMatrix,0,0); % Level=0, Refine=0
+
+        entireRHS_z=ReturnMatrix_z+DiscountedEV_z;
+
+        % Calc the max and it's index
+        [Vtemp,maxindex]=max(entireRHS_z,[],1);
+        V(:,z_c)=reshape(Vtemp,[N_a*N_j,1]);
+        Policy(:,:,z_c)=reshape(maxindex,[N_a,N_j]);
+
+        % The seed reference: the a1prime argmax per d (the Level-0 fold is d fastest)
+        [~,a1primeperd]=max(reshape(entireRHS_z,[N_d,N_a1,N_a,N_j]),[],2);
+        aprimeReferencePolicyNew(:,:,:,z_c)=reshape(a1primeperd,[N_d,N_a,N_j]);
+    end
+end
 
 %% Output shape for policy
 Policy=shiftdim(Policy,-1); % so first dim is just one point

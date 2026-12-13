@@ -3,8 +3,12 @@ function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_
 % slowOLG, without d1: EXACTLY the unrestricted ValueFnIter_FHorz_TPath_SingleStep_ExpAssetz_nod1_raw
 % (lowmemory=0), and in addition, as the third output, the a1prime argmax PER d (d=d2), [N_d2,N_a,N_z,N_j], which
 % is what the local search sweeps centre their windows on. V and Policy are those of the unrestricted raw.
-% lowmemory is not read here (the seed raws have no lowmemory branch; the top level refuses localsearch with an
-% experience asset and lowmemory>0).
+% A seed sweep is a FULL sweep, so it honours exactly the lowmemory branches of the unrestricted raw:
+% lowmemory=1 loops over z. The EV (including the z-dependent a2prime interpolation, which is indexed by CURRENT z
+% in dim 3) is built for all z exactly as at lowmemory=0 and then sliced by current z, so only the return matrix
+% and the RHS are per z; the max (and the per-d argmax over a1prime) is taken over the same column, so V, Policy
+% and the third output are bit-identical to lowmemory=0. lowmemory>=2 errors (the unrestricted raw has no such
+% branch).
 
 N_d2=prod(n_d2);
 N_a1=prod(n_a1);
@@ -20,6 +24,12 @@ aprimeReferencePolicyNew=zeros(N_d2,N_a,N_z,N_j,'gpuArray');
 % a1prime_gridvals=a1_gridvals;
 a2_gridvals=CreateGridvals(n_a2,a2_grid,1);
 
+if vfoptions.lowmemory==1
+    special_n_z=ones(1,length(n_z));
+elseif vfoptions.lowmemory>=2
+    error('vfoptions.lowmemory=K not supported for ValueFnIter_FHorz_TPath_SingleStep_ExpAssetz_LSseed_nod1_raw')
+end
+
 %% j=N_j
 
 % Temporarily save the time period of V that is being replaced
@@ -28,14 +38,28 @@ Vtemp_j=V(:,:,N_j);
 % Create a vector containing all the return function parameters (in order)
 ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
-ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,0,0); % Level=0, Refine=0
-%Calc the max and it's index
-[Vtemp,maxindex]=max(ReturnMatrix,[],1);
-V(:,:,N_j)=Vtemp;
-Policy(:,:,N_j)=maxindex;
-% The seed reference: the a1prime argmax per d (the fold is d2 fastest)
-[~,a1primeperd]=max(reshape(ReturnMatrix,[N_d2,N_a1,N_a,N_z]),[],2);
-aprimeReferencePolicyNew(:,:,:,N_j)=reshape(a1primeperd,[N_d2,N_a,N_z]);
+if vfoptions.lowmemory==0
+    ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,N_j), ReturnFnParamsCell,0,0); % Level=0, Refine=0
+    %Calc the max and it's index
+    [Vtemp,maxindex]=max(ReturnMatrix,[],1);
+    V(:,:,N_j)=Vtemp;
+    Policy(:,:,N_j)=maxindex;
+    % The seed reference: the a1prime argmax per d (the fold is d2 fastest)
+    [~,a1primeperd]=max(reshape(ReturnMatrix,[N_d2,N_a1,N_a,N_z]),[],2);
+    aprimeReferencePolicyNew(:,:,:,N_j)=reshape(a1primeperd,[N_d2,N_a,N_z]);
+elseif vfoptions.lowmemory==1
+    for z_c=1:N_z
+        z_val=z_gridvals_J(z_c,:,N_j);
+        ReturnMatrix_z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_val, ReturnFnParamsCell,0,0); % Level=0, Refine=0
+        %Calc the max and it's index
+        [Vtemp,maxindex]=max(ReturnMatrix_z,[],1);
+        V(:,z_c,N_j)=Vtemp;
+        Policy(:,z_c,N_j)=maxindex;
+        % The seed reference: the a1prime argmax per d (the fold is d2 fastest)
+        [~,a1primeperd]=max(reshape(ReturnMatrix_z,[N_d2,N_a1,N_a]),[],2);
+        aprimeReferencePolicyNew(:,:,z_c,N_j)=reshape(a1primeperd,[N_d2,N_a]);
+    end
+end
 
 %% Iterate backwards through j.
 for reverse_j=1:N_j-1
@@ -79,19 +103,40 @@ for reverse_j=1:N_j-1
 
     DiscountedEV=DiscountFactorParamsVec*repelem(EV,1,N_a1,1);
 
-    ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), ReturnFnParamsCell,0,0); % Level=0, Refine=0
+    if vfoptions.lowmemory==0
+        ReturnMatrix=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_gridvals_J(:,:,jj), ReturnFnParamsCell,0,0); % Level=0, Refine=0
 
-    entireRHS=ReturnMatrix+DiscountedEV;
+        entireRHS=ReturnMatrix+DiscountedEV;
 
-    %Calc the max and it's index
-    [Vtemp,maxindex]=max(entireRHS,[],1);
+        %Calc the max and it's index
+        [Vtemp,maxindex]=max(entireRHS,[],1);
 
-    V(:,:,jj)=shiftdim(Vtemp,1);
-    Policy(:,:,jj)=shiftdim(maxindex,1);
+        V(:,:,jj)=shiftdim(Vtemp,1);
+        Policy(:,:,jj)=shiftdim(maxindex,1);
 
-    % The seed reference: the a1prime argmax per d (the fold is d2 fastest)
-    [~,a1primeperd]=max(reshape(entireRHS,[N_d2,N_a1,N_a,N_z]),[],2);
-    aprimeReferencePolicyNew(:,:,:,jj)=reshape(a1primeperd,[N_d2,N_a,N_z]);
+        % The seed reference: the a1prime argmax per d (the fold is d2 fastest)
+        [~,a1primeperd]=max(reshape(entireRHS,[N_d2,N_a1,N_a,N_z]),[],2);
+        aprimeReferencePolicyNew(:,:,:,jj)=reshape(a1primeperd,[N_d2,N_a,N_z]);
+
+    elseif vfoptions.lowmemory==1
+        for z_c=1:N_z
+            z_val=z_gridvals_J(z_c,:,jj);
+            DiscountedEV_z=DiscountedEV(:,:,z_c); % EV (and its a2prime interpolation) is indexed by current z in dim 3
+
+            ReturnMatrix_z=CreateReturnFnMatrix_ExpAsset_Disc(ReturnFn, 0, n_d2, n_a1, n_a1,n_a2, special_n_z, d2_gridvals, a1_gridvals, a1_gridvals, a2_gridvals, z_val, ReturnFnParamsCell,0,0); % Level=0, Refine=0
+
+            entireRHS_z=ReturnMatrix_z+DiscountedEV_z;
+
+            %Calc the max and it's index
+            [Vtemp,maxindex]=max(entireRHS_z,[],1);
+            V(:,z_c,jj)=Vtemp;
+            Policy(:,z_c,jj)=maxindex;
+
+            % The seed reference: the a1prime argmax per d (the fold is d2 fastest)
+            [~,a1primeperd]=max(reshape(entireRHS_z,[N_d2,N_a1,N_a]),[],2);
+            aprimeReferencePolicyNew(:,:,z_c,jj)=reshape(a1primeperd,[N_d2,N_a]);
+        end
+    end
 end
 
 Policy=shiftdim(Policy,-1);

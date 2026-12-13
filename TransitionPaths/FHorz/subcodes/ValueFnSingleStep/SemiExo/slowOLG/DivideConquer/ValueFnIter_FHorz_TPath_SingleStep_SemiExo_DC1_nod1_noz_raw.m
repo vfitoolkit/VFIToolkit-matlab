@@ -30,8 +30,18 @@ Policy_ford2_jj=zeros(N_a,N_semiz,N_d2,'gpuArray');
 level1ii=round(linspace(1,n_a,vfoptions.level1n));
 level1iidiff=level1ii(2:end)-level1ii(1:end-1)-1;
 
+% lowmemory=1 loops over semiz (it is a shock, so there is something to loop over even without z), inside the
+% loop over d2, as ValueFnIter_FHorz_TPath_SingleStep_SemiExo_nod1_noz_raw does (and as the fastOLG DC1 nod1 noz
+% raw does). It is BIT-IDENTICAL to lowmemory=0 (V, Policy and the third output): only the return matrix is
+% built per semiz; EV is the same matrix product, taken once per d2 and sliced. To keep the level-2 search set
+% the same, the level-1 pass runs over every semiz first and keeps maxindex1 for all of them, so maxgap is the
+% same max over semiz as lowmemory=0 (a per-semiz maxgap would give a different search set); then the level-2
+% pass runs per semiz.
 if vfoptions.lowmemory>=2
     error('vfoptions.lowmemory=2 not supported with semi-exogenous states')
+end
+if vfoptions.lowmemory==1
+    special_n_semiz=ones(1,length(n_semiz));
 end
 
 % Temporarily save the time period of V that is being replaced
@@ -44,42 +54,94 @@ ReturnFnParamsCell=CreateCellFromParams(Parameters, ReturnFnParamNames,N_j);
 
 
 
-for d2_c=1:N_d2
-    d2_val=d2_gridvals(d2_c,:);
+if vfoptions.lowmemory==0
+    for d2_c=1:N_d2
+        d2_val=d2_gridvals(d2_c,:);
 
-    % n-Monotonicity
-    ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,4);
+        % n-Monotonicity
+        ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,4);
 
-    % First, we want aprime conditional on (1,a,z)
-    [Vtempii,maxindex1]=max(ReturnMatrix_d2ii,[],1);
+        % First, we want aprime conditional on (1,a,z)
+        [Vtempii,maxindex1]=max(ReturnMatrix_d2ii,[],1);
 
-    % Store
-    V_ford2_jj(level1ii,:,d2_c)=shiftdim(Vtempii,1);
-    Policy_ford2_jj(level1ii,:,d2_c)=shiftdim(maxindex1,1); % d,aprime
+        % Store
+        V_ford2_jj(level1ii,:,d2_c)=shiftdim(Vtempii,1);
+        Policy_ford2_jj(level1ii,:,d2_c)=shiftdim(maxindex1,1); % d,aprime
 
-    % Second level based on monotonicity
-    maxgap=squeeze(max(maxindex1(1,2:end,:)-maxindex1(1,1:end-1,:),[],3));
-    for ii=1:(vfoptions.level1n-1)
-        curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
-        if maxgap(ii)>0
-            loweredge=min(maxindex1(1,ii,:),n_a-maxgap(ii)); % maxindex1(ii,:), but avoid going off top of grid when we add maxgap(ii) points
-            % loweredge is 1-by-1-by-n_semiz
-            aprimeindexes=loweredge+(0:1:maxgap(ii))';
-            % aprime possibilities are maxgap(ii)+1-by-1-by-n_semiz
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,5);
-            [Vtempii,maxindex]=max(ReturnMatrix_ii,[],1);
-            V_ford2_jj(curraindex,:,d2_c)=shiftdim(Vtempii,1);
-            Policy_ford2_jj(curraindex,:,d2_c)=maxindex+(loweredge-1); % loweredge(given the d and z)
-        else
-            loweredge=maxindex1(1,ii,:);
-            % Just use aprime(ii) for everything
-            ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(loweredge),loweredgesize), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,5);
-            V_ford2_jj(curraindex,:,d2_c)=shiftdim(ReturnMatrix_ii,1);
-            Policy_ford2_jj(curraindex,:,d2_c)=repelem(shiftdim(loweredge,1),level1iidiff(ii),1);
+        % Second level based on monotonicity
+        maxgap=squeeze(max(maxindex1(1,2:end,:)-maxindex1(1,1:end-1,:),[],3));
+        for ii=1:(vfoptions.level1n-1)
+            curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
+            if maxgap(ii)>0
+                loweredge=min(maxindex1(1,ii,:),n_a-maxgap(ii)); % maxindex1(ii,:), but avoid going off top of grid when we add maxgap(ii) points
+                % loweredge is 1-by-1-by-n_semiz
+                aprimeindexes=loweredge+(0:1:maxgap(ii))';
+                % aprime possibilities are maxgap(ii)+1-by-1-by-n_semiz
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,5);
+                [Vtempii,maxindex]=max(ReturnMatrix_ii,[],1);
+                V_ford2_jj(curraindex,:,d2_c)=shiftdim(Vtempii,1);
+                Policy_ford2_jj(curraindex,:,d2_c)=maxindex+(loweredge-1); % loweredge(given the d and z)
+            else
+                loweredge=maxindex1(1,ii,:);
+                % Just use aprime(ii) for everything
+                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(loweredge),loweredgesize), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,N_j), ReturnFnParamsCell,5);
+                V_ford2_jj(curraindex,:,d2_c)=shiftdim(ReturnMatrix_ii,1);
+                Policy_ford2_jj(curraindex,:,d2_c)=repelem(shiftdim(loweredge,1),level1iidiff(ii),1);
+            end
+        end
+        if nargout>2
+            aprimeReferencePolicyNew(d2_c,:,:,N_j)=reshape(Policy_ford2_jj(:,:,d2_c),[1,N_a,N_semiz]); % seed reference, see top
         end
     end
-    if nargout>2
-        aprimeReferencePolicyNew(d2_c,:,:,N_j)=reshape(Policy_ford2_jj(:,:,d2_c),[1,N_a,N_semiz]); % seed reference, see top
+elseif vfoptions.lowmemory==1
+    for d2_c=1:N_d2
+        d2_val=d2_gridvals(d2_c,:);
+
+        % n-Monotonicity, level 1 per semiz; maxindex1 is kept for all semiz, for the joint maxgap
+        maxindex1=zeros(1,vfoptions.level1n,N_semiz,'gpuArray');
+        for z_c=1:N_semiz
+            z_val=semiz_gridvals_J(z_c,:,N_j);
+            ReturnMatrix_d2iiz=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, special_n_semiz, d2_val, a_grid, a_grid(level1ii), z_val, ReturnFnParamsCell,4);
+
+            % First, we want aprime conditional on (1,a), for this z
+            [Vtempii,maxindex1_z]=max(ReturnMatrix_d2iiz,[],1);
+            maxindex1(1,:,z_c)=maxindex1_z;
+
+            % Store
+            V_ford2_jj(level1ii,z_c,d2_c)=shiftdim(Vtempii,1);
+            Policy_ford2_jj(level1ii,z_c,d2_c)=shiftdim(maxindex1_z,1); % d,aprime
+        end
+
+        % Second level based on monotonicity (maxgap over ALL semiz, as lowmemory=0)
+        maxgap=squeeze(max(maxindex1(1,2:end,:)-maxindex1(1,1:end-1,:),[],3));
+        for ii=1:(vfoptions.level1n-1)
+            curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
+            if maxgap(ii)>0
+                for z_c=1:N_semiz
+                    z_val=semiz_gridvals_J(z_c,:,N_j);
+                    loweredge=min(maxindex1(1,ii,z_c),n_a-maxgap(ii)); % maxindex1(ii,z_c), but avoid going off top of grid when we add maxgap(ii) points
+                    % loweredge is 1-by-1
+                    aprimeindexes=loweredge+(0:1:maxgap(ii))';
+                    % aprime possibilities are maxgap(ii)+1-by-1
+                    ReturnMatrix_iiz=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, special_n_semiz, d2_val, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_val, ReturnFnParamsCell,5);
+                    [Vtempii,maxindex]=max(ReturnMatrix_iiz,[],1);
+                    V_ford2_jj(curraindex,z_c,d2_c)=shiftdim(Vtempii,1);
+                    Policy_ford2_jj(curraindex,z_c,d2_c)=shiftdim(maxindex+(loweredge-1),1); % loweredge(given the d and z)
+                end
+            else
+                for z_c=1:N_semiz
+                    z_val=semiz_gridvals_J(z_c,:,N_j);
+                    loweredge=maxindex1(1,ii,z_c);
+                    % Just use aprime(ii) for everything
+                    ReturnMatrix_iiz=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, special_n_semiz, d2_val, reshape(a_grid(loweredge),[1,1]), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_val, ReturnFnParamsCell,5);
+                    V_ford2_jj(curraindex,z_c,d2_c)=shiftdim(ReturnMatrix_iiz,1);
+                    Policy_ford2_jj(curraindex,z_c,d2_c)=loweredge;
+                end
+            end
+        end
+        if nargout>2
+            aprimeReferencePolicyNew(d2_c,:,:,N_j)=reshape(Policy_ford2_jj(:,:,d2_c),[1,N_a,N_semiz]); % seed reference, see top
+        end
     end
 end
 % Now we just max over d2, and keep the policy that corresponded to that (including modify the policy to include the d2 decision)
@@ -104,57 +166,123 @@ for reverse_j=1:N_j-1
 
     EV=VKronNext_j;
 
-    for d2_c=1:N_d2
-        d2_val=d2_gridvals(d2_c,:);
-        % Note: By definition V_Jplus1 does not depend on d2 (only aprime)
-        pi_semiz=pi_semiz_J(:,:,d2_c,jj); % reverse order
+    if vfoptions.lowmemory==0
+        for d2_c=1:N_d2
+            d2_val=d2_gridvals(d2_c,:);
+            % Note: By definition V_Jplus1 does not depend on d2 (only aprime)
+            pi_semiz=pi_semiz_J(:,:,d2_c,jj); % reverse order
 
-        EVinf=(EV==-Inf);
-        EV_d2=EV;
-        EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
-        EV_d2=EV_d2*pi_semiz';
-        EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
-        EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
+            EVinf=(EV==-Inf);
+            EV_d2=EV;
+            EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2=EV_d2*pi_semiz';
+            EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
 
-        % n-Monotonicity
-        ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,4);
+            % n-Monotonicity
+            ReturnMatrix_d2ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, a_grid, a_grid(level1ii), semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,4);
 
-        entireRHS_ii=ReturnMatrix_d2ii+DiscountFactorParamsVec*EV_d2;
+            entireRHS_ii=ReturnMatrix_d2ii+DiscountFactorParamsVec*EV_d2;
 
-        % First, we want aprime conditional on (1,a,semiz)
-        [Vtempii,maxindex1]=max(entireRHS_ii,[],1);
+            % First, we want aprime conditional on (1,a,semiz)
+            [Vtempii,maxindex1]=max(entireRHS_ii,[],1);
 
-        % Store
-        V_ford2_jj(level1ii,:,d2_c)=shiftdim(Vtempii,1);
-        Policy_ford2_jj(level1ii,:,d2_c)=shiftdim(maxindex1,1); % aprime
+            % Store
+            V_ford2_jj(level1ii,:,d2_c)=shiftdim(Vtempii,1);
+            Policy_ford2_jj(level1ii,:,d2_c)=shiftdim(maxindex1,1); % aprime
 
-        % Second level based on monotonicity
-        maxgap=squeeze(max(maxindex1(1,2:end,:)-maxindex1(1,1:end-1,:),[],3));
-        for ii=1:(vfoptions.level1n-1)
-            curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
-            if maxgap(ii)>0
-                loweredge=min(maxindex1(1,ii,:),n_a-maxgap(ii)); % maxindex1(ii,:), but avoid going off top of grid when we add maxgap(ii) points
-                % loweredge is 1-by-1-by-n_semiz
-                aprimeindexes=loweredge+(0:1:maxgap(ii))';
-                % aprime possibilities are maxgap(ii)+1-by-1-by-n_semiz
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,5);
-                aprimez=aprimeindexes+N_a*semizind;
-                entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EV_d2(aprimez),[(maxgap(ii)+1),1,N_semiz]); % autoexpand level1iidiff(ii) in 2nd-dim
-                [Vtempii,maxindex]=max(entireRHS_ii,[],1);
-                V_ford2_jj(curraindex,:,d2_c)=shiftdim(Vtempii,1);
-                Policy_ford2_jj(curraindex,:,d2_c)=maxindex+(loweredge-1); % loweredge(given the d and z)
-            else
-                loweredge=maxindex1(1,ii,:);
-                % Just use aprime(ii) for everything
-                ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(loweredge),loweredgesize), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,5);
-                aprimez=loweredge+N_a*semizind;
-                entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EV_d2(aprimez),[1,1,N_semiz]); % autoexpand level1iidiff(ii) in 2nd-dim
-                V_ford2_jj(curraindex,:,d2_c)=shiftdim(entireRHS_ii,1);
-                Policy_ford2_jj(curraindex,:,d2_c)=repelem(shiftdim(loweredge,1),level1iidiff(ii),1);
+            % Second level based on monotonicity
+            maxgap=squeeze(max(maxindex1(1,2:end,:)-maxindex1(1,1:end-1,:),[],3));
+            for ii=1:(vfoptions.level1n-1)
+                curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
+                if maxgap(ii)>0
+                    loweredge=min(maxindex1(1,ii,:),n_a-maxgap(ii)); % maxindex1(ii,:), but avoid going off top of grid when we add maxgap(ii) points
+                    % loweredge is 1-by-1-by-n_semiz
+                    aprimeindexes=loweredge+(0:1:maxgap(ii))';
+                    % aprime possibilities are maxgap(ii)+1-by-1-by-n_semiz
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,5);
+                    aprimez=aprimeindexes+N_a*semizind;
+                    entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EV_d2(aprimez),[(maxgap(ii)+1),1,N_semiz]); % autoexpand level1iidiff(ii) in 2nd-dim
+                    [Vtempii,maxindex]=max(entireRHS_ii,[],1);
+                    V_ford2_jj(curraindex,:,d2_c)=shiftdim(Vtempii,1);
+                    Policy_ford2_jj(curraindex,:,d2_c)=maxindex+(loweredge-1); % loweredge(given the d and z)
+                else
+                    loweredge=maxindex1(1,ii,:);
+                    % Just use aprime(ii) for everything
+                    ReturnMatrix_ii=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, n_semiz, d2_val, reshape(a_grid(loweredge),loweredgesize), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), semiz_gridvals_J(:,:,jj), ReturnFnParamsCell,5);
+                    aprimez=loweredge+N_a*semizind;
+                    entireRHS_ii=ReturnMatrix_ii+DiscountFactorParamsVec*reshape(EV_d2(aprimez),[1,1,N_semiz]); % autoexpand level1iidiff(ii) in 2nd-dim
+                    V_ford2_jj(curraindex,:,d2_c)=shiftdim(entireRHS_ii,1);
+                    Policy_ford2_jj(curraindex,:,d2_c)=repelem(shiftdim(loweredge,1),level1iidiff(ii),1);
+                end
+            end
+            if nargout>2
+                aprimeReferencePolicyNew(d2_c,:,:,jj)=reshape(Policy_ford2_jj(:,:,d2_c),[1,N_a,N_semiz]); % seed reference, see top
             end
         end
-        if nargout>2
-            aprimeReferencePolicyNew(d2_c,:,:,jj)=reshape(Policy_ford2_jj(:,:,d2_c),[1,N_a,N_semiz]); % seed reference, see top
+    elseif vfoptions.lowmemory==1
+        for d2_c=1:N_d2
+            d2_val=d2_gridvals(d2_c,:);
+            % Note: By definition V_Jplus1 does not depend on d2 (only aprime)
+            pi_semiz=pi_semiz_J(:,:,d2_c,jj); % reverse order
+
+            % The same EV as lowmemory=0, for all semiz at once; sliced per semiz below
+            EVinf=(EV==-Inf);
+            EV_d2=EV;
+            EV_d2(EVinf)=-1e250; % stop -Inf*0 -> NaN inside the product
+            EV_d2=EV_d2*pi_semiz';
+            EV_d2(EVinf*(pi_semiz'>0)>0)=-Inf; % exact -Inf restoration
+            EV_d2=reshape(EV_d2,[N_a,1,N_semiz]); % sum over z', leaving a singular second dimension
+
+            % n-Monotonicity, level 1 per semiz; maxindex1 is kept for all semiz, for the joint maxgap
+            maxindex1=zeros(1,vfoptions.level1n,N_semiz,'gpuArray');
+            for z_c=1:N_semiz
+                z_val=semiz_gridvals_J(z_c,:,jj);
+                ReturnMatrix_d2iiz=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, special_n_semiz, d2_val, a_grid, a_grid(level1ii), z_val, ReturnFnParamsCell,4);
+
+                entireRHS_iiz=ReturnMatrix_d2iiz+DiscountFactorParamsVec*EV_d2(:,1,z_c);
+
+                % First, we want aprime conditional on (1,a), for this semiz
+                [Vtempii,maxindex1_z]=max(entireRHS_iiz,[],1);
+                maxindex1(1,:,z_c)=maxindex1_z;
+
+                % Store
+                V_ford2_jj(level1ii,z_c,d2_c)=shiftdim(Vtempii,1);
+                Policy_ford2_jj(level1ii,z_c,d2_c)=shiftdim(maxindex1_z,1); % aprime
+            end
+
+            % Second level based on monotonicity (maxgap over ALL semiz, as lowmemory=0)
+            maxgap=squeeze(max(maxindex1(1,2:end,:)-maxindex1(1,1:end-1,:),[],3));
+            for ii=1:(vfoptions.level1n-1)
+                curraindex=level1ii(ii)+1:1:level1ii(ii+1)-1;
+                if maxgap(ii)>0
+                    for z_c=1:N_semiz
+                        z_val=semiz_gridvals_J(z_c,:,jj);
+                        loweredge=min(maxindex1(1,ii,z_c),n_a-maxgap(ii)); % maxindex1(ii,z_c), but avoid going off top of grid when we add maxgap(ii) points
+                        % loweredge is 1-by-1
+                        aprimeindexes=loweredge+(0:1:maxgap(ii))';
+                        % aprime possibilities are maxgap(ii)+1-by-1
+                        ReturnMatrix_iiz=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, special_n_semiz, d2_val, reshape(a_grid(aprimeindexes),size(aprimeindexes)), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_val, ReturnFnParamsCell,5);
+                        entireRHS_iiz=ReturnMatrix_iiz+DiscountFactorParamsVec*reshape(EV_d2(aprimeindexes+N_a*(z_c-1)),[(maxgap(ii)+1),1]); % autoexpand level1iidiff(ii) in 2nd-dim
+                        [Vtempii,maxindex]=max(entireRHS_iiz,[],1);
+                        V_ford2_jj(curraindex,z_c,d2_c)=shiftdim(Vtempii,1);
+                        Policy_ford2_jj(curraindex,z_c,d2_c)=shiftdim(maxindex+(loweredge-1),1); % loweredge(given the d and z)
+                    end
+                else
+                    for z_c=1:N_semiz
+                        z_val=semiz_gridvals_J(z_c,:,jj);
+                        loweredge=maxindex1(1,ii,z_c);
+                        % Just use aprime(ii) for everything
+                        ReturnMatrix_iiz=CreateReturnFnMatrix_Disc_DC1(ReturnFn, special_n_d2, special_n_semiz, d2_val, reshape(a_grid(loweredge),[1,1]), a_grid(level1ii(ii)+1:level1ii(ii+1)-1), z_val, ReturnFnParamsCell,5);
+                        entireRHS_iiz=ReturnMatrix_iiz+DiscountFactorParamsVec*EV_d2(loweredge+N_a*(z_c-1)); % autoexpand level1iidiff(ii) in 2nd-dim
+                        V_ford2_jj(curraindex,z_c,d2_c)=shiftdim(entireRHS_iiz,1);
+                        Policy_ford2_jj(curraindex,z_c,d2_c)=loweredge;
+                    end
+                end
+            end
+            if nargout>2
+                aprimeReferencePolicyNew(d2_c,:,:,jj)=reshape(Policy_ford2_jj(:,:,d2_c),[1,N_a,N_semiz]); % seed reference, see top
+            end
         end
     end
     % Now we just max over d2, and keep the policy that corresponded to that (including modify the policy to include the d2 decision)

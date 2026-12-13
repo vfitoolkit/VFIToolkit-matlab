@@ -591,7 +591,9 @@ end
 % z, e and the grid interpolation layer, on
 % both layouts (transpathoptions.fastOLG=0 and 1), by shooting (GEnewprice=3, which ratchets
 % nlocalsearch) and by Anderson (GEnewprice=2, through AndersonAccelerationTPath). divideandconquer and
-% lowmemory are honoured on the full (seed) sweeps and ignored on the restricted ones. Everything else is
+% lowmemory are honoured on the full (seed) sweeps, in every model local search covers and on both layouts
+% (including the slowOLG full sweeps of transpathoptions.fastOLG=2), and ignored on the restricted ones
+% (the dispatchers zero them). Everything else is
 % REFUSED rather than ignored, because the substeps that would be reached do not know about local search
 % and would run every iteration unrestricted -- or, worse, restricted against a reference that is never
 % refreshed and never certified.
@@ -634,10 +636,6 @@ elseif vfoptions.localsearch==1
         if length(n_a)>2
             error('vfoptions.localsearch=1 with an experience asset is only implemented for one standard endogenous state (a1)')
         end
-        % The local search and seed raws of the experience asset have no lowmemory branch
-        if vfoptions.lowmemory>0
-            error('vfoptions.localsearch=1 with an experience asset does not support vfoptions.lowmemory>0')
-        end
     end
     % The quasi-hyperbolic branch of Step1 calls its own single steps directly, bypassing the dispatcher, so
     % without this the option would be silently ignored
@@ -651,14 +649,6 @@ elseif vfoptions.localsearch==1
     end
     if ~isscalar(n_a) && prod(vfoptions.n_semiz)>0
         error('vfoptions.localsearch=1 with two endogenous states and a semi-exogenous state is not implemented (transition paths with semi-exogenous states only allow one endogenous state)')
-    end
-    % The seed sweeps of two endogenous states have no lowmemory branch (in either layout), nor do the slowOLG ones
-    % with a semi-exogenous state, which transpathoptions.fastOLG=2 uses for its full sweeps
-    if vfoptions.lowmemory>0 && ~isscalar(n_a) && vfoptions.experienceasset==0 && vfoptions.experienceassetz==0
-        error('vfoptions.localsearch=1 with two endogenous states does not support vfoptions.lowmemory>0')
-    end
-    if vfoptions.lowmemory>0 && prod(vfoptions.n_semiz)>0 && transpathoptions.fullsweepslowOLG==1
-        error('vfoptions.localsearch=1 with a semi-exogenous state and transpathoptions.fastOLG=2 does not support vfoptions.lowmemory>0 (use transpathoptions.fastOLG=1)')
     end
     % The window slides at the grid ends to stay 2*nlocalsearch+1 points wide
     if n_a(1)<2*vfoptions.nlocalsearch+1

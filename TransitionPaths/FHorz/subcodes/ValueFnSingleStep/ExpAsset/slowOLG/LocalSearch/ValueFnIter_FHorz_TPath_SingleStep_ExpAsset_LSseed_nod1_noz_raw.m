@@ -3,8 +3,8 @@ function [V,Policy,aprimeReferencePolicyNew]=ValueFnIter_FHorz_TPath_SingleStep_
 % ValueFnIter_FHorz_TPath_SingleStep_ExpAsset_nod1_noz_raw, and in addition, as the third output, the a1prime argmax
 % PER d=d2, [N_d,N_a,N_j] (N_d=N_d2), which is what the local search sweeps centre their windows on.
 % V and Policy are those of the unrestricted raw.
-% lowmemory is not read here (the seed raws have no lowmemory branch; the top level refuses localsearch with an
-% experience asset and lowmemory>0).
+% lowmemory is not read here: with no z and no e there is nothing to loop over, and the unrestricted no-shock raw
+% ignores it too, so every lowmemory level gives the lowmemory=0 sweep.
 
 N_d2=prod(n_d2);
 N_d=N_d2; % no d1

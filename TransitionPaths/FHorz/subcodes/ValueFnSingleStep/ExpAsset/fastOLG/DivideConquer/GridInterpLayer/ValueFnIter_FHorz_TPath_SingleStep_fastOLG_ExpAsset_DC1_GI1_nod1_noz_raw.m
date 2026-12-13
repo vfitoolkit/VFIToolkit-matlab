@@ -107,7 +107,7 @@ DiscountedEV=DiscountFactorParamsVec.*reshape(EV,[N_d2,N_a1,1,N_a2,N_j]);
 % Interpolate EV over aprime_grid
 DiscountedEVinterp=permute(interp1(a1_gridvals,permute(DiscountedEV,[2,1,3,4,5]),a1prime_grid),[2,1,3,4,5]);   % [N_d2,N_a1prime,1,N_a2,N_j]
 
-if vfoptions.lowmemory==0
+if vfoptions.lowmemory>=0 % no exogenous shocks, so lowmemory has nothing to loop over and is ignored (any value runs this)
     % n-Monotonicity
     ReturnMatrix_ii=CreateReturnFnMatrix_fastOLG_ExpAsset_Disc_noz(ReturnFn, 0, n_d2, n_a1, vfoptions.level1n,n_a2,N_j, d2_gridvals, a1_gridvals, a1_gridvals(level1ii), a2_grid, ReturnFnParamsAgeMatrix,1,0); % Level=1, Refine=0
 

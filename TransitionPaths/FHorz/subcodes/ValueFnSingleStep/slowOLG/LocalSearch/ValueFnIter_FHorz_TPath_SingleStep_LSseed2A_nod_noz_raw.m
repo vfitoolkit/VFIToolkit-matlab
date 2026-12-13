@@ -19,11 +19,8 @@ N_a2=prod(n_a2);
 a1_grid=a_grid(1:N_a1);
 a2_grid=a_grid(N_a1+1:end);
 
-% No lowmemory branch. On the slowOLG layout TransitionPath_Case1_FHorz refuses lowmemory>0 outright,
-% and this raw is reachable only from a TransitionPath_Case1_FHorz solve.
-if vfoptions.lowmemory>0
-    error('vfoptions.lowmemory>0 not supported for ValueFnIter_FHorz_TPath_SingleStep_LSseed2A_nod_noz_raw')
-end
+% No lowmemory branch: with no z and no e there is nothing to loop over, and the unrestricted nod_noz raw
+% has none either, so lowmemory is simply ignored here (as it is there).
 
 Policy=zeros(N_a,N_j,'gpuArray');
 aprimeReferencePolicyNew=zeros(N_a2,N_a,N_j,'gpuArray');
