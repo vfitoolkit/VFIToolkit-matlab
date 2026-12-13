@@ -63,11 +63,33 @@ if transpathoptions.usefinaleqm==1
 end
 nconstraintcuts=0; % how many (period,price) elements the constraints cut back on the most recent update
 nconstraintiters=0; % how many updates the constraints cut back at all
+%% Local search, vfoptions.localsearch=1 (PTypeStructure.uselocalsearch, the same for every ptype)
+% The scheme is TransitionPath_FHorz_shooting's, see there for the reasoning. Iteration 1 is a FULL sweep of every ptype
+% that also seeds each ptype's reference; later iterations restrict aprime to a window around the previous iteration's
+% answer at the same (j,t), ptype by ptype; when those converge, ONE full sweep of every ptype re-evaluates the SAME price
+% path, and only that can end the solve. If it moves us, its answer reseeds every reference and local search resumes.
+% Each ptype has its OWN window: it starts at that ptype's nlocalsearch, resets to it on entering local search (after
+% iteration 1 and after every verification sweep), and then ratchets on that ptype's own edge count -- up by its
+% nlocalsearchup whenever its answer sat on a window edge anywhere, down by its nlocalsearchdown otherwise, floor 1, cap
+% where the window is its whole grid. (One shared window would be set by whichever ptype is hardest.)
+aprimeReferencePaths=struct();
+lsstate=struct();
+if PTypeStructure.uselocalsearch==1
+    for ii=1:PTypeStructure.N_i
+        aprimeReferencePaths.(PTypeStructure.Names_i{ii})=[]; % Step1 allocates and fills it on that first sweep
+    end
+    lsstate.localsearch=0; % iteration 1 is a full sweep
+    lsstate.localsearchseed=1;
+    lsstate.nlocalsearch=PTypeStructure.nlocalsearch;
+    nverify=0;
+    lsmovemax=zeros(1,PTypeStructure.N_i); lsnedge=zeros(1,PTypeStructure.N_i); lsntotal=zeros(1,PTypeStructure.N_i); lsnedgedstar=zeros(1,PTypeStructure.N_i); lsntotaldstar=zeros(1,PTypeStructure.N_i);
+    lsnmin=Inf(1,PTypeStructure.N_i); lsnmax=zeros(1,PTypeStructure.N_i); lsnup=zeros(1,PTypeStructure.N_i); lsndown=zeros(1,PTypeStructure.N_i); lsnpinned=zeros(1,PTypeStructure.N_i);
+end
 converged=0;
 while itercounter<=transpathoptions.maxiter % convergence is tested further down, at the point where the distances are known, so that the loop stops on the path it just evaluated
 
     %% One iteration of the path: each ptype, value fn backwards and agent dist forwards, then the general eqm conditions on the pooled aggregates
-    [GEcondnPath,AggVarsPooledPath]=TransitionPath_FHorz_PType_singlepathiter(PricePathOld, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure);
+    [GEcondnPath,AggVarsPooledPath,~,aprimeReferencePaths,lsdiag]=TransitionPath_FHorz_PType_singlepathiter(PricePathOld, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure, aprimeReferencePaths, lsstate);
 
     %% Now update prices, give verbose feedback, and check for convergence
     % Every general eqm condition, for every period, is now known, so the update can use them together
@@ -134,9 +156,59 @@ while itercounter<=transpathoptions.maxiter % convergence is tested further down
     % so that what gets returned is the path whose general eqm conditions were actually evaluated.
     % Testing it at the top of the loop instead would leave the loop having applied one more update
     % than it checked, and so return a path one step past the GEcondnPath returned alongside it.
+    % The ratchet on each ptype's nlocalsearch, driven by the edge count of that ptype's restricted sweep just done
+    if PTypeStructure.uselocalsearch==1
+        for ii=1:PTypeStructure.N_i
+            lsdiag_ii=lsdiag.(PTypeStructure.Names_i{ii});
+            if ~isempty(lsdiag_ii)
+                lsmovemax(ii)=max(lsmovemax(ii),lsdiag_ii.movemax);
+                lsnedge(ii)=lsnedge(ii)+lsdiag_ii.nedge;
+                lsntotal(ii)=lsntotal(ii)+lsdiag_ii.ntotal;
+                lsnedgedstar(ii)=lsnedgedstar(ii)+lsdiag_ii.nedgedstar;
+                lsntotaldstar(ii)=lsntotaldstar(ii)+lsdiag_ii.ntotaldstar;
+                lsnmin(ii)=min(lsnmin(ii),lsstate.nlocalsearch(ii));
+                lsnmax(ii)=max(lsnmax(ii),lsstate.nlocalsearch(ii));
+                if lsdiag_ii.nedge>0
+                    lsstate.nlocalsearch(ii)=min(lsstate.nlocalsearch(ii)+PTypeStructure.nlocalsearchup(ii),PTypeStructure.nlocalsearchcap(ii));
+                    lsnup(ii)=lsnup(ii)+1;
+                else
+                    lsstate.nlocalsearch(ii)=max(lsstate.nlocalsearch(ii)-PTypeStructure.nlocalsearchdown(ii),1);
+                    lsndown(ii)=lsndown(ii)+1;
+                end
+                if lsstate.nlocalsearch(ii)>=PTypeStructure.nlocalsearchcap(ii)
+                    lsnpinned(ii)=lsnpinned(ii)+1;
+                end
+            end
+        end
+    end
+
     if PricePathDist<=transpathoptions.toleranceGEprices && GEcondnPathDist<=transpathoptions.toleranceGEcondns
-        converged=1;
-        break
+        if PTypeStructure.uselocalsearch==0
+            converged=1;
+            break
+        elseif lsstate.localsearch==0
+            converged=1;
+            break % converged under a full sweep, so the answer is certified
+        else
+            % Converged under local search. Re-evaluate THIS SAME path with a full sweep of every ptype: the
+            % prices are deliberately NOT updated, or the check would be of a different path.
+            lsstate.localsearch=0;
+            lsstate.localsearchseed=1; % the verification sweep reseeds every ptype's reference
+            nverify=nverify+1;
+            if transpathoptions.verbose==1
+                fprintf('Local search converged at iteration %i, checking it with a standard sweep \n',itercounter)
+            end
+            itercounter=itercounter+1;
+            continue
+        end
+    end
+
+    if PTypeStructure.uselocalsearch==1
+        if lsstate.localsearch==0
+            lsstate.localsearch=1; % every ptype has a reference now, so the restricted search can start
+            lsstate.localsearchseed=0;
+            lsstate.nlocalsearch=PTypeStructure.nlocalsearch; % each ptype's input value is its window immediately after every full sweep
+        end
     end
 
     % Update PricePathOld
@@ -180,6 +252,25 @@ if transpathoptions.useconstraints==1
     fprintf('Constraints on the prices: cut back %i of the %i updates \n',nconstraintiters,itercounter-1)
     if nconstraintcuts>0
         warning('The constraints on the prices cut back the last update (%i elements), so the price path may be pressing against a bound',nconstraintcuts)
+    end
+end
+
+%% Local search report
+% As in TransitionPath_FHorz_shooting (printed whenever local search was used, not only when verbose is on), with the
+% window lines for each ptype, as each has its own window.
+if PTypeStructure.uselocalsearch==1
+    fprintf('Local search: %i iterations, of which %i standard verification sweep(s) \n',itercounter,nverify)
+    for ii=1:PTypeStructure.N_i
+        if lsnup(ii)+lsndown(ii)>0
+            fprintf('Local search, permanent type %s: nlocalsearch started at %i, ranged %i to %i, ended at %i, with %i ratchet(s) up and %i down \n',PTypeStructure.Names_i{ii},PTypeStructure.nlocalsearch(ii),lsnmin(ii),lsnmax(ii),lsstate.nlocalsearch(ii),lsnup(ii),lsndown(ii))
+            fprintf('Local search, permanent type %s: the answer sat on a window edge, excluding the grid ends, at %.2f%% of state-age-periods; the largest move from a reference was %i grid points, which the window bounds \n',PTypeStructure.Names_i{ii},100*lsnedge(ii)/max(lsntotal(ii),1),lsmovemax(ii))
+            if lsntotaldstar(ii)>0
+                fprintf('Local search, permanent type %s: that edge rate is over every d; at the CHOSEN d only it is %.2f%% of state-age-periods \n',PTypeStructure.Names_i{ii},100*lsnedgedstar(ii)/max(lsntotaldstar(ii),1))
+            end
+        end
+        if lsnpinned(ii)>0
+            fprintf('Local search, permanent type %s: WARNING nlocalsearch reached its cap of %i on %i iteration(s). At the cap the window covers the whole grid AND pays the index overhead, so local search is strictly worse than not using it on this model. \n',PTypeStructure.Names_i{ii},PTypeStructure.nlocalsearchcap(ii),lsnpinned(ii))
+        end
     end
 end
 

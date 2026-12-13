@@ -1,4 +1,4 @@
-function [GEcondnPath,AggVarsPooledPath,AggVarsFullPath]=TransitionPath_FHorz_PType_singlepathiter(PricePathOld, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure)
+function [GEcondnPath,AggVarsPooledPath,AggVarsFullPath,aprimeReferencePaths,lsdiag]=TransitionPath_FHorz_PType_singlepathiter(PricePathOld, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure, aprimeReferencePaths, lsstate)
 % One iteration of the transition path with permanent types, at a given price path: each ptype is
 % solved (value fn backwards, agent dist forwards, aggregate variables) by TransitionPath_FHorz_singlepathiter,
 % exactly as a model without permanent types, then the aggregate variables are pooled across ptypes
@@ -21,6 +21,14 @@ function [GEcondnPath,AggVarsPooledPath,AggVarsFullPath]=TransitionPath_FHorz_PT
 % ParamPath (PTypeStructure.(iistr).ParamPath, ParamPathNames, ParamPathSizeVec). ParamPath,
 % ParamPathNames and ParamPathSizeVec here are only the parameters common to all ptypes, which is what the
 % general eqm conditions that do not depend on ptype see.
+%
+% Local search (PTypeStructure.uselocalsearch=1, vfoptions.localsearch, the same for every ptype): each ptype has its own
+% reference policy, carried across GE iterations by the PType solvers in aprimeReferencePaths (a structure with a field
+% per ptype, [] until a full sweep has built it), and its own window, lsstate.nlocalsearch(ii). lsstate.localsearch=1 is
+% a restricted sweep of every ptype, =0 a full one, which with lsstate.localsearchseed=1 (re)builds every reference. Each
+% ptype's reference comes back in aprimeReferencePaths, and the edge count of its restricted sweep (what drives the
+% ratchet in TransitionPath_Case1_FHorz_PType_shooting) in lsdiag.(ptype name) ([] after a full sweep). Without local
+% search, aprimeReferencePaths and lsstate are not read (pass struct()), and lsdiag comes back with every field [].
 
 N_i=PTypeStructure.N_i;
 Names_i=PTypeStructure.Names_i;
@@ -38,6 +46,7 @@ end
 AggVarsFinalFull=zeros(PTypeStructure.numFnsToEvaluate,N_i,'gpuArray'); % the final eqm's aggregates conditional on ptype (only filled with transpathoptions.finaleqm)
 
 %% Solve each ptype, and keep its aggregate variables
+lsdiag=struct(); % one field per ptype, the edge count of its restricted sweep ([] after a full sweep)
 AggVarsFullPath=zeros(T-1,PTypeStructure.numFnsToEvaluate,N_i,'gpuArray'); % Does not include period T
 for ii=1:N_i
     iistr=Names_i{ii};
@@ -111,17 +120,28 @@ for ii=1:N_i
         end
     end
 
+    % Local search: this ptype's sweep (restricted or full, seeding or not), its window and its reference
+    vfoptions_ii=PTypeStructure.(iistr).vfoptions;
+    if PTypeStructure.uselocalsearch==1
+        vfoptions_ii.localsearch=lsstate.localsearch;
+        vfoptions_ii.localsearchseed=lsstate.localsearchseed;
+        vfoptions_ii.nlocalsearch=lsstate.nlocalsearch(ii);
+        aprimeReferencePath_ii=aprimeReferencePaths.(iistr);
+    else
+        aprimeReferencePath_ii=[];
+    end
+
     % No general eqm conditions (empty GeneralEqmEqnsCell), and no _tminus1 of the aggregate variables:
     % both need the aggregates of every ptype, so are done below. Likewise CustomModelStats, so with it each
     % ptype keeps its V, Policy and AgentDist of each period (CustomModelStatsStore_ii), and it is called below.
-    [~,AggVarsPath_ii,~,~,~,~,CustomModelStatsStore_ii]=TransitionPath_FHorz_singlepathiter(PricePathOld_ii, PricePathNames, PricePathSizeVec_ii, PTypeStructure.(iistr).ParamPath, PTypeStructure.(iistr).ParamPathNames, PTypeStructure.(iistr).ParamPathSizeVec, T, V_final_ii, PTypeStructure.(iistr).AgentDist_initial, PTypeStructure.(iistr).jequalOneDist, ...
+    [~,AggVarsPath_ii,~,~,aprimeReferencePath_ii,lsdiag_ii,CustomModelStatsStore_ii]=TransitionPath_FHorz_singlepathiter(PricePathOld_ii, PricePathNames, PricePathSizeVec_ii, PTypeStructure.(iistr).ParamPath, PTypeStructure.(iistr).ParamPathNames, PTypeStructure.(iistr).ParamPathSizeVec, T, V_final_ii, PTypeStructure.(iistr).AgentDist_initial, PTypeStructure.(iistr).jequalOneDist, ...
         PTypeStructure.(iistr).n_d,PTypeStructure.(iistr).n_a,PTypeStructure.(iistr).n_z,PTypeStructure.(iistr).n_e,PTypeStructure.(iistr).N_j, PTypeStructure.(iistr).N_d,PTypeStructure.(iistr).N_a,PTypeStructure.(iistr).N_semiz,PTypeStructure.(iistr).N_z,PTypeStructure.(iistr).N_e, ...
         PTypeStructure.(iistr).l_d,PTypeStructure.(iistr).l_aprime,PTypeStructure.(iistr).l_a,PTypeStructure.(iistr).l_semiz,PTypeStructure.(iistr).l_z,PTypeStructure.(iistr).l_e, ...
         PTypeStructure.(iistr).d_gridvals, PTypeStructure.(iistr).aprime_gridvals,PTypeStructure.(iistr).a_gridvals,PTypeStructure.(iistr).a_grid,PTypeStructure.(iistr).semiz_gridvals_J,PTypeStructure.(iistr).z_gridvals_J,PTypeStructure.(iistr).e_gridvals_J,PTypeStructure.(iistr).semizze_gridvals_J_fastOLG, ...
         PTypeStructure.(iistr).pi_semiz_J, PTypeStructure.(iistr).pi_z_J,PTypeStructure.(iistr).pi_e_J,PTypeStructure.(iistr).pi_e_J_vf,PTypeStructure.(iistr).pi_semiz_J_sim,PTypeStructure.(iistr).pi_z_J_sim,PTypeStructure.(iistr).pi_e_J_sim, ...
         PTypeStructure.(iistr).ReturnFn, PTypeStructure.(iistr).FnsToEvaluateCell, PTypeStructure.(iistr).AggVarNames, PTypeStructure.(iistr).FnsToEvaluateParamNames, {}, struct('Names',{}), PTypeStructure.(iistr).Parameters, PTypeStructure.(iistr).DiscountFactorParamNames, PTypeStructure.(iistr).AgeWeights_T, PTypeStructure.(iistr).ReturnFnParamNames, ...
         use_tminus1price, use_tminus1params, use_tplus1price, 0, 0, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, {}, [], [], ...
-        PTypeStructure.(iistr).vfoptions, PTypeStructure.(iistr).simoptions, PTypeStructure.(iistr).transpathoptions, 1, PTypeStructure.(iistr).PolicyIndexesPath, [], PTypeStructure.(iistr).N_probs, PTypeStructure.(iistr).II1, PTypeStructure.(iistr).II2, PTypeStructure.(iistr).exceptlastj, PTypeStructure.(iistr).exceptfirstj, PTypeStructure.(iistr).justfirstj);
+        vfoptions_ii, PTypeStructure.(iistr).simoptions, PTypeStructure.(iistr).transpathoptions, 1, PTypeStructure.(iistr).PolicyIndexesPath, aprimeReferencePath_ii, PTypeStructure.(iistr).N_probs, PTypeStructure.(iistr).II1, PTypeStructure.(iistr).II2, PTypeStructure.(iistr).exceptlastj, PTypeStructure.(iistr).exceptfirstj, PTypeStructure.(iistr).justfirstj);
 
     % AggVarsPath_ii holds only the FnsToEvaluate relevant to this ptype, in this ptype's order
     for kk=1:PTypeStructure.numFnsToEvaluate
@@ -132,6 +152,12 @@ for ii=1:N_i
     if transpathoptions.useCustomModelStats==1
         CustomModelStatsStore.(iistr)=CustomModelStatsStore_ii;
     end
+    % Local search: this ptype's reference (built by a seed sweep, or the one it was handed) and its edge count
+    if PTypeStructure.uselocalsearch==1
+        aprimeReferencePaths.(iistr)=aprimeReferencePath_ii;
+    end
+    lsdiag.(iistr)=lsdiag_ii;
+    clear aprimeReferencePath_ii
 end
 
 %% Pool the aggregate variables across ptypes

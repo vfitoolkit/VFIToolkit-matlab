@@ -36,7 +36,19 @@ itercounter=1;
 % every ptype, then the general eqm conditions). ShootingMapFn is the ordinary shooting update, which
 % is cheap because it is handed the general eqm conditions rather than recomputing them. DistanceFn is
 % the convergence criterion, and is also what the safeguard judges trial points on.
-GEcondnsFn=@(p) reshape(TransitionPath_FHorz_PType_singlepathiter(reshape(p,T,nPrices), PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure),[],1);
+% A full sweep of every ptype that builds no reference (aprimeReferencePathsNone, lsstateFull): what GEcondnsFn is
+% without local search (where neither is read), and what the graph below solves the path with
+aprimeReferencePathsNone=struct();
+lsstateFull=struct();
+if PTypeStructure.uselocalsearch==1
+    for ii=1:PTypeStructure.N_i
+        aprimeReferencePathsNone.(PTypeStructure.Names_i{ii})=[];
+    end
+    lsstateFull.localsearch=0;
+    lsstateFull.localsearchseed=0;
+    lsstateFull.nlocalsearch=PTypeStructure.nlocalsearch;
+end
+GEcondnsFn=@(p) reshape(TransitionPath_FHorz_PType_singlepathiter(reshape(p,T,nPrices), PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure, aprimeReferencePathsNone, lsstateFull),[],1);
 % transpathoptions.usefinaleqm=1 (internal, set by TransitionPath_Case1_FHorz_PType when transpathoptions.finaleqm is used):
 % the general eqm conditions have a T-th row, those of the final stationary eqm (in the order of
 % transpathoptions.finaleqm.GeneralEqmEqns, one per price), which update the period-T prices; they enter the distance with
@@ -100,7 +112,19 @@ transpathoptions_plot=transpathoptions;
 transpathoptions_plot.GE_by_age=GE_by_age_plot;
 
 %% Solve
-[p,GEcondns,output]=AndersonAcceleration(GEcondnsFn,ShootingMapFn,DistanceFn,reshape(PricePathOld,[],1),transpathoptions.toleranceGEcondns,andersonoptions);
+% WITH LOCAL SEARCH the residual carries state -- each ptype's reference policy, which its restricted value fn search
+% centres its window on -- so it goes to the forked accelerator, exactly as in TransitionPath_FHorz_Anderson. The two
+% closures are the same shim called two ways: the restricted residual Anderson iterates on, and an unrestricted VerifyFn
+% that certifies convergence before it is believed. The references start empty and the shim makes the first sweep
+% unrestricted, which builds them. nlocalsearch is NOT ratcheted here (it is in TransitionPath_Case1_FHorz_PType_shooting):
+% Anderson's history needs the same map at every iteration, and the certification sweep is what guards the answer.
+if PTypeStructure.uselocalsearch==1
+    GEcondnsFnLS=@(p,ref) TransitionPath_FHorz_PType_Anderson_resid(p,ref,1,nPrices, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure);
+    VerifyFnLS=@(p) TransitionPath_FHorz_PType_Anderson_resid(p,[],0,nPrices, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure);
+    [p,GEcondns,output]=AndersonAccelerationTPath(GEcondnsFnLS,ShootingMapFn,DistanceFn,VerifyFnLS,[],reshape(PricePathOld,[],1),transpathoptions.toleranceGEcondns,andersonoptions);
+else
+    [p,GEcondns,output]=AndersonAcceleration(GEcondnsFn,ShootingMapFn,DistanceFn,reshape(PricePathOld,[],1),transpathoptions.toleranceGEcondns,andersonoptions);
+end
 
 PricePathOld=reshape(p,T,nPrices);
 GEcondnPath=reshape(GEcondns,nGErows,nGEcondns); % with transpathoptions.finaleqm, row T is the final eqm's conditions
@@ -118,6 +142,10 @@ if transpathoptions.verbose==1
     fprintf('Ratio of current distance to the convergence tolerance: %.2f (convergence when reaches 1) \n',DistanceFn(GEcondns)/transpathoptions.toleranceGEcondns)
     fprintf('Number of Anderson steps rejected by the safeguard along the way: %i \n',output.nrejectedsteps)
 end
+% Printed whenever local search was used, not only when verbose is on, as in the shooting report
+if isfield(output,'nverify')
+    fprintf('Local search (Anderson): %i iterations, %i unrestricted certification sweep(s), of which %i put the solve back outside tolerance and restarted the history \n',output.iterations,output.nverify,output.nverifyfailed)
+end
 
 %% Create plots of the transition path
 % Unlike the other algorithms these are only drawn once, at the end. The Anderson iteration lives
@@ -126,7 +154,7 @@ end
 if transpathoptions.graphpricepath==1 || transpathoptions.graphaggvarspath==1 || transpathoptions.graphGEcondns==1
     AggVarsPooledPath=zeros(T-1,length(FnNames),'gpuArray'); % only the aggregate variables graph needs these, and getting them means solving the path once more
     if transpathoptions.graphaggvarspath==1
-        [~,AggVarsPooledPath]=TransitionPath_FHorz_PType_singlepathiter(PricePathOld, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure);
+        [~,AggVarsPooledPath]=TransitionPath_FHorz_PType_singlepathiter(PricePathOld, PricePathNames, PricePathSizeVec, PricePathSizeVec_ii, ParamPath, ParamPathNames, ParamPathSizeVec, T, FnNames, GeneralEqmEqnsCell, GeneralEqmEqnParamNames, use_tminus1price, use_tminus1params, use_tplus1price, use_tminus1AggVars, tminus1priceNames, tminus1paramNames, tplus1priceNames, tplus1pricePathkk, tminus1AggVarsNames, transpathoptions, PTypeStructure, aprimeReferencePathsNone, lsstateFull);
     end
     createTPathFeedbackPlots(PricePathNames_plot,FnNames,GEeqnNames_plot,PricePathOld,AggVarsPooledPath,GEcondnPath(1:T-1,:),transpathoptions_plot,PricePathSizeVec);
 end

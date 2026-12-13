@@ -15,6 +15,8 @@ function varargout=TransitionPath_Case1_FHorz_PType(PricePath0, ParamPath, T, V_
 % ptweights. See TransitionPath_FHorz_PType_singlepathiter.
 %
 % transpathoptions.finaleqm solves the final stationary general eqm together with the path (see below, where it is set up).
+% vfoptions.localsearch=1 (the same for every ptype; each ptype has its own reference and its own window) and
+% transpathoptions.fastOLG=2 work as in TransitionPath_Case1_FHorz (see below, where they are set up).
 
 % Remark to self: No real need for T as input, as this is anyway the length of PricePathOld
 
@@ -39,9 +41,17 @@ else
     if ~isfield(transpathoptions,'fastOLG')
         transpathoptions.fastOLG=0; % fastOLG is done as (a,j,z), rather than standard (a,z,j)
     end
-    % fastOLG=2 (fastOLG for the local search sweeps, slowOLG for the full sweeps) needs vfoptions.localsearch
+    % transpathoptions.fastOLG=2: fastOLG for the local search sweeps, slowOLG for the full sweeps, as in
+    % TransitionPath_Case1_FHorz. Everything outside the full value fn sweeps works in the fastOLG layout, so =2 is
+    % turned here into fastOLG=1 plus an internal flag, transpathoptions.fullsweepslowOLG, which every ptype's copy of
+    % transpathoptions inherits and only Step1 reads: it runs the full sweeps (the first of a solve, and every seed or
+    % verification sweep) age by age, on the slowOLG shock arrays each ptype sets up in transpathoptions_ii.fullsweep
+    % (below). It requires vfoptions.localsearch=1, checked for each ptype below (vfoptions can differ by ptype).
     if transpathoptions.fastOLG==2
-        error('transpathoptions.fastOLG=2 (fastOLG for the local search sweeps, slowOLG for the full sweeps) requires vfoptions.localsearch, which is not yet implemented on a transition path with permanent types; use transpathoptions.fastOLG=0 or 1')
+        transpathoptions.fastOLG=1;
+        transpathoptions.fullsweepslowOLG=1;
+    else
+        transpathoptions.fullsweepslowOLG=0;
     end
     if isfield(transpathoptions,'tolerance')
         error('Old transpathoptions.tolerance, has now been renamed and you should use transpathoptions.toleranceGEcondns instead')
@@ -808,13 +818,6 @@ for ii=1:PTypeStructure.N_i
             error('vfoptions.residualasset is not yet implemented on a transition path (email me if you want this)')
         end
     end
-    % Local search needs a reference carried across GE iterations and a verification sweep, which only
-    % TransitionPath_FHorz_shooting has; the PType solvers would reach Step1 restricted with no reference
-    if isfield(vfoptions_ii,'localsearch')
-        if vfoptions_ii.localsearch~=0
-            error('vfoptions.localsearch is not yet implemented on a transition path with permanent types (email me if you want this)')
-        end
-    end
     if prod(vfoptions_ii.n_semiz)>0 && (vfoptions_ii.experienceasset>=1 || vfoptions_ii.experienceassetz>=1)
         error('experienceasset (or experienceassetz) together with a semi-exogenous state is not yet implemented on a transition path (email me if you want this)')
     end
@@ -850,6 +853,71 @@ for ii=1:PTypeStructure.N_i
     if (vfoptions_ii.divideandconquer==1 || vfoptions_ii.gridinterplayer==1) && length(n_a_ii)>2 && (vfoptions_ii.experienceasset>=1 || vfoptions_ii.experienceassetz>=1)
         error('On a transition path, vfoptions.divideandconquer=1 and vfoptions.gridinterplayer=1 with an experience asset only allow one standard endogenous state (you have length(n_a)>2, the last being the experience asset)')
     end
+    %% Local search, vfoptions.localsearch
+    % As in TransitionPath_Case1_FHorz (see there), checked for each ptype on its own grid. The reference policy of each
+    % ptype is carried across GE iterations by the PType solvers (TransitionPath_Case1_FHorz_PType_shooting, which also
+    % ratchets each ptype's nlocalsearch on that ptype's own edge count, and TransitionPath_FHorz_PType_Anderson), and
+    % TransitionPath_FHorz_PType_singlepathiter hands each ptype its own. vfoptions.localsearch must be the same for every
+    % ptype (the restricted and verification sweeps are of the whole path, so of every ptype at once); nlocalsearch,
+    % nlocalsearchup and nlocalsearchdown can differ by ptype.
+    if ~isfield(vfoptions_ii,'localsearch')
+        vfoptions_ii.localsearch=0;
+    end
+    % ONLY 0 AND 1 ARE MEANINGFUL HERE (a 2 is ValueFnOnTransPath's "force it" value)
+    if vfoptions_ii.localsearch~=0 && vfoptions_ii.localsearch~=1
+        error('vfoptions.localsearch must be 0 or 1 here; the value 2 is only meaningful to ValueFnOnTransPath_Case1_FHorz, which uses it to force a restricted search it would otherwise ignore')
+    elseif vfoptions_ii.localsearch==1
+        if ~isfield(vfoptions_ii,'nlocalsearch')
+            error('When using vfoptions.localsearch=1 you must set vfoptions.nlocalsearch')
+        end
+        if vfoptions_ii.nlocalsearch<1
+            error('vfoptions.nlocalsearch must be at least 1')
+        end
+        % nlocalsearch is the STARTING window; TransitionPath_Case1_FHorz_PType_shooting ratchets it, ptype by ptype
+        if ~isfield(vfoptions_ii,'nlocalsearchup')
+            vfoptions_ii.nlocalsearchup=2;
+        end
+        if ~isfield(vfoptions_ii,'nlocalsearchdown')
+            vfoptions_ii.nlocalsearchdown=1;
+        end
+        if vfoptions_ii.nlocalsearchup<1 || vfoptions_ii.nlocalsearchdown<1
+            error('vfoptions.nlocalsearchup and vfoptions.nlocalsearchdown must both be at least 1')
+        end
+        % (GEnewprice is 2 or 3 with permanent types, and exoticpreferences are refused above, so neither needs checking)
+        % Experience asset: n_a is then [n_a1,n_a2], so the checks on two endogenous states below must not see it
+        if vfoptions_ii.experienceasset>=1 || vfoptions_ii.experienceassetz>=1
+            if length(n_a_ii)>2
+                error('vfoptions.localsearch=1 with an experience asset is only implemented for one standard endogenous state (a1) (permanent type %s)',iistr)
+            end
+        end
+        if length(n_a_ii)>2
+            error('vfoptions.localsearch=1 is only implemented for one or two endogenous states (permanent type %s)',iistr)
+        end
+        if ~isscalar(n_a_ii) && prod(vfoptions_ii.n_semiz)>0
+            error('vfoptions.localsearch=1 with two endogenous states and a semi-exogenous state is not implemented (transition paths with semi-exogenous states only allow one endogenous state) (permanent type %s)',iistr)
+        end
+        % The window slides at the grid ends to stay 2*nlocalsearch+1 points wide
+        if n_a_ii(1)<2*vfoptions_ii.nlocalsearch+1
+            error('vfoptions.nlocalsearch is too large for the grid of permanent type %s: need n_a>=2*nlocalsearch+1',iistr)
+        end
+        % The reference path is stored as uint16, see TransitionPath_FHorz_substeps_Step1_ValueFnIter
+        if n_a_ii(1)>65535
+            error('vfoptions.localsearch=1 stores the reference policy as uint16, so needs n_a<=65535 (permanent type %s)',iistr)
+        end
+        if transpathoptions.usefinaleqm==1
+            error('transpathoptions.finaleqm is not yet implemented with vfoptions.localsearch=1 (email me if you want this)')
+        end
+    end
+    if ii==1
+        uselocalsearch=vfoptions_ii.localsearch;
+    elseif vfoptions_ii.localsearch~=uselocalsearch
+        error('vfoptions.localsearch must be the same for every permanent type (it is %i for %s, but %i for %s)',uselocalsearch,PTypeStructure.Names_i{1},vfoptions_ii.localsearch,iistr)
+    end
+    % transpathoptions.fastOLG=2 (turned into fastOLG=1 plus fullsweepslowOLG=1 above)
+    if transpathoptions.fullsweepslowOLG==1 && vfoptions_ii.localsearch~=1
+        error('transpathoptions.fastOLG=2 means fastOLG for the local search sweeps and slowOLG for the full sweeps, so it requires vfoptions.localsearch=1 (without local search use transpathoptions.fastOLG=0 or 1)')
+    end
+
     % Exogenous shocks: z (and e, in vfoptions and simoptions)
     [n_z_ii,z_grid_ii,pi_z_ii,vfoptions_ii]=PType_setup_ExogShocks(ii,iistr,N_i,n_z,z_grid,pi_z,vfoptions_ii,3);
     [~,~,~,simoptions_ii]=PType_setup_ExogShocks(ii,iistr,N_i,n_z,z_grid,pi_z,simoptions_ii,3);
@@ -937,7 +1005,29 @@ for ii=1:PTypeStructure.N_i
     end
 
     %% Set up exogenous shock processes
+    if transpathoptions_ii.fullsweepslowOLG==1
+        % transpathoptions.fastOLG=2: the full sweeps are solved age by age (see Step1), so they need this ptype's shocks
+        % in the slowOLG layout too. Set up below on copies, so nothing of the fastOLG setup is overwritten. The copies
+        % are taken BEFORE the fastOLG setup, as ExogShockSetup_FHorz_TPath removes n_e from the options it returns
+        % (copied after it, the slowOLG setup would see no e) (as in TransitionPath_Case1_FHorz)
+        transpathoptionsslowOLG_ii=transpathoptions_ii;
+        transpathoptionsslowOLG_ii.fastOLG=0;
+        simoptionsslowOLG_ii=simoptions_ii;
+        simoptionsslowOLG_ii.fastOLG=0;
+    end
     [z_gridvals_J_ii, pi_z_J_ii, pi_z_J_sim_ii, e_gridvals_J_ii, pi_e_J_ii, pi_e_J_sim_ii, ze_gridvals_J_fastOLG_ii, transpathoptions_ii, simoptions_ii]=ExogShockSetup_FHorz_TPath(n_z_ii,z_grid_ii,pi_z_ii,N_a_ii,N_j_ii,T,Parameters_ii,PricePathNames,ParamPath_ii,ParamPathNames_ii,ParamPathSizeVec_ii,transpathoptions_ii,simoptions_ii,4);
+    if transpathoptions_ii.fullsweepslowOLG==1
+        [transpathoptions_ii.fullsweep.z_gridvals_J, transpathoptions_ii.fullsweep.pi_z_J, ~, transpathoptions_ii.fullsweep.e_gridvals_J, transpathoptions_ii.fullsweep.pi_e_J, ~, ~, transpathoptionsslowOLG_ii]=ExogShockSetup_FHorz_TPath(n_z_ii,z_grid_ii,pi_z_ii,N_a_ii,N_j_ii,T,Parameters_ii,PricePathNames,ParamPath_ii,ParamPathNames_ii,ParamPathSizeVec_ii,transpathoptionsslowOLG_ii,simoptionsslowOLG_ii,3);
+        if transpathoptions_ii.zpathtrivial==0
+            transpathoptions_ii.fullsweep.z_gridvals_J_T=transpathoptionsslowOLG_ii.z_gridvals_J_T;
+            transpathoptions_ii.fullsweep.pi_z_J_T=transpathoptionsslowOLG_ii.pi_z_J_T;
+        end
+        if transpathoptions_ii.epathtrivial==0
+            transpathoptions_ii.fullsweep.e_gridvals_J_T=transpathoptionsslowOLG_ii.e_gridvals_J_T;
+            transpathoptions_ii.fullsweep.pi_e_J_T=transpathoptionsslowOLG_ii.pi_e_J_T;
+        end
+        clear transpathoptionsslowOLG_ii simoptionsslowOLG_ii
+    end
     if transpathoptions_ii.useCustomModelStats==1 && transpathoptions_ii.CustomModelStats_usergrids==0
         % z_gridvals_J [N_z,l_z,N_j] and pi_z_J [N_z,N_z,N_j-1] of this ptype for CustomModelStats, and their paths [...,T] when z varies over the path
         [transpathoptions_ii.CustomModelStatsInputs.z_gridvals_J, transpathoptions_ii.CustomModelStatsInputs.pi_z_J, ~, ~, ~, ~, ~, transpathoptionsCMS_ii]=ExogShockSetup_FHorz_TPath(n_z_ii,z_grid_ii,pi_z_ii,N_a_ii,N_j_ii,T,Parameters_ii,PricePathNames,ParamPath_ii,ParamPathNames_ii,ParamPathSizeVec_ii,transpathoptionsCMS_ii,simoptionsCMS_ii,3);
@@ -955,7 +1045,24 @@ for ii=1:PTypeStructure.N_i
     % composite exogenous state bothz=(semiz,z) [semiz indexes fastest, e kept separate] in the value function, and
     % bothze=(semiz,z,e) in the agent distribution. Setup is stashed in vfoptions/simoptions; the Step1/Step2/Step3tt/Step4tt
     % substeps dispatch to their SemiExo variants when prod(simoptions.n_semiz)>0.
+    vfoptionspresemiz_ii=vfoptions_ii; % for the fastOLG=2 slowOLG copy below, which must see the options as this call does
     [semiz_gridvals_J_ii, pi_semiz_J_ii, pi_semiz_J_sim_ii, transpathoptions_ii, vfoptions_ii, simoptions_ii]=SemiExogShockSetup_FHorz_TPath(n_d_ii,N_j_ii,d_grid_ii,Parameters_ii,PricePathNames,ParamPath_ii,ParamPathNames_ii,ParamPathSizeVec_ii,T,transpathoptions_ii,vfoptions_ii,simoptions_ii,4);
+    if transpathoptions_ii.fullsweepslowOLG==1 && prod(vfoptions_ii.n_semiz)>0
+        % transpathoptions.fastOLG=2: the full sweeps are solved age by age by the slowOLG semi-exogenous dispatchers
+        % (see Step1_ValueFnIter_SemiExo), so they need this ptype's semiz in the slowOLG layout too, as z and e above.
+        % Set up on copies, so nothing of the fastOLG setup is overwritten (as in TransitionPath_Case1_FHorz).
+        transpathoptionsslowOLG_ii=transpathoptions_ii;
+        transpathoptionsslowOLG_ii.fastOLG=0;
+        simoptionsslowOLG_ii=simoptions_ii;
+        simoptionsslowOLG_ii.fastOLG=0;
+        [transpathoptions_ii.fullsweep.semiz_gridvals_J, transpathoptions_ii.fullsweep.pi_semiz_J, ~, transpathoptionsslowOLG_ii]=SemiExogShockSetup_FHorz_TPath(n_d_ii,N_j_ii,d_grid_ii,Parameters_ii,PricePathNames,ParamPath_ii,ParamPathNames_ii,ParamPathSizeVec_ii,T,transpathoptionsslowOLG_ii,vfoptionspresemiz_ii,simoptionsslowOLG_ii,3);
+        if transpathoptions_ii.semizpathtrivial==0
+            transpathoptions_ii.fullsweep.semiz_gridvals_J_T=transpathoptionsslowOLG_ii.semiz_gridvals_J_T;
+            transpathoptions_ii.fullsweep.pi_semiz_J_T=transpathoptionsslowOLG_ii.pi_semiz_J_T;
+        end
+        clear transpathoptionsslowOLG_ii simoptionsslowOLG_ii
+    end
+    clear vfoptionspresemiz_ii
     N_semiz_ii=prod(vfoptions_ii.n_semiz);
     if N_semiz_ii>0
         % Composite sizes used by the semiz reshape branches below
@@ -1507,6 +1614,22 @@ for ii=1:PTypeStructure.N_i
     PTypeStructure.(iistr).ParamPath=ParamPath_ii;
     PTypeStructure.(iistr).ParamPathNames=ParamPathNames_ii;
     PTypeStructure.(iistr).ParamPathSizeVec=ParamPathSizeVec_ii;
+end
+% Local search (vfoptions.localsearch, the same for every ptype, checked above): each ptype's starting window, its ratchet
+% steps and its cap (where the window is the whole grid of its first endogenous state), read by the PType solvers
+PTypeStructure.uselocalsearch=uselocalsearch;
+if uselocalsearch==1
+    PTypeStructure.nlocalsearch=zeros(1,N_i);
+    PTypeStructure.nlocalsearchup=zeros(1,N_i);
+    PTypeStructure.nlocalsearchdown=zeros(1,N_i);
+    PTypeStructure.nlocalsearchcap=zeros(1,N_i);
+    for ii=1:N_i
+        iistr=PTypeStructure.Names_i{ii};
+        PTypeStructure.nlocalsearch(ii)=PTypeStructure.(iistr).vfoptions.nlocalsearch;
+        PTypeStructure.nlocalsearchup(ii)=PTypeStructure.(iistr).vfoptions.nlocalsearchup;
+        PTypeStructure.nlocalsearchdown(ii)=PTypeStructure.(iistr).vfoptions.nlocalsearchdown;
+        PTypeStructure.nlocalsearchcap(ii)=floor((PTypeStructure.(iistr).n_a(1)-1)/2);
+    end
 end
 
 %% If using intermediateEqns, switch from structure to cell setup
