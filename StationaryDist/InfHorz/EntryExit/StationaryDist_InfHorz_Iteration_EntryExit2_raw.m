@@ -90,7 +90,7 @@ while currdist>simoptions.tolerance && (100*counter)<simoptions.maxit
         if rem(counter,50)==0
             % full() because the distribution is held sparse here, so currdist is a sparse scalar and
             % fprintf refuses sparse inputs. This print had never been exercised on the entry-exit path.
-            fprintf('StationaryDist_Case1: after %i iterations the current distance is %8.4f (tolerance=%8.4f) \n', 100*counter, gather(full(currdist)), simoptions.tolerance)
+            fprintf('StationaryDist_InfHorz: after %i iterations the current distance is %8.4f (tolerance=%8.4f) \n', 100*counter, gather(full(currdist)), simoptions.tolerance)
         end
     end
 end
