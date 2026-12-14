@@ -30,16 +30,13 @@ l_z=length(n_z);
 
 % Make sure that the inputs specifically required for mix of endogenous exit and exogenous exit have been included.
 if ~isfield(vfoptions,'exitprobabilities')
-    fprintf('ERROR: vfoptions.endogenousexit=2 requires that you specify vfoptions.exitprobabilities \n');
-    return
+    error('vfoptions.endogenousexit=2 requires that you specify vfoptions.exitprobabilities')
 end
 if ~isfield(vfoptions,'endogenousexitcontinuationcost')
-    fprintf('ERROR: vfoptions.endogenousexit=2 requires that you specify vfoptions.endogenousexitcontinuationcost \n');
-    return
+    error('vfoptions.endogenousexit=2 requires that you specify vfoptions.endogenousexitcontinuationcost')
 end
 if ~isfield(vfoptions,'ReturnToExitFn')
-    fprintf('ERROR: vfoptions.endogenousexit=2 requires that you specify vfoptions.ReturnToExitFn \n');
-    return
+    error('vfoptions.endogenousexit=2 requires that you specify vfoptions.ReturnToExitFn')
 end
 
 %%

@@ -209,6 +209,9 @@ end
 
 
 %% Deal with entry and exit if that is being used
+if simoptions.agententryandexit>=1 && ~exist('EntryExitParamNames','var')
+    error('simoptions.agententryandexit requires the Parameters and EntryExitParamNames inputs to StationaryDist_InfHorz')
+end
 if simoptions.agententryandexit==1 % If there is entry and exit use the command for that, otherwise just continue as usual.
     if N_d==0
         l_d=0;

@@ -364,6 +364,9 @@ if vfoptions.relativevfi==1
 end
 
 %% If using CPU, then go off to dedicated function
+if vfoptions.parallel<2 && vfoptions.endogenousexit==2
+    error('vfoptions.endogenousexit=2 is only implemented on the gpu (vfoptions.parallel=2)')
+end
 if vfoptions.parallel<2
     [V,Policy]=ValueFnIter_InfHorz_CPU(n_d,n_a,n_z,d_grid,a_grid,z_grid, pi_z, ReturnFn, Parameters, DiscountFactorParamNames, ReturnFnParamNames, vfoptions);
     varargout={V,Policy};

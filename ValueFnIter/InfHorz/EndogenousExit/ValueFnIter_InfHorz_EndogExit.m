@@ -99,7 +99,7 @@ if vfoptions.lowmemory==0
     end
 
 elseif vfoptions.lowmemory==1
-    error('endogenousexit does allow for vfoptions.lowmemory=1 \n');
+    error('vfoptions.endogenousexit does not allow vfoptions.lowmemory=1');
 end
 
 
