@@ -144,7 +144,7 @@ while SScurrdist>simoptions.tolerance && (100*SScounter)<simoptions.maxit
     SScounter=SScounter+1;
     if simoptions.verbose==1
         if rem(SScounter,50)==0
-            fprintf('StationaryDist_InfHorz: after %i iterations the current distance is %8.4f (tolerance=%8.4f) \n', SScounter, SScurrdist, simoptions.tolerance)
+            fprintf('StationaryDist_InfHorz: after %i iterations the current distance ratio is %8.6f (currdist/tolerance, convergence when reaches 1) \n', 100*SScounter, SScurrdist/simoptions.tolerance)
         end
     end
 end
