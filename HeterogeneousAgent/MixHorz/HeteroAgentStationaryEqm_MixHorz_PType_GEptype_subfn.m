@@ -25,7 +25,13 @@ if heteroagentoptions.verbose>0
     AggVars_tminus1=NaN(length(AggVarNames),1);
 
     for pp=1:nGEprices
-        GEpricesvec_tminus1(GEpriceindexes(pp,1):GEpriceindexes(pp,2))=Parameters.(GEPriceParamNames{pp});
+        if isstruct(Parameters.(GEPriceParamNames{pp})) % a by-ptype price given as a struct with one field per ptype, in the order of Names_i (as the dispatcher stacks it)
+            for ii=1:PTypeStructure.N_i
+                GEpricesvec_tminus1(GEpriceindexes(pp,1)+ii-1)=Parameters.(GEPriceParamNames{pp}).(PTypeStructure.Names_i{ii});
+            end
+        else
+            GEpricesvec_tminus1(GEpriceindexes(pp,1):GEpriceindexes(pp,2))=Parameters.(GEPriceParamNames{pp});
+        end
     end
     GEpricesvec_delta=GEpricesvec-GEpricesvec_tminus1; % Compute this to show max change per round
     for aa=1:length(AggVarNames)
@@ -49,7 +55,7 @@ if heteroagentoptions.verbose==2
         if GEprice_ptype(pp)==1
             fprintf(heteroagentoptions.verboseaccuracy1ptype,GEPriceParamNames{pp},GEpricesvec(GEpriceindexes(pp,1):GEpriceindexes(pp,2)))
         elseif GEpriceindexes(pp,1)==maxidx
-            cprintf('err','	%s: %8.4f \n',GEPriceParamNames{pp},GEpricesvec(GEpriceindexes(pp,1)))
+            fprintf('	%s: %8.4f \n',GEPriceParamNames{pp},GEpricesvec(GEpriceindexes(pp,1)))
         else
             fprintf('	%s: %8.4f \n',GEPriceParamNames{pp},GEpricesvec(GEpriceindexes(pp,1)))
         end
@@ -130,16 +136,11 @@ for ii=1:PTypeStructure.N_i
             AggVars_ii=EvalFnOnAgentDist_AggVars_InfHorz(StationaryDist_ii, Policy_ii, PTypeStructure.(iistr).FnsToEvaluate, PTypeStructure.(iistr).Parameters, PTypeStructure.(iistr).FnsToEvaluateParamNames, PTypeStructure.(iistr).n_d, PTypeStructure.(iistr).n_a, PTypeStructure.(iistr).n_z, PTypeStructure.(iistr).d_grid, PTypeStructure.(iistr).a_grid, PTypeStructure.(iistr).z_gridvals, PTypeStructure.(iistr).simoptions);
         end
     end
-    if any(PTypeStructure.(iistr).FnsAndPTypeIndicator_ii) % a type none of the FnsToEvaluate are relevant to adds nothing to the aggregates (its column stays zero) and passes no AggVars on
+    if any(PTypeStructure.(iistr).FnsAndPTypeIndicator_ii) % a type none of the FnsToEvaluate are relevant to adds nothing to the aggregates (its column stays zero)
         AggVars_ConditionalOnPType(PTypeStructure.(iistr).FnsAndPTypeIndicator_ii,ii)=AggVars_ii;
-        % Put updated AggVars into subsequent PTypeStructure Parameters, so they can be used for subsequent PType evaluations
-        FnsToEvaluate_aa=fieldnames(PTypeStructure.(iistr).FnsToEvaluate);
-        for jj=ii+1:PTypeStructure.N_i
-            jjstr=PTypeStructure.iistr{jj};
-            for aa=1:length(AggVars_ii)
-                PTypeStructure.(jjstr).Parameters.(FnsToEvaluate_aa{aa})=AggVars_ii(aa);
-            end
-        end
+        % Each ptype's conditional AggVars used to be written into the Parameters of the ptypes after it here, so a later
+        % ptype whose ReturnFn or FnsToEvaluate read a parameter named like an AggVar saw an earlier ptype's within-type
+        % value, not the economy-wide one. Removed 2026-12-08, as FHorz PType never did this.
     end
 
     if heteroagentoptions.useCustomModelStats==1
@@ -318,7 +319,7 @@ if heteroagentoptions.verbose==1 % When=2, we report these earlier
         if GEprice_ptype(pp)==1
             fprintf(heteroagentoptions.verboseaccuracy1ptype,GEPriceParamNames{pp},GEpricesvec(GEpriceindexes(pp,1):GEpriceindexes(pp,2)))
         elseif GEpriceindexes(pp,1)==maxidx
-            cprintf('err',heteroagentoptions.verboseaccuracy1,GEPriceParamNames{pp},GEpricesvec(GEpriceindexes(pp,1)))
+            fprintf(heteroagentoptions.verboseaccuracy1,GEPriceParamNames{pp},GEpricesvec(GEpriceindexes(pp,1)))
         else
             fprintf(heteroagentoptions.verboseaccuracy1,GEPriceParamNames{pp},GEpricesvec(GEpriceindexes(pp,1)))
         end
@@ -328,7 +329,7 @@ if heteroagentoptions.verbose>=1
     fprintf('Current aggregate variables: \n')
     for aa=1:length(AggVarNames)
         if ~isnan(AggVars_tminus1(aa))
-            cprintf('comment',heteroagentoptions.verboseaccuracy1,AggVarNames{aa},AggVars(aa)) % Note, this is done differently here because AggVars itself has been set as a matrix
+            fprintf(heteroagentoptions.verboseaccuracy1,AggVarNames{aa},AggVars(aa)) % Note, this is done differently here because AggVars itself has been set as a matrix
         else
             fprintf(heteroagentoptions.verboseaccuracy1,AggVarNames{aa},AggVars(aa)) % Note, this is done differently here because AggVars itself has been set as a matrix
         end
@@ -365,7 +366,7 @@ if heteroagentoptions.verbose>=1
         if heteroagentoptions.GEptype(gg)==1
             fprintf(heteroagentoptions.verboseaccuracy2ptype,GEeqnNames{gg},GeneralEqmConditionsVec(ggindex(gg,1):ggindex(gg,2)))
         elseif ggindex(gg,1)==maxidx
-            cprintf('err', heteroagentoptions.verboseaccuracy2,GEeqnNames{gg},GeneralEqmConditionsVec(ggindex(gg,1)))
+            fprintf(heteroagentoptions.verboseaccuracy2,GEeqnNames{gg},GeneralEqmConditionsVec(ggindex(gg,1)))
         else
             fprintf(heteroagentoptions.verboseaccuracy2,GEeqnNames{gg},GeneralEqmConditionsVec(ggindex(gg,1)))
         end
@@ -381,6 +382,11 @@ if heteroagentoptions.pricehistory==1
     GEpricepath(:,itercount)=GEpricesvec;
     GEcondnpath(:,itercount)=GeneralEqmConditionsVec;
     save pricehistory.mat GEpricepath GEcondnpath itercount
+end
+
+% If counting model solves (GE-condn evaluations), do that
+if heteroagentoptions.countGEsolves==1
+    StationaryGeneralEqm_subcode_GEsolvecounter('incr'); % opt-in model-solve counter (benchmarking)
 end
 
 

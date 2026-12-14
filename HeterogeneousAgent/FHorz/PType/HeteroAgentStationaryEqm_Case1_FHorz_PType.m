@@ -176,6 +176,10 @@ if ~isfield(simoptions,'jequaloneDist_usergrids')
     simoptions.jequaloneDist_usergrids=1; % =1: pass jequaloneDist (as a function) the z_grid in the form the user input; =0: pass the internal joint-grid form
 end
 
+if ~iscell(PTypeDistParamNames)
+    error('PTypeDistParamNames should be a cell, it is not')
+end
+
 heteroagentoptions.useCustomModelStats=0;
 if isfield(heteroagentoptions,'CustomModelStats')
     heteroagentoptions.useCustomModelStats=1;
@@ -574,13 +578,9 @@ for ii=1:PTypeStructure.N_i
     PTypeStructure.(iistr).FnsAndPTypeIndicator_ii=FnsAndPTypeIndicator_ii;
 
     %% PType masses
-    if isa(PTypeDistParamNames, 'array')
-        PTypeStructure.(iistr).PTypeWeight=PTypeDistParamNames(ii);
-    else
-        PTypeStructure.(iistr).PTypeWeight=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1}); % Don't need '.(Names_i{ii}' as this was already done when putting it into PTypeStrucutre, and here I take it straight from PTypeStructure.(iistr).Parameters rather than from Parameters itself.
-    end
-    % Ptype masses
-    PTypeStructure.ptweights(ii,1)=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1});
+    % PTypeDistParamNames is a cell (checked at the top). Taken straight from PTypeStructure.(iistr).Parameters, which already holds this ptype's value, so no '.(Names_i{ii})'.
+    PTypeStructure.(iistr).PTypeWeight=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1});
+    PTypeStructure.ptweights(ii,1)=PTypeStructure.(iistr).PTypeWeight;
 end
 % CustomModelStats_usergrids=1 with ExogShockFn: give each ptype's own grids, as the user gave them (a struct over ptypes, as the subfns do
 % when the grids depend on GE prices; then the subfns rebuild them every call, so they are not set here)
@@ -777,6 +777,11 @@ GEpriceindexes=[[1; 1+cumsum(GEpriceindexes(1:end-1))],cumsum(GEpriceindexes)];
 
 % When anything depends on age, the _GEbyage subfn (and the _GEbyage fminalgo=5 and =9 subcodes) are used
 heteroagentoptions.useGEbyage=(any(heteroagentoptions.GE_by_age==1) || any(GEprice_byage==1)); % internal
+% A price that depends on ptype is N_i unknowns, so it needs a general eqm eqn that depends on ptype to pin it down
+% (heteroagentoptions.GEptype). Without one it reaches the subfn for economy-wide eqns, which treats every price as a scalar.
+if any(GEprice_ptype==1) && all(heteroagentoptions.GEptype==0) && heteroagentoptions.useGEbyage==0
+    error('A general eqm price depends on permanent type (it is a structure, or has one element per ptype), but none of the general eqm eqns do: name the eqns that depend on ptype in heteroagentoptions.GEptype')
+end
 if heteroagentoptions.useGEbyage==1
     if N_jsdiffer==1
         error('General eqm eqns or prices that depend on age (heteroagentoptions.GE_by_age, or a general eqm price that is N_j-by-1) require every permanent type to have the same N_j')
@@ -877,7 +882,7 @@ if heteroagentoptions.maxiter>0 % Can use heteroagentoptions.maxiter=0 to just e
             pvec=p_gridvals(pp_c,:);
             GeneralEqmConditions(pp_c,:)=GeneralEqmConditionsFnOpt(pvec);
         end
-        [~,p_eqm_index]=max(sum(GeneralEqmConditions.^2,2));
+        [~,p_eqm_index]=min(sum(GeneralEqmConditions.^2,2)); % the grid point where the general eqm conditions are closest to zero
         p_eqm_vec=p_gridvals(p_eqm_index,:);
         heteroagentoptions.outputGEstruct=0; % Output the GeneralEqmConditions as a matrix
     elseif heteroagentoptions.fminalgo==0 % fzero, is based on root-finding so it needs just the vector of GEcondns, not the sum-of-squares (it is not a minimization routine)

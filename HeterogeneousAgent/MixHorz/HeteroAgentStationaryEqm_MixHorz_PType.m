@@ -84,6 +84,7 @@ if exist('heteroagentoptions','var')==0
     heteroagentoptions.verboseaccuracy1=4; % number of decimal places for GEPrices (among others)
     heteroagentoptions.verboseaccuracy2=6; % number of decimal places for GECondns
     heteroagentoptions.pricehistory=0; % =1, saves the history of the GEPrices during the convergence
+    heteroagentoptions.countGEsolves=0; % =1, count GE-condn evaluations (model solves) in the subfn, for benchmarking
     % For internal use only
     % heteroagentoptions.outputGEform=0;
     heteroagentoptions.outputGEstruct=1; % output GE conditions as a structure (=2 will output as a vector)
@@ -154,6 +155,9 @@ else
     if ~isfield(heteroagentoptions,'pricehistory')
         heteroagentoptions.pricehistory=0; % =1, saves the history of the GEPrices during the convergence
     end
+    if ~isfield(heteroagentoptions,'countGEsolves')
+        heteroagentoptions.countGEsolves=0; % =1, count GE-condn evaluations (model solves) in the subfn, for benchmarking
+    end
     % For internal use only
     % heteroagentoptions.outputGEform=0;
     if ~isfield(heteroagentoptions,'outputGEstruct')
@@ -166,6 +170,17 @@ end
 
 if ~isfield(simoptions,'jequaloneDist_usergrids')
     simoptions.jequaloneDist_usergrids=1; % =1: pass jequaloneDist (as a function) the z_grid in the form the user input; =0: pass the internal joint-grid form
+end
+
+% Not implemented for mixed horizons: general eqm eqns that depend on age only make sense for the
+% finite-horizon types (HeteroAgentStationaryEqm_Case1_FHorz_PType has them)
+if isfield(heteroagentoptions,'GE_by_age')
+    if ~isempty(heteroagentoptions.GE_by_age)
+        error('heteroagentoptions.GE_by_age (general eqm eqns that depend on age) is not implemented for MixHorz, it is only for FHorz (HeteroAgentStationaryEqm_Case1_FHorz_PType)')
+    end
+end
+if ~iscell(PTypeDistParamNames)
+    error('PTypeDistParamNames should be a cell, it is not')
 end
 
 heteroagentoptions.useCustomModelStats=0;
@@ -199,6 +214,8 @@ elseif heteroagentoptions.fminalgo==5
     heteroagentoptions.outputgather=0; % leave GE condns vector on GPU
 elseif heteroagentoptions.fminalgo==7
     heteroagentoptions.outputGEform=1; % Need to output GE condns as a vector when using fminalgo=7
+elseif heteroagentoptions.fminalgo==9
+    heteroagentoptions.outputGEform=1; % Anderson Acceleration needs GE condns as a vector
 else
     heteroagentoptions.outputGEform=0;
 end
@@ -226,6 +243,9 @@ heteroagentoptions.verboseaccuracy1=['	%s: %8.',num2str(heteroagentoptions.verbo
 heteroagentoptions.verboseaccuracy2=['	%s: %8.',num2str(heteroagentoptions.verboseaccuracy2),'f \n']; % set up a string
 
 AggVarNames=fieldnames(FnsToEvaluate);
+if heteroagentoptions.countGEsolves==1
+    StationaryGeneralEqm_subcode_GEsolvecounter('reset'); % set up the iteration counter and initialize value
+end
 nGEprices=length(GEPriceParamNames);
 
 PTypeStructure.numFnsToEvaluate=length(fieldnames(FnsToEvaluate)); % Total number of functions to evaluate
@@ -284,6 +304,22 @@ if any(heteroagentoptions.GEptype==1)
     end
 else
     heteroagentoptions.GEptype_vectoroutput=0;
+end
+
+%% Check the size of each general eqm price (here, before the per-type setup, which would otherwise trip over a badly sized price first)
+for pp=1:nGEprices
+    if isstruct(Parameters.(GEPriceParamNames{pp}))
+        for ii=1:N_i
+            if ~isfield(Parameters.(GEPriceParamNames{pp}),Names_i{ii})
+                error('The general eqm price %s is a structure (depends on permanent type), but has no field for permanent type %s',GEPriceParamNames{pp},Names_i{ii})
+            end
+            if numel(Parameters.(GEPriceParamNames{pp}).(Names_i{ii}))~=1
+                error('The general eqm price %s is a structure (depends on permanent type), so each of its fields must be a scalar (general eqm prices that depend on age are not implemented for MixHorz)',GEPriceParamNames{pp})
+            end
+        end
+    elseif numel(Parameters.(GEPriceParamNames{pp}))>1 && numel(Parameters.(GEPriceParamNames{pp}))~=N_i
+        error('The general eqm price %s has %i elements: a general eqm price must be a scalar, or have one element per permanent type (general eqm prices that depend on age are not implemented for MixHorz)',GEPriceParamNames{pp},numel(Parameters.(GEPriceParamNames{pp})))
+    end
 end
 
 %% If using _names, set up the parameters for this
@@ -467,7 +503,7 @@ for ii=1:PTypeStructure.N_i
 
     % Now do same for semi-exogenous state if that is being used
     heteroagentoptions.gridsinGE_semiexo(ii)=0;
-    if isfield(PTypeStructure.(iistr).vfoptions,'n_semiz')
+    if prod(PTypeStructure.(iistr).vfoptions.n_semiz)>0 % PType_Options sets n_semiz=0 when unused, so the field always exists
         heteroagentoptions.gridsinGE_semiexo(ii)=0;
         if isfield(PTypeStructure.(iistr).vfoptions,'SemiExoShockFn')
             tempExogShockFnParamNames=getAnonymousFnInputNames(PTypeStructure.(iistr).vfoptions.SemiExoShockFn);
@@ -551,13 +587,9 @@ for ii=1:PTypeStructure.N_i
     PTypeStructure.(iistr).FnsAndPTypeIndicator_ii=FnsAndPTypeIndicator_ii;
 
     %% PType masses
-    if isa(PTypeDistParamNames, 'array')
-        PTypeStructure.(iistr).PTypeWeight=PTypeDistParamNames(ii);
-    else
-        PTypeStructure.(iistr).PTypeWeight=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1}); % Don't need '.(Names_i{ii}' as this was already done when putting it into PTypeStrucutre, and here I take it straight from PTypeStructure.(iistr).Parameters rather than from Parameters itself.
-    end
-    % Ptype masses
-    PTypeStructure.ptweights(ii,1)=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1});
+    % PTypeDistParamNames is a cell (checked at the top). Taken straight from PTypeStructure.(iistr).Parameters, which already holds this ptype's value, so no '.(Names_i{ii})'.
+    PTypeStructure.(iistr).PTypeWeight=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1});
+    PTypeStructure.ptweights(ii,1)=PTypeStructure.(iistr).PTypeWeight;
 end
 
 
@@ -704,21 +736,26 @@ GEprice_ptype=zeros(nGEprices,1);
 for pp=1:nGEprices
     if isstruct(Parameters.(GEPriceParamNames{pp}))
         for ii=1:PTypeStructure.N_i
-            iistr=PTypeStructure.Names_i{ii};
-            GEparamsvec0=[GEparamsvec0; gather(Parameters.(GEPriceParamNames{pp}).(iistr))]; % reshape()' is making sure it is a row vector
+            iistr=PTypeStructure.Names_i{ii}; % sizes already checked, before the per-type setup
+            GEparamsvec0=[GEparamsvec0; gather(Parameters.(GEPriceParamNames{pp}).(iistr))];
         end
         GEpriceindexes(pp)=PTypeStructure.N_i;
         GEprice_ptype(pp)=1;
     else
         GEparamsvec0=[GEparamsvec0;reshape(gather(Parameters.(GEPriceParamNames{pp})),[],1)]; % reshape() is making sure it is a column vector
-        GEpriceindexes(pp)=length(Parameters.(GEPriceParamNames{pp}));
-        if length(Parameters.(GEPriceParamNames{pp}))>1
+        GEpriceindexes(pp)=numel(Parameters.(GEPriceParamNames{pp}));
+        if numel(Parameters.(GEPriceParamNames{pp}))>1 % one element per ptype (sizes already checked, before the per-type setup)
             GEprice_ptype(pp)=1;
         end
     end
 end
 GEpriceindexesB=[0; cumsum(GEpriceindexes)]; % unfortunately I have indexes set up different for GE and Calib, and transforming params follows calib
 GEpriceindexes=[[1; 1+cumsum(GEpriceindexes(1:end-1))],cumsum(GEpriceindexes)];
+% A price that depends on ptype is N_i unknowns, so it needs a general eqm eqn that depends on ptype to pin it down
+% (heteroagentoptions.GEptype). Without one it reaches the subfn for economy-wide eqns, which treats every price as a scalar.
+if any(GEprice_ptype==1) && all(heteroagentoptions.GEptype==0)
+    error('A general eqm price depends on permanent type (it is a structure, or has one element per ptype), but none of the general eqm eqns do: name the eqns that depend on ptype in heteroagentoptions.GEptype')
+end
 
 % If the parameter is constrained in some way then we need to transform it
 [GEparamsvec0,heteroagentoptions]=ParameterConstraints_TransformParamsToUnconstrained(GEparamsvec0,GEpriceindexesB,GEPriceParamNames,heteroagentoptions,1);
@@ -728,7 +765,7 @@ GEpriceindexes=[[1; 1+cumsum(GEpriceindexes(1:end-1))],cumsum(GEpriceindexes)];
 % If you are saving the price history, preallocate for this
 if heteroagentoptions.pricehistory==1
     GEpricepath=zeros(length(GEparamsvec0),heteroagentoptions.maxiter);
-    GEcondnpath=zeros(length(fieldnames(GeneralEqmEqns)),heteroagentoptions.maxiter);  % Note: this cannot yet handle ptype dependence
+    GEcondnpath=zeros(length(heteroagentoptions.multiGEweights),heteroagentoptions.maxiter); % one row per condition (N_i for an eqn that depends on ptype)
     itercount=0;
     save pricehistory.mat GEpricepath GEcondnpath itercount
 end
@@ -773,7 +810,7 @@ if heteroagentoptions.maxiter>0 % Can use heteroagentoptions.maxiter=0 to just e
             pvec=p_gridvals(pp_c,:);
             GeneralEqmConditions(pp_c,:)=GeneralEqmConditionsFnOpt(pvec);
         end
-        [~,p_eqm_index]=max(sum(GeneralEqmConditions.^2,2));
+        [~,p_eqm_index]=min(sum(GeneralEqmConditions.^2,2)); % the grid point where the general eqm conditions are closest to zero
         p_eqm_vec=p_gridvals(p_eqm_index,:);
         heteroagentoptions.outputGEstruct=0; % Output the GeneralEqmConditions as a matrix
     elseif heteroagentoptions.fminalgo==0 % fzero, is based on root-finding so it needs just the vector of GEcondns, not the sum-of-squares (it is not a minimization routine)
@@ -832,6 +869,8 @@ if heteroagentoptions.maxiter>0 % Can use heteroagentoptions.maxiter=0 to just e
         end
         minoptions = optimoptions('lsqnonlin','FiniteDifferenceStepSize',heteroagentoptions.finitedifferencestepsize,'TolX',heteroagentoptions.toleranceGEprices,'TolFun',heteroagentoptions.toleranceGEcondns,'MaxFunEvals',heteroagentoptions.maxiter,'MaxIter',heteroagentoptions.maxiter);
         [p_eqm_vec,GeneralEqmConditions]=lsqnonlin(GeneralEqmConditionsFnOpt,GEparamsvec0,[],[],[],[],[],[],[],minoptions);
+    elseif heteroagentoptions.fminalgo==9 % Anderson Acceleration of the shooting fixed-point map
+        [p_eqm_vec,GeneralEqmConditions]=StationaryGeneralEqm_subcode_fminalgo9_AndersonAcceleration_PType(GeneralEqmConditionsFnOpt,GEparamsvec0,GeneralEqmEqns,GEPriceParamNames,GEpriceindexesB,heteroagentoptions,N_i,GEpriceindexes);
     end
 
 
@@ -944,9 +983,13 @@ if heteroagentoptions.pricehistory==1
             end
         end
     end
+    % One row per condition: N_i rows for an eqn that depends on ptype
     GENames=fieldnames(GeneralEqmEqns);
+    gg_c=0;
     for gg=1:length(GENames)
-        PriceHistory.(GENames{gg})=GEcondnpath(gg,:);
+        width_gg=1+(N_i-1)*heteroagentoptions.GEptype(gg);
+        PriceHistory.(GENames{gg})=GEcondnpath(gg_c+1:gg_c+width_gg,:);
+        gg_c=gg_c+width_gg;
     end
 end
 

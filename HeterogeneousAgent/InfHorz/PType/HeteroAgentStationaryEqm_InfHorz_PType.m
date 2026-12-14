@@ -156,6 +156,10 @@ else
     end
 end
 
+if ~iscell(PTypeDistParamNames)
+    error('PTypeDistParamNames should be a cell, it is not')
+end
+
 heteroagentoptions.useCustomModelStats=0;
 if isfield(heteroagentoptions,'CustomModelStats')
     heteroagentoptions.useCustomModelStats=1;
@@ -473,13 +477,9 @@ for ii=1:PTypeStructure.N_i
     PTypeStructure.(iistr).FnsAndPTypeIndicator_ii=FnsAndPTypeIndicator_ii;
 
     %% PType masses
-    if isa(PTypeDistParamNames, 'array')
-        PTypeStructure.(iistr).PTypeWeight=PTypeDistParamNames(ii);
-    else
-        PTypeStructure.(iistr).PTypeWeight=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1}); % Don't need '.(Names_i{ii}' as this was already done when putting it into PTypeStrucutre, and here I take it straight from PTypeStructure.(iistr).Parameters rather than from Parameters itself.
-    end
-    % Ptype masses
-    PTypeStructure.ptweights(ii,1)=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1});
+    % PTypeDistParamNames is a cell (checked at the top). Taken straight from PTypeStructure.(iistr).Parameters, which already holds this ptype's value, so no '.(Names_i{ii})'.
+    PTypeStructure.(iistr).PTypeWeight=PTypeStructure.(iistr).Parameters.(PTypeDistParamNames{1});
+    PTypeStructure.ptweights(ii,1)=PTypeStructure.(iistr).PTypeWeight;
 end
 % CustomModelStats_usergrids=1 with ExogShockFn: give each ptype's own grids, as the user gave them (a struct over ptypes, as the subfns do
 % when the grids depend on GE prices; then the subfns rebuild them every call, so they are not set here)
@@ -657,6 +657,11 @@ for pp=1:nGEprices
 end
 GEpriceindexesB=[0;cumsum(GEpriceindexes)]; % unfortunately I have indexes set up different for GE and Calib, and transforming params follows calib
 GEpriceindexes=[[1; 1+cumsum(GEpriceindexes(1:end-1))],cumsum(GEpriceindexes)];
+% A price that depends on ptype is N_i unknowns, so it needs a general eqm eqn that depends on ptype to pin it down
+% (heteroagentoptions.GEptype). Without one it reaches the subfn for economy-wide eqns, which treats every price as a scalar.
+if any(GEprice_ptype==1) && all(heteroagentoptions.GEptype==0)
+    error('A general eqm price depends on permanent type (it is a structure, or has one element per ptype), but none of the general eqm eqns do: name the eqns that depend on ptype in heteroagentoptions.GEptype')
+end
 
 % If the parameter is constrained in some way then we need to transform it
 [GEparamsvec0,heteroagentoptions]=ParameterConstraints_TransformParamsToUnconstrained(GEparamsvec0,GEpriceindexesB,GEPriceParamNames,heteroagentoptions,1);
@@ -711,7 +716,7 @@ if heteroagentoptions.maxiter>0 % Can use heteroagentoptions.maxiter=0 to just e
             pvec=p_gridvals(pp_c,:);
             GeneralEqmConditions(pp_c,:)=GeneralEqmConditionsFnOpt(pvec);
         end
-        [~,p_eqm_index]=max(sum(GeneralEqmConditions.^2,2));
+        [~,p_eqm_index]=min(sum(GeneralEqmConditions.^2,2)); % the grid point where the general eqm conditions are closest to zero
         p_eqm_vec=p_gridvals(p_eqm_index,:);
         heteroagentoptions.outputGEstruct=0; % Output the GeneralEqmConditions as a matrix
     elseif heteroagentoptions.fminalgo==0 % fzero, is based on root-finding so it needs just the vector of GEcondns, not the sum-of-squares (it is not a minimization routine)
