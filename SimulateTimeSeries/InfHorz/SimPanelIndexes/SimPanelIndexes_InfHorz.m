@@ -61,7 +61,7 @@ if N_semiz>0
     cumsumpi_semiz=cumsum(gpuArray(simoptions.pi_semiz),2);
 end
 
-cumsumInitialDistVec=cumsum(InitialDist(:))/sum(InitialDist(:)); % Note: by using (:) I can ignore what the original dimensions were
+cumsumInitialDistVec=cumsum(gather(InitialDist(:)/sum(InitialDist(:)))); % Note: by using (:) I can ignore what the original dimensions were. gather just before the cumsum (after normalising, which is elementwise, so fine on the gpu): these are the bin edges of the seed point draw with discretize(), which must be nondecreasing; a cumsum on the gpu is a parallel scan, and with zero-mass states it can come out 1 ulp smaller after a step that adds nothing, which discretize() refuses
 
 %%
 if exist('CondlProbOfSurvival','var')
@@ -205,8 +205,8 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_e-1); % index of the current (a,semiz,e) on [N_a,N_semiz,N_e]
-                        d2ind=Policy_dsemiz(currstate_ind);
-                        aprime=Policy_aprime(currstate_ind);
+                        d2ind=reshape(Policy_dsemiz(currstate_ind),[],1);
+                        aprime=reshape(Policy_aprime(currstate_ind),[],1);
                         semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
                         eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
                         currstate_a=aprime;
@@ -227,9 +227,9 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_e-1); % index of the current (a,semiz,e) on [N_a,N_semiz,N_e]
-                        d2ind=Policy_dsemiz(currstate_ind);
-                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_e*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_e,N_probs]
-                        aprime=Policy_aprime(currstate_ind+N_a*N_semiz*N_e*(probindex-1));
+                        d2ind=reshape(Policy_dsemiz(currstate_ind),[],1);
+                        probindex=min(1+sum(reshape(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_e*(0:1:N_probs_sim-1)),simoptions.numbersims,[])<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_e,N_probs]
+                        aprime=reshape(Policy_aprime(currstate_ind+N_a*N_semiz*N_e*(probindex-1)),[],1);
                         semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
                         eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
                         currstate_a=aprime;
@@ -278,8 +278,8 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_z-1)+N_a*N_semiz*N_z*(currstate_e-1); % index of the current (a,semiz,z,e) on [N_a,N_semiz,N_z,N_e]
-                        d2ind=Policy_dsemiz(currstate_ind);
-                        aprime=Policy_aprime(currstate_ind);
+                        d2ind=reshape(Policy_dsemiz(currstate_ind),[],1);
+                        aprime=reshape(Policy_aprime(currstate_ind),[],1);
                         semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
                         zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
                         eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
@@ -303,9 +303,9 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_z-1)+N_a*N_semiz*N_z*(currstate_e-1); % index of the current (a,semiz,z,e) on [N_a,N_semiz,N_z,N_e]
-                        d2ind=Policy_dsemiz(currstate_ind);
-                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_z*N_e*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_z,N_e,N_probs]
-                        aprime=Policy_aprime(currstate_ind+N_a*N_semiz*N_z*N_e*(probindex-1));
+                        d2ind=reshape(Policy_dsemiz(currstate_ind),[],1);
+                        probindex=min(1+sum(reshape(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_z*N_e*(0:1:N_probs_sim-1)),simoptions.numbersims,[])<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_z,N_e,N_probs]
+                        aprime=reshape(Policy_aprime(currstate_ind+N_a*N_semiz*N_z*N_e*(probindex-1)),[],1);
                         semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
                         zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
                         eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
@@ -353,8 +353,8 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_semiz-1); % index of the current (a,semiz) on [N_a,N_semiz]
-                        d2ind=Policy_dsemiz(currstate_ind);
-                        aprime=Policy_aprime(currstate_ind);
+                        d2ind=reshape(Policy_dsemiz(currstate_ind),[],1);
+                        aprime=reshape(Policy_aprime(currstate_ind),[],1);
                         semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
                         currstate_a=aprime;
                         currstate_semiz=semizprime;
@@ -372,9 +372,9 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_semiz-1); % index of the current (a,semiz) on [N_a,N_semiz]
-                        d2ind=Policy_dsemiz(currstate_ind);
-                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_semiz*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_probs]
-                        aprime=Policy_aprime(currstate_ind+N_a*N_semiz*(probindex-1));
+                        d2ind=reshape(Policy_dsemiz(currstate_ind),[],1);
+                        probindex=min(1+sum(reshape(CumPolicyProbs(currstate_ind+N_a*N_semiz*(0:1:N_probs_sim-1)),simoptions.numbersims,[])<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_probs]
+                        aprime=reshape(Policy_aprime(currstate_ind+N_a*N_semiz*(probindex-1)),[],1);
                         semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
                         currstate_a=aprime;
                         currstate_semiz=semizprime;
@@ -417,8 +417,8 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_z-1); % index of the current (a,semiz,z) on [N_a,N_semiz,N_z]
-                        d2ind=Policy_dsemiz(currstate_ind);
-                        aprime=Policy_aprime(currstate_ind);
+                        d2ind=reshape(Policy_dsemiz(currstate_ind),[],1);
+                        aprime=reshape(Policy_aprime(currstate_ind),[],1);
                         semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
                         zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
                         currstate_a=aprime;
@@ -439,9 +439,9 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_semiz-1)+N_a*N_semiz*(currstate_z-1); % index of the current (a,semiz,z) on [N_a,N_semiz,N_z]
-                        d2ind=Policy_dsemiz(currstate_ind);
-                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_z*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_z,N_probs]
-                        aprime=Policy_aprime(currstate_ind+N_a*N_semiz*N_z*(probindex-1));
+                        d2ind=reshape(Policy_dsemiz(currstate_ind),[],1);
+                        probindex=min(1+sum(reshape(CumPolicyProbs(currstate_ind+N_a*N_semiz*N_z*(0:1:N_probs_sim-1)),simoptions.numbersims,[])<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_semiz,N_z,N_probs]
+                        aprime=reshape(Policy_aprime(currstate_ind+N_a*N_semiz*N_z*(probindex-1)),[],1);
                         semizprime=min(1+sum(cumsumpi_semiz(currstate_semiz+N_semiz*(0:1:N_semiz-1)+N_semiz*N_semiz*(d2ind-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_semiz); % cumsumpi_semiz is [N_semiz,N_semizprime,N_dsemiz]
                         zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
                         currstate_a=aprime;
@@ -490,7 +490,7 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a;
-                        aprime=Policy_aprime(currstate_ind);
+                        aprime=reshape(Policy_aprime(currstate_ind),[],1);
                         currstate_a=aprime;
                     end
                 end
@@ -504,8 +504,8 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a;
-                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_probs]
-                        aprime=Policy_aprime(currstate_ind+N_a*(probindex-1));
+                        probindex=min(1+sum(reshape(CumPolicyProbs(currstate_ind+N_a*(0:1:N_probs_sim-1)),simoptions.numbersims,[])<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_probs]
+                        aprime=reshape(Policy_aprime(currstate_ind+N_a*(probindex-1)),[],1);
                         currstate_a=aprime;
                     end
                 end
@@ -545,7 +545,7 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_e-1); % index of the current (a,e) on [N_a,N_e]
-                        aprime=Policy_aprime(currstate_ind);
+                        aprime=reshape(Policy_aprime(currstate_ind),[],1);
                         eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
                         currstate_a=aprime;
                         currstate_e=eprime;
@@ -562,8 +562,8 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_e-1); % index of the current (a,e) on [N_a,N_e]
-                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_e*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_e,N_probs]
-                        aprime=Policy_aprime(currstate_ind+N_a*N_e*(probindex-1));
+                        probindex=min(1+sum(reshape(CumPolicyProbs(currstate_ind+N_a*N_e*(0:1:N_probs_sim-1)),simoptions.numbersims,[])<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_e,N_probs]
+                        aprime=reshape(Policy_aprime(currstate_ind+N_a*N_e*(probindex-1)),[],1);
                         eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
                         currstate_a=aprime;
                         currstate_e=eprime;
@@ -610,7 +610,7 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_z-1); % index of the current (a,z) on [N_a,N_z]
-                        aprime=Policy_aprime(currstate_ind);
+                        aprime=reshape(Policy_aprime(currstate_ind),[],1);
                         zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
                         currstate_a=aprime;
                         currstate_z=zprime;
@@ -627,8 +627,8 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_z-1); % index of the current (a,z) on [N_a,N_z]
-                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_z*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_z,N_probs]
-                        aprime=Policy_aprime(currstate_ind+N_a*N_z*(probindex-1));
+                        probindex=min(1+sum(reshape(CumPolicyProbs(currstate_ind+N_a*N_z*(0:1:N_probs_sim-1)),simoptions.numbersims,[])<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_z,N_probs]
+                        aprime=reshape(Policy_aprime(currstate_ind+N_a*N_z*(probindex-1)),[],1);
                         zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
                         currstate_a=aprime;
                         currstate_z=zprime;
@@ -676,7 +676,7 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_z-1)+N_a*N_z*(currstate_e-1); % index of the current (a,z,e) on [N_a,N_z,N_e]
-                        aprime=Policy_aprime(currstate_ind);
+                        aprime=reshape(Policy_aprime(currstate_ind),[],1);
                         zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
                         eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
                         currstate_a=aprime;
@@ -696,8 +696,8 @@ if exitinpanel==0
                     end
                     if tt<simoptions.simperiods
                         currstate_ind=currstate_a+N_a*(currstate_z-1)+N_a*N_z*(currstate_e-1); % index of the current (a,z,e) on [N_a,N_z,N_e]
-                        probindex=min(1+sum(CumPolicyProbs(currstate_ind+N_a*N_z*N_e*(0:1:N_probs_sim-1))<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_z,N_e,N_probs]
-                        aprime=Policy_aprime(currstate_ind+N_a*N_z*N_e*(probindex-1));
+                        probindex=min(1+sum(reshape(CumPolicyProbs(currstate_ind+N_a*N_z*N_e*(0:1:N_probs_sim-1)),simoptions.numbersims,[])<=rand(simoptions.numbersims,1,'gpuArray'),2),N_probs_sim); % CumPolicyProbs is [N_a,N_z,N_e,N_probs]
+                        aprime=reshape(Policy_aprime(currstate_ind+N_a*N_z*N_e*(probindex-1)),[],1);
                         zprime=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
                         eprime=min(1+sum(cumsumpi_e'<=rand(simoptions.numbersims,1,'gpuArray'),2),N_e);
                         currstate_a=aprime;
@@ -766,11 +766,12 @@ else
         if simoptions.endogenousexit==2 % Mixture of endogenous and exogenous exit
             exitdraw=rand(simoptions.numbersims,1,'gpuArray');
             % exog exit; or endog exit (maybe, agent has to make decision: CondlProbOfSurvival contains 1-ExitPolicy, so >0 is checking for ExitPolicy==1)
-            alive=alive & ~(exitdraw>exitprobs(1)+exitprobs(2)) & ~(exitdraw>exitprobs(1) & exitdraw<=exitprobs(1)+exitprobs(2) & CondlProbOfSurvival(currstate_ind)>0);
+            alive=alive & ~(exitdraw>exitprobs(1)+exitprobs(2)) & ~(exitdraw>exitprobs(1) & exitdraw<=exitprobs(1)+exitprobs(2) & reshape(CondlProbOfSurvival(currstate_ind),[],1)>0);
         else % Otherwise (either one of endogenous or exogenous exit; but not mixture)
-            alive=alive & ~(rand(simoptions.numbersims,1,'gpuArray')>CondlProbOfSurvival(currstate_ind)); % Death/Exit
+            alive=alive & ~(rand(simoptions.numbersims,1,'gpuArray')>reshape(CondlProbOfSurvival(currstate_ind),[],1)); % Death/Exit
         end
-        currstate_a=Policy_aprime(currstate_ind);
+        aprime=reshape(Policy_aprime(currstate_ind),[],1);
+        currstate_a(alive)=aprime(alive); % only move the simulations still alive: Policy is zero where the agent exits, so an exited simulation would otherwise get a=0 and an invalid index next period; it keeps its last state instead (unrecorded)
         currstate_z=min(1+sum(cumsumpi_z(currstate_z,:)<=rand(simoptions.numbersims,1,'gpuArray'),2),N_z);
     end
     % Convert out of kron (the exit branch always returns subscripts)
