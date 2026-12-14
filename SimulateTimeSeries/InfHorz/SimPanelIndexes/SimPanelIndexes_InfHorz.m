@@ -765,8 +765,8 @@ else
         currstate_ind=currstate_a+N_a*(currstate_z-1);
         if simoptions.endogenousexit==2 % Mixture of endogenous and exogenous exit
             exitdraw=rand(simoptions.numbersims,1,'gpuArray');
-            % exog exit; or endog exit (maybe, agent has to make decision: CondlProbOfSurvival contains 1-ExitPolicy, so >0 is checking for ExitPolicy==1)
-            alive=alive & ~(exitdraw>exitprobs(1)+exitprobs(2)) & ~(exitdraw>exitprobs(1) & exitdraw<=exitprobs(1)+exitprobs(2) & reshape(CondlProbOfSurvival(currstate_ind),[],1)>0);
+            % exog exit; or endog exit (maybe, agent has to make decision: CondlProbOfSurvival contains 1-ExitPolicy, so ==0 is checking for ExitPolicy==1)
+            alive=alive & ~(exitdraw>exitprobs(1)+exitprobs(2)) & ~(exitdraw>exitprobs(1) & exitdraw<=exitprobs(1)+exitprobs(2) & reshape(CondlProbOfSurvival(currstate_ind),[],1)==0);
         else % Otherwise (either one of endogenous or exogenous exit; but not mixture)
             alive=alive & ~(rand(simoptions.numbersims,1,'gpuArray')>reshape(CondlProbOfSurvival(currstate_ind),[],1)); % Death/Exit
         end
